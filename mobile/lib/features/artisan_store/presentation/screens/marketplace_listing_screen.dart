@@ -5,6 +5,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/localization/language_provider.dart';
+import '../../../../core/helpers/responsive.dart';
 import '../../../../core/models/models.dart';
 import '../../../../core/models/listing_data.dart';
 import '../../../../core/models/marketplace_template.dart';
@@ -13,6 +14,7 @@ import '../../../../core/services/data_service.dart';
 import '../../../../core/services/marketplace_service.dart';
 import '../../../../core/services/export_history_service.dart';
 import '../../../../core/widgets/adaptive_product_image.dart';
+import '../../../../core/widgets/skeleton.dart';
 
 class MarketplaceListingScreen extends StatefulWidget {
   final String marketplaceId;
@@ -34,6 +36,7 @@ class _MarketplaceListingScreenState extends State<MarketplaceListingScreen> {
   final Set<String> _preparing = {};
   final Set<String> _ready = {};
   bool _isExporting = false;
+  bool _isLoading = true;
 
   MarketplaceTemplate get _template =>
       MarketplaceTemplate.templates.firstWhere((t) => t.id == widget.marketplaceId);
@@ -50,6 +53,9 @@ class _MarketplaceListingScreenState extends State<MarketplaceListingScreen> {
   void initState() {
     super.initState();
     _initListings();
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _isLoading = false);
+    });
   }
 
   void _initListings() {
@@ -129,7 +135,7 @@ class _MarketplaceListingScreenState extends State<MarketplaceListingScreen> {
         try {
           await Share.shareXFiles(
             [XFile(file.path)],
-            text: 'HastKala ${_template.name} Listing',
+            text: 'RackAI ${_template.name} Listing',
           );
         } catch (_) {}
 
@@ -245,7 +251,11 @@ class _MarketplaceListingScreenState extends State<MarketplaceListingScreen> {
                   icon: anyPreparing
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                       : const Icon(Icons.auto_awesome_rounded, size: 18),
-                  label: Text(anyPreparing ? lang.t('aiPreparingListing') : lang.t('aiPrepareListing')),
+                  label: Text(
+                    anyPreparing ? lang.t('aiPreparingListing') : lang.t('aiPrepareListing'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _template.color,
                     foregroundColor: Colors.white,
@@ -261,7 +271,7 @@ class _MarketplaceListingScreenState extends State<MarketplaceListingScreen> {
                 icon: _isExporting
                     ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : const Icon(Icons.download_rounded, size: 18),
-                label: Text(lang.t('exportExcel')),
+                label: Text(lang.t('exportExcel'), maxLines: 1, overflow: TextOverflow.ellipsis),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.oliveGreen,
                   foregroundColor: Colors.white,
@@ -284,6 +294,7 @@ class _MarketplaceListingScreenState extends State<MarketplaceListingScreen> {
   }
 
   Widget _buildProductList(dynamic lang) {
+    if (_isLoading) return _buildSkeletonList();
     if (_selectedProducts.isEmpty) {
       return Center(
         child: Text(lang.t('noProductsToExport'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
@@ -291,7 +302,7 @@ class _MarketplaceListingScreenState extends State<MarketplaceListingScreen> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(AppDimensions.lg),
+      padding: EdgeInsets.symmetric(horizontal: context.hPadding, vertical: AppDimensions.lg),
       itemCount: _selectedProducts.length,
       itemBuilder: (_, i) {
         final product = _selectedProducts[i];
@@ -301,6 +312,36 @@ class _MarketplaceListingScreenState extends State<MarketplaceListingScreen> {
         if (listing == null) return const SizedBox.shrink();
         return _buildProductListingCard(product, listing, isPreparing, isReady, lang);
       },
+    );
+  }
+
+  // ─── SKELETON LOADING ──────────────────────────────────────────────────────
+
+  Widget _buildSkeletonList() {
+    return Shimmer(
+      child: ListView.builder(
+        padding: EdgeInsets.symmetric(horizontal: context.hPadding, vertical: AppDimensions.lg),
+        itemCount: 4,
+        itemBuilder: (_, __) => const SkeletonCard(
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              SkeletonBox(width: 50, height: 50, radius: 8),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(width: 140, height: 14, radius: 4),
+                    SizedBox(height: 8),
+                    SkeletonBox(width: 100, height: 11, radius: 4),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

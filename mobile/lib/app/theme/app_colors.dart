@@ -1,50 +1,54 @@
 import 'package:flutter/material.dart';
 
-/// HastKala Design System - Color Palette
-///
-/// Colors inspired by Indian traditional aesthetics:
-/// earthy browns, warm terracotta, rich gold, and natural greens.
+/// RackAI Design System - Color Palette
+/// New premium pastel palette
 abstract final class AppColors {
-  // Primary Palette
-  static const Color brown = Color(0xFF4A2518);
-  static const Color terracotta = Color(0xFFB84E2F);
-  static const Color mustardGold = Color(0xFFC88927);
-  static const Color oliveGreen = Color(0xFF4F6530);
+  // ── New Palette ───────────────────────────────────────────────
+  static const Color frenchPorcelain = Color(0xFFF5F4F7);
+  static const Color hudson         = Color(0xFFEBDBD3);
+  static const Color penna          = Color(0xFFBAC8E0);
+  static const Color countryRubble  = Color(0xFFD0BEA3);
+  static const Color farmersMarket  = Color(0xFF8F917C);
+  static const Color umbra          = Color(0xFF1F1F1F);
+  static const Color verifiedBlue   = Color(0xFF3897F0);
 
-  // Neutral Palette
-  static const Color cream = Color(0xFFF8F1E3);
-  static const Color warmBeige = Color(0xFFE8D8BE);
-  static const Color charcoal = Color(0xFF2D2722);
+  // ── Card Color Palette (for multi-color card rotation) ────────
+  static const List<Color> cardColors = [penna, hudson, countryRubble, farmersMarket];
 
-  // Extended Palette (derived from primary)
-  static const Color brownLight = Color(0xFF6B3A26);
-  static const Color brownDark = Color(0xFF331A0F);
-  static const Color terracottaLight = Color(0xFFD4704F);
-  static const Color terracottaDark = Color(0xFF8C3A20);
-  static const Color mustardGoldLight = Color(0xFFD9A84F);
-  static const Color mustardGoldDark = Color(0xFF9E6B1C);
-  static const Color oliveGreenLight = Color(0xFF6B8548);
-  static const Color oliveGreenDark = Color(0xFF3A4A24);
+  // ── Semantic mappings ─────────────────────────────────────────
+  static const Color background       = frenchPorcelain;
+  static const Color surface          = Color(0xFFFFFFFF);
+  static const Color surfaceVariant   = hudson;
 
-  // Surface & Background
-  static const Color background = cream;
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceVariant = warmBeige;
+  static const Color textPrimary      = umbra;
+  static const Color textSecondary    = Color(0xFF5A5A5A);
+  static const Color textOnDark       = frenchPorcelain;
+  static const Color textOnPrimary    = frenchPorcelain;
 
-  // Text Colors
-  static const Color textPrimary = charcoal;
-  static const Color textSecondary = Color(0xFF5C4F45);
-  static const Color textOnDark = cream;
-  static const Color textOnPrimary = Color(0xFFFFFFFF);
+  static const Color divider          = Color(0xFFDDD9E3);
+  static const Color border           = Color(0xFFCDCAD5);
+  static const Color borderLight      = Color(0xFFE5E3EA);
 
-  // Semantic Colors
-  static const Color error = Color(0xFFB3261E);
-  static const Color success = oliveGreen;
-  static const Color warning = mustardGold;
-  static const Color info = Color(0xFF4A6FA5);
+  static const Color error            = Color(0xFFB3261E);
+  static const Color success          = Color(0xFF4A6741);
+  static const Color warning          = Color(0xFF8F917C);
+  static const Color info             = penna;
 
-  // Divider & Border
-  static const Color divider = Color(0xFFD6C9BA);
-  static const Color border = Color(0xFFC4B5A3);
-  static const Color borderLight = Color(0xFFE0D5C8);
+  // ── Legacy aliases (keep old names so existing code compiles) ─
+  static const Color brown            = umbra;
+  static const Color terracotta       = umbra;
+  static const Color mustardGold      = farmersMarket;
+  static const Color oliveGreen       = farmersMarket;
+  static const Color cream            = frenchPorcelain;
+  static const Color warmBeige        = hudson;
+  static const Color charcoal         = umbra;
+
+  static const Color brownLight       = Color(0xFF3D3D3D);
+  static const Color brownDark        = umbra;
+  static const Color terracottaLight  = farmersMarket;
+  static const Color terracottaDark   = umbra;
+  static const Color mustardGoldLight = countryRubble;
+  static const Color mustardGoldDark  = farmersMarket;
+  static const Color oliveGreenLight  = countryRubble;
+  static const Color oliveGreenDark   = farmersMarket;
 }

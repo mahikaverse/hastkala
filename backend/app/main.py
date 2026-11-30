@@ -1,9 +1,9 @@
+"""Local photo storage + static serving for backend/uploads/."""
+
 import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 
 from app.api.ai import get_remove_session, router as ai_router
@@ -15,12 +15,14 @@ from app.api.auth import router as auth_router
 from app.api.products import router as products_router
 from app.api.stream_stt import router as stream_stt_router
 from app.api.b2b import router as b2b_router
+from app.api.artisans import router as artisans_router
 from app.api.marketing import router as marketing_router
 from app.api.marketplace_prep import router as marketplace_prep_router
 from app.core.config import settings
-from app.core.supabase import get_supabase
+from app.core.database import SessionLocal, init_db
+from app.core.storage import UPLOADS_DIR, ensure_upload_dirs
 
-logger = logging.getLogger("hastkala")
+logger = logging.getLogger("rackai")
 logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(
@@ -28,17 +30,14 @@ app = FastAPI(
     version=settings.APP_VERSION,
 )
 
-# Static files mount for local uploads fallback
-uploads_dir = Path(__file__).resolve().parent.parent / "data" / "uploads"
-uploads_dir.mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
+# Local uploads: backend/uploads/{products,artisans,profiles,temp}
+ensure_upload_dirs()
+app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 
 origins = settings.cors_origin_list
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    # Browsers reject "*" combined with credentials, so only enable it
-    # when explicit origins are configured.
     allow_credentials=origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
@@ -53,12 +52,25 @@ app.include_router(auth_router)
 app.include_router(products_router)
 app.include_router(stream_stt_router)
 app.include_router(b2b_router)
+app.include_router(artisans_router)
 app.include_router(marketing_router)
 app.include_router(marketplace_prep_router)
 
 
 @app.on_event("startup")
 def startup_event():
+    try:
+        ensure_upload_dirs()
+        logger.info("Upload directories ready under %s", UPLOADS_DIR)
+    except Exception as e:
+        logger.warning(f"Upload dir init failed: {e}")
+
+    try:
+        init_db()
+        logger.info("Database tables ensured.")
+    except Exception as e:
+        logger.warning(f"Database init failed (is PostgreSQL running?): {e}")
+
     if not settings.PRELOAD_AI_MODEL:
         logger.info("AI model preload disabled (PRELOAD_AI_MODEL=false) — it will load on first use.")
         return
@@ -72,7 +84,7 @@ def startup_event():
 
 @app.get("/")
 def root():
-    return {"message": "HastKala Backend is running!", "status": "ok"}
+    return {"message": "RackAI Backend is running!", "status": "ok"}
 
 
 @app.get("/health")
@@ -80,15 +92,20 @@ def health():
     return {"status": "healthy"}
 
 
-@app.get("/health/supabase")
-def health_supabase():
-    url = settings.SUPABASE_URL
-    key = settings.SUPABASE_SECRET_KEY
-    if not url or not key:
-        return {"status": "unconfigured", "supabase": False}
+@app.get("/health/db")
+def health_db():
     try:
-        client = get_supabase()
-        client.table("_health_check").select("*").limit(1).execute()
-        return {"status": "connected", "supabase": True}
+        db = SessionLocal()
+        try:
+            db.execute(__import__("sqlalchemy").text("SELECT 1"))
+            return {"status": "connected", "database": True}
+        finally:
+            db.close()
     except Exception:
-        return {"status": "configured_but_unreachable", "supabase": False}
+        return {"status": "unreachable", "database": False}
+
+
+# Backward-compatible alias
+@app.get("/health/supabase")
+def health_supabase_alias():
+    return health_db()

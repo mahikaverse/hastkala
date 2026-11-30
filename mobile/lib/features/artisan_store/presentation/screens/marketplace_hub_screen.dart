@@ -218,15 +218,15 @@ class _MarketplaceHubScreenState extends State<MarketplaceHubScreen> {
           style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold, color: AppColors.charcoal),
         ),
         const SizedBox(height: AppDimensions.md),
-        ...MarketplaceTemplate.templates.map((t) => Padding(
+        ...MarketplaceTemplate.templates.asMap().entries.map((entry) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: _buildMarketplaceRow(t, lang),
+          child: _buildMarketplaceRow(entry.value, lang, index: entry.key),
         )),
       ],
     );
   }
 
-  Widget _buildMarketplaceRow(MarketplaceTemplate template, dynamic lang) {
+  Widget _buildMarketplaceRow(MarketplaceTemplate template, dynamic lang, {int index = 0}) {
     String descKey;
     switch (template.id) {
       case 'amazon':
@@ -252,7 +252,7 @@ class _MarketplaceHubScreenState extends State<MarketplaceHubScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.cardColors[index % AppColors.cardColors.length],
           borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
           border: Border.all(color: AppColors.borderLight),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
@@ -353,7 +353,7 @@ class _MarketplaceHubScreenState extends State<MarketplaceHubScreen> {
     );
   }
 
-  Widget _buildExportCard(ExportRecord record, dynamic lang) {
+  Widget _buildExportCard(ExportRecord record, dynamic lang, {int index = 0}) {
     final file = File(record.filePath);
     final fileExists = file.existsSync();
 
@@ -361,7 +361,7 @@ class _MarketplaceHubScreenState extends State<MarketplaceHubScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.cardColors[(index + 1) % AppColors.cardColors.length],
         borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
         border: Border.all(color: fileExists ? AppColors.borderLight : AppColors.error.withValues(alpha: 0.3)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
@@ -555,7 +555,7 @@ class _MarketplaceHubScreenState extends State<MarketplaceHubScreen> {
     try {
       await Share.shareXFiles(
         [XFile(record.filePath)],
-        text: 'HastKala ${record.marketplaceName} Listing',
+        text: 'RackAI ${record.marketplaceName} Listing',
       );
     } catch (_) {
       if (mounted) {

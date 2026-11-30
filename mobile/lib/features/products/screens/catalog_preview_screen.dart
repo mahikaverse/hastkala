@@ -40,8 +40,10 @@ class CatalogPreviewScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildProductCard(),
-                  const SizedBox(height: AppDimensions.xxl),
-                  _buildMeetTheArtisan(),
+                  if (draft.isHandmade) ...[
+                    const SizedBox(height: AppDimensions.xxl),
+                    _buildMeetTheArtisan(),
+                  ],
                 ],
               ),
             ),

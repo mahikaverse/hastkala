@@ -35,7 +35,7 @@ class ListingData {
     this.price = 0,
     this.mrp = 0,
     this.stockQuantity = 0,
-    this.brand = 'HastKala Artisan',
+    this.brand = 'RackAI Artisan',
     this.missingFields = const [],
   });
 

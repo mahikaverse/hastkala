@@ -6,7 +6,8 @@ import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/user_role.dart';
-import '../../../core/widgets/hast_kala_background.dart';
+import '../../../core/widgets/dual_language_selector_sheet.dart';
+import '../../../core/widgets/rack_ai_background.dart';
 
 class RoleSelectionScreen extends StatefulWidget {
   const RoleSelectionScreen({super.key});
@@ -16,143 +17,287 @@ class RoleSelectionScreen extends StatefulWidget {
 }
 
 class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
-  UserRole? _selectedRole;
+  // Seller is active and selected by default in RACK V1
+  UserRole _selectedRole = UserRole.seller;
 
   void _onContinue() {
-    if (_selectedRole == null) return;
     Navigator.pushNamed(context, AppRoutes.signup, arguments: _selectedRole);
+  }
+
+  void _showBuyerComingSoonDialog() {
+    final lang = LanguageProvider.of(context);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.amber.shade700,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                lang.t('comingSoon'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Buyer Access',
+                style: AppTextStyles.titleMedium.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.charcoal,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          lang.t('buyerComingSoonNotice'),
+          style: AppTextStyles.bodyMedium.copyWith(
+            color: AppColors.textSecondary,
+            height: 1.45,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              lang.t('cancel'),
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              setState(() => _selectedRole = UserRole.seller);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.terracotta,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text('Continue as Seller'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
+
     return Scaffold(
-      body: HastKalaBackground(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: AppDimensions.xxl),
+      body: RackAIBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Header bar with Language Switcher
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    GestureDetector(
+                      onTap: () => DualLanguageSelectorSheet.show(context),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.language_rounded, size: 16, color: AppColors.brown),
+                            const SizedBox(width: 4),
+                            Text(
+                              lang.currentLanguage.nativeName,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.brown,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: AppDimensions.xxl),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: AppDimensions.md),
+
+                      // Brand logo
+                      Center(
+                        child: Image.asset(
+                          'assets/horizontal-logo.png',
+                          height: 52,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const Text(
+                            'RACK',
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.terracotta,
+                              letterSpacing: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppDimensions.lg),
+
+                      // Title
+                      Text(
+                        lang.t('howWillYouUse'),
+                        style: AppTextStyles.headlineMedium.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.brown,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppDimensions.xs),
+                      Text(
+                        lang.t('chooseRole'),
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppDimensions.xxl),
+
+                      // Option 1: Seller – Available Now (Active)
+                      _AccountOptionCard(
+                        title: lang.t('sellerAvailableNow'),
+                        subtitle: lang.t('sellerAvailableNowDesc'),
+                        badgeText: 'Available Now',
+                        badgeColor: AppColors.oliveGreen,
+                        imagePath: 'assets/seller-enum-img.png',
+                        isSelected: _selectedRole == UserRole.seller,
+                        isDisabled: false,
+                        onTap: () {
+                          setState(() => _selectedRole = UserRole.seller);
+                        },
+                      ),
+                      const SizedBox(height: AppDimensions.lg),
+
+                      // Option 2: Buyer – Coming Soon (Disabled in V1)
+                      _AccountOptionCard(
+                        title: lang.t('buyerComingSoon'),
+                        subtitle: lang.t('buyerComingSoonDesc'),
+                        badgeText: lang.t('comingSoon'),
+                        badgeColor: Colors.amber.shade800,
+                        imagePath: 'assets/buyer-enum-img.png',
+                        isSelected: false,
+                        isDisabled: true,
+                        onTap: _showBuyerComingSoonDialog,
+                      ),
+                      const SizedBox(height: AppDimensions.xxl),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Bottom Actions: Seller Registration and Seller Login
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.xxl,
+                  0,
+                  AppDimensions.xxl,
+                  AppDimensions.xl,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: AppDimensions.xxxxl),
-
-                    // Brand logo
-                    Center(
-                      child: Image.asset(
-                        'assets/horizontal-logo.png',
-                        height: 48,
-                        errorBuilder: (_, __, ___) => Text(
-                          'HastKala',
-                          style: AppTextStyles.headlineLarge.copyWith(
-                            color: AppColors.terracotta,
+                    SizedBox(
+                      height: AppDimensions.buttonHeightLG,
+                      child: ElevatedButton(
+                        onPressed: _onContinue,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.terracotta,
+                          foregroundColor: AppColors.textOnPrimary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+                          ),
+                          elevation: 2,
+                        ),
+                        child: Text(
+                          '${lang.t('continueBtn')} as Seller',
+                          style: AppTextStyles.buttonLarge.copyWith(
+                            color: AppColors.textOnPrimary,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppDimensions.xxxl),
-
-                    // Title
-                    Text(
-                      lang.t('howWillYouUse'),
-                      style: AppTextStyles.headlineLarge,
-                      textAlign: TextAlign.center,
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Already registered? ',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => Navigator.pushNamed(context, AppRoutes.login),
+                          child: Text(
+                            lang.t('login'),
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.terracotta,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppDimensions.sm),
-                    Text(
-                      lang.t('chooseRole'),
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: AppDimensions.xxl),
-
-                    // Role cards
-                    _RoleCard(
-                      title: lang.t('artisanSeller'),
-                      subtitle: lang.t('artisanSellerDesc'),
-                      imagePath: 'assets/seller-enum-img.png',
-                      isSelected: _selectedRole == UserRole.seller,
-                      onTap: () => setState(() => _selectedRole = UserRole.seller),
-                    ),
-                    const SizedBox(height: AppDimensions.md),
-
-                    _RoleCard(
-                      title: lang.t('b2bBuyer'),
-                      subtitle: lang.t('b2bBuyerDesc'),
-                      imagePath: 'assets/b2b-enum-img.png',
-                      isSelected: _selectedRole == UserRole.b2bSeller,
-                      onTap: () => setState(() => _selectedRole = UserRole.b2bSeller),
-                    ),
-                    const SizedBox(height: AppDimensions.md),
-
-                    _RoleCard(
-                      title: lang.t('individualBuyer'),
-                      subtitle: lang.t('individualBuyerDesc'),
-                      imagePath: 'assets/buyer-enum-img.png',
-                      isSelected: _selectedRole == UserRole.buyer,
-                      onTap: () => setState(() => _selectedRole = UserRole.buyer),
-                    ),
-                    const SizedBox(height: AppDimensions.xxxl),
                   ],
                 ),
               ),
-            ),
-
-            // Continue button
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.xxl,
-                0,
-                AppDimensions.xxl,
-                AppDimensions.xxl,
-              ),
-              child: SizedBox(
-                height: AppDimensions.buttonHeightLG,
-                child: ElevatedButton(
-                  onPressed: _selectedRole != null ? _onContinue : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.terracotta,
-                    foregroundColor: AppColors.textOnPrimary,
-                    disabledBackgroundColor: AppColors.border,
-                    disabledForegroundColor: AppColors.textSecondary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-                    ),
-                    elevation: _selectedRole != null ? AppDimensions.elevationSM : 0,
-                  ),
-                  child: Text(
-                    lang.t('continueBtn'),
-                    style: AppTextStyles.buttonLarge.copyWith(
-                      color: _selectedRole != null
-                          ? AppColors.textOnPrimary
-                          : AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _RoleCard extends StatelessWidget {
+class _AccountOptionCard extends StatelessWidget {
   final String title;
   final String subtitle;
+  final String badgeText;
+  final Color badgeColor;
   final String? imagePath;
   final bool isSelected;
+  final bool isDisabled;
   final VoidCallback onTap;
 
-  const _RoleCard({
+  const _AccountOptionCard({
     required this.title,
     required this.subtitle,
+    required this.badgeText,
+    required this.badgeColor,
     this.imagePath,
     required this.isSelected,
+    required this.isDisabled,
     required this.onTap,
   });
 
@@ -160,101 +305,113 @@ class _RoleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: AnimatedContainer(
+      child: AnimatedOpacity(
         duration: const Duration(milliseconds: 200),
-        curve: Curves.easeInOut,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.xl,
-          vertical: AppDimensions.xl,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.terracotta.withAlpha(15)
-              : AppColors.surface,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-          border: Border.all(
-            color: isSelected ? AppColors.terracotta : AppColors.border,
-            width: isSelected ? 2.0 : 1.0,
-          ),
-          boxShadow: [
-            if (isSelected)
+        opacity: isDisabled ? 0.72 : 1.0,
+        child: Container(
+          padding: const EdgeInsets.all(AppDimensions.lg),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? AppColors.terracotta.withValues(alpha: 0.08)
+                : AppColors.surface,
+            borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
+            border: Border.all(
+              color: isSelected ? AppColors.terracotta : AppColors.border,
+              width: isSelected ? 2.0 : 1.0,
+            ),
+            boxShadow: [
               BoxShadow(
-                color: AppColors.terracotta.withAlpha(25),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+                color: Colors.black.withValues(alpha: isSelected ? 0.08 : 0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
               ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // Image or empty space
-            if (imagePath != null) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
-                child: Image.asset(
-                  imagePath!,
-                  width: 80,
-                  height: 80,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    width: 80,
-                    height: 80,
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
-                    ),
-                    child: const Icon(
-                      Icons.image_not_supported_outlined,
-                      color: AppColors.textSecondary,
-                      size: 28,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppDimensions.xl),
             ],
-
-            // Text
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppTextStyles.titleMedium.copyWith(
-                      color: isSelected ? AppColors.terracotta : AppColors.charcoal,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+          ),
+          child: Row(
+            children: [
+              if (imagePath != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+                  child: Image.asset(
+                    imagePath!,
+                    width: 74,
+                    height: 74,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 74,
+                      height: 74,
+                      color: AppColors.warmBeige,
+                      child: const Icon(Icons.person, color: AppColors.brown),
                     ),
                   ),
-                  const SizedBox(height: AppDimensions.xs),
-                  Text(
-                    subtitle,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
+                ),
+                const SizedBox(width: AppDimensions.lg),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Badge
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: badgeColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        badgeText,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: badgeColor,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Radio indicator
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isSelected ? AppColors.terracotta : Colors.transparent,
-                border: Border.all(
-                  color: isSelected ? AppColors.terracotta : AppColors.border,
-                  width: 2.0,
+                    const SizedBox(height: 6),
+                    Text(
+                      title,
+                      style: AppTextStyles.titleMedium.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: isSelected ? AppColors.terracotta : AppColors.charcoal,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              child: isSelected
-                  ? const Icon(Icons.check, color: Colors.white, size: 14)
-                  : null,
-            ),
-          ],
+              const SizedBox(width: 8),
+              if (!isDisabled)
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isSelected ? AppColors.terracotta : Colors.transparent,
+                    border: Border.all(
+                      color: isSelected ? AppColors.terracotta : AppColors.border,
+                      width: 2.0,
+                    ),
+                  ),
+                  child: isSelected
+                      ? const Icon(Icons.check, color: Colors.white, size: 16)
+                      : null,
+                )
+              else
+                const Icon(
+                  Icons.lock_clock_outlined,
+                  color: AppColors.textSecondary,
+                  size: 20,
+                ),
+            ],
+          ),
         ),
       ),
     );

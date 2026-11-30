@@ -6,7 +6,7 @@ import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/services/auth_service.dart';
-import '../../../core/widgets/hastkala_bottom_nav.dart';
+import '../../../core/widgets/rackai_bottom_nav.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -74,7 +74,7 @@ class ProfileScreen extends StatelessWidget {
       _MenuItem(Icons.payment_outlined, lang.t('paymentMethods'), null),
       _MenuItem(Icons.help_outline, lang.t('helpSupport'), null),
       _MenuItem(Icons.settings_outlined, lang.t('settings'), null),
-      _MenuItem(Icons.info_outline, lang.t('aboutHastkala'), null),
+      _MenuItem(Icons.info_outline, lang.t('aboutRackAI'), null),
     ];
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppDimensions.lg),
@@ -147,7 +147,7 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Widget _buildBottomNav(BuildContext context) {
-    return HastKalaBottomNavigation(
+    return RackAIBottomNavigation(
       currentIndex: 4,
       onTap: (i) {
         final routes = [
@@ -161,7 +161,7 @@ class ProfileScreen extends StatelessWidget {
           Navigator.pushNamed(context, routes[i]!);
         }
       },
-      items: HastKalaNavItems.buyer(context),
+      items: RackAINavItems.buyer(context),
     );
   }
 }

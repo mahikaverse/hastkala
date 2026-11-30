@@ -1,11 +1,11 @@
-# HastKala — Run Guide
+# RackAI — Run Guide
 
 Sirf **2 `.env` files** hain. IP sirf ek jagah badalta hai.
 
 | File | Kya rakha hai | Kab badalte ho |
 |------|---------------|----------------|
 | `mobile/.env` | `API_MODE`, `BACKEND_URL`, `BACKEND_IP`, `BACKEND_PORT`, `GROQ_API_KEY` | Backend badalne pe (local/Render) ya IP change pe |
-| `backend/.env` | Supabase, Groq/Deepgram keys, port, CORS | Pehli baar setup + key badalne pe |
+| `backend/.env` | PostgreSQL, JWT, Groq/Deepgram keys, port, CORS | Pehli baar setup + key badalne pe |
 
 > Backend `0.0.0.0` pe bind hota hai, isliye **backend me IP ki zaroorat nahi** — IP/URL sirf `mobile/.env` me jaata hai.
 
@@ -15,7 +15,7 @@ Sirf **2 `.env` files** hain. IP sirf ek jagah badalta hai.
 
 - **Flutter 3.x** → `flutter doctor` se check karo
 - **Python 3.11+** → `python --version`
-- **Supabase project** (free tier chalega) → URL + keys chahiye
+- **PostgreSQL 14+** (local) → DB + `DATABASE_URL` chahiye
 - PC aur phone **same Wi-Fi network** pe ho (physical device ke liye)
 
 ---
@@ -43,9 +43,8 @@ copy .env.example .env
 Ab `backend/.env` me ye zaroori values bhar do:
 
 ```env
-SUPABASE_URL=https://<project>.supabase.co
-SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-SUPABASE_SECRET_KEY=sb_secret_...
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/hastkala
+JWT_SECRET_KEY=change-me-to-a-long-random-string
 GROQ_API_KEY=gsk_...
 DEEPGRAM_API_KEY=...
 ```
@@ -216,7 +215,7 @@ flutter run --dart-define=API_MODE=prod --dart-define=BACKEND_URL=https://hastka
 |--------|-----|-------------|
 | GET | http://127.0.0.1:8000/ | Root message |
 | GET | http://127.0.0.1:8000/health | Health check |
-| GET | http://127.0.0.1:8000/health/supabase | Supabase health |
+| GET | http://127.0.0.1:8000/health/db | Database health |
 | GET | http://127.0.0.1:8000/docs | Swagger UI |
 | GET | http://127.0.0.1:8000/redoc | ReDoc |
 
@@ -277,7 +276,7 @@ flutter build windows                # Windows
 | `flutter` not found | `flutter doctor` chalao, PATH check karo |
 | Device detect nahi ho raha | `flutter devices`, phir `flutter run -d <id>` |
 | Port 8000 already in use | `netstat -ano \| findstr :8000` se PID dekho, ya `--port 8001` use karo (aur `mobile/.env` me `BACKEND_PORT` bhi) |
-| Supabase auth 401 de raha hai | `backend/.env` me `SUPABASE_SECRET_KEY` sahi hai ya nahi |
+| Auth 401 de raha hai | `backend/.env` me `JWT_SECRET_KEY` sahi hai ya nahi; token expire ho toh login dobara |
 | Pehli baar boot slow | `PRELOAD_AI_MODEL=True` rembg model (~180MB) download karta hai; dev me `False` rakh sakte ho |
 | Desktop/Web pe connect nahi ho raha | Backend chal raha hai? `http://127.0.0.1:8000/health` browser me kholo |
 | Pata nahi kaunsa backend use ho raha hai | App launch ke console me `ApiConfig: mode=... base=...` line dekho |
@@ -292,7 +291,7 @@ flutter build windows                # Windows
 
 `render.yaml` root me hai — non-secret values (`HOST`, `DEBUG`, `CORS_ORIGINS`, `PRELOAD_AI_MODEL=false`, `OLLAMA_BASE_URL=""`, `GROQ_MODEL`) usme already set hain. Sirf **secret values** Render dashboard me daalni hain (wo `sync: false` marked hain):
 
-- `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL`
+- `DATABASE_URL`, `JWT_SECRET_KEY`
 - `GROQ_API_KEY`, `DEEPGRAM_API_KEY`
 - `PUBLIC_BASE_URL=https://<your-service>.onrender.com` (first deploy ke baad)
 

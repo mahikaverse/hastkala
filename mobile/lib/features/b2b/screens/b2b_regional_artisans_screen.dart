@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/helpers/artisan_image_helper.dart';
+import '../../../core/helpers/responsive.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/artisan_profile.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../services/b2b_service.dart';
 import 'b2b_artisan_profile_screen.dart';
 
@@ -115,7 +117,7 @@ class _B2BRegionalArtisansScreenState extends State<B2BRegionalArtisansScreen> {
                 hintStyle: TextStyle(color: AppColors.brown.withValues(alpha: 0.35)),
                 prefixIcon: Icon(Icons.search, color: AppColors.brown.withValues(alpha: 0.5)),
                 filled: true,
-                fillColor: const Color(0xFFFDF8F0),
+                fillColor: AppColors.frenchPorcelain,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: AppColors.brown.withValues(alpha: 0.1)),
@@ -188,7 +190,7 @@ class _B2BRegionalArtisansScreenState extends State<B2BRegionalArtisansScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.terracotta.withValues(alpha: 0.1) : const Color(0xFFFDF8F0),
+          color: isSelected ? AppColors.terracotta.withValues(alpha: 0.1) : AppColors.frenchPorcelain,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected ? AppColors.terracotta : AppColors.brown.withValues(alpha: 0.1),
@@ -210,9 +212,9 @@ class _B2BRegionalArtisansScreenState extends State<B2BRegionalArtisansScreen> {
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F0),
+      backgroundColor: AppColors.frenchPorcelain,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFDF8F0),
+        backgroundColor: AppColors.frenchPorcelain,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_rounded, color: AppColors.brown, size: 20),
@@ -231,7 +233,7 @@ class _B2BRegionalArtisansScreenState extends State<B2BRegionalArtisansScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+            padding: EdgeInsets.fromLTRB(context.hPadding, 8, context.hPadding, 4),
             child: Row(
               children: [
                 Expanded(
@@ -393,7 +395,7 @@ class _B2BRegionalArtisansScreenState extends State<B2BRegionalArtisansScreen> {
 
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: AppColors.terracotta))
+                ? _buildSkeleton()
                 : _artisans.isEmpty
                     ? Center(
                         child: Padding(
@@ -420,9 +422,9 @@ class _B2BRegionalArtisansScreenState extends State<B2BRegionalArtisansScreen> {
                         ),
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
+                        padding: EdgeInsets.fromLTRB(context.hPadding, 8, context.hPadding, 20),
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 200,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
                           childAspectRatio: 0.72,
@@ -435,6 +437,16 @@ class _B2BRegionalArtisansScreenState extends State<B2BRegionalArtisansScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  // ─── SKELETON LOADING ──────────────────────────────────────────────────────
+
+  Widget _buildSkeleton() {
+    return SkeletonProductGrid(
+      count: 6,
+      childAspectRatio: 0.72,
+      padding: EdgeInsets.fromLTRB(context.hPadding, 8, context.hPadding, 20),
     );
   }
 

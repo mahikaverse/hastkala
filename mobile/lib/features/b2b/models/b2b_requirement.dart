@@ -59,9 +59,9 @@ class B2BRequirement {
       case RequirementStatus.draft:
         return Colors.grey;
       case RequirementStatus.active:
-        return const Color(0xFF4F6530);
+        return const Color(0xFF8F917C);
       case RequirementStatus.fulfilled:
-        return const Color(0xFFB84E2F);
+        return const Color(0xFF1F1F1F);
       case RequirementStatus.closed:
         return Colors.grey;
     }

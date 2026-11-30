@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
+import '../../../../core/localization/language_provider.dart';
 
 class SchemesEventsScreen extends StatefulWidget {
   final int initialTab;
@@ -85,20 +86,21 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = LanguageProvider.of(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.brown,
         foregroundColor: AppColors.cream,
         title: Text(
-          'Schemes & Events',
+          lang.t('navSchemes'),
           style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream),
         ),
         centerTitle: true,
       ),
       body: Column(
         children: [
-          _buildTabBar(),
+          _buildTabBar(lang),
           Expanded(
             child: _selectedTab == 0
                 ? _buildSchemesTab()
@@ -111,7 +113,7 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
 
   // ── Tab bar ─────────────────────────────────────────────────────────────
 
-  Widget _buildTabBar() {
+  Widget _buildTabBar(LanguageProvider lang) {
     return Container(
       margin: const EdgeInsets.fromLTRB(AppDimensions.lg, AppDimensions.md, AppDimensions.lg, 0),
       decoration: BoxDecoration(
@@ -122,12 +124,12 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
       child: Row(
         children: [
           Expanded(child: _buildTab(
-            label: 'Government Schemes',
+            label: lang.t('governmentSchemes'),
             isSelected: _selectedTab == 0,
             onTap: () => setState(() => _selectedTab = 0),
           )),
           Expanded(child: _buildTab(
-            label: 'Exhibitions',
+            label: lang.t('exhibitions'),
             isSelected: _selectedTab == 1,
             onTap: () => setState(() => _selectedTab = 1),
           )),
@@ -203,15 +205,16 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
           onPageChanged: (i) => setState(() => _schemePage = i),
         ),
         const SizedBox(height: AppDimensions.md),
-        ...schemes.map((s) => Padding(
+        ...schemes.asMap().entries.map((entry) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg, vertical: AppDimensions.xs),
           child: _buildSchemeCard(
-            icon: s['icon'] as IconData,
-            color: s['color'] as Color,
-            title: s['title'] as String,
-            subtitle: s['subtitle'] as String,
-            benefit: s['benefit'] as String,
-            status: s['status'] as String,
+            index: entry.key,
+            icon: entry.value['icon'] as IconData,
+            color: entry.value['color'] as Color,
+            title: entry.value['title'] as String,
+            subtitle: entry.value['subtitle'] as String,
+            benefit: entry.value['benefit'] as String,
+            status: entry.value['status'] as String,
           ),
         )),
         const SizedBox(height: AppDimensions.lg),
@@ -267,19 +270,20 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
 
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg),
-          child: Text('Upcoming Exhibitions', style: AppTextStyles.headlineSmall),
+          child: Text(LanguageProvider.of(context).t('upcomingExhibitions'), style: AppTextStyles.headlineSmall),
         ),
         const SizedBox(height: AppDimensions.md),
 
-        ...events.map((e) => Padding(
+        ...events.asMap().entries.map((entry) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg, vertical: AppDimensions.xs),
           child: _buildEventCard(
-            name: e['name'] as String,
-            location: e['location'] as String,
-            date: e['date'] as String,
-            description: e['description'] as String,
-            badge: e['badge'] as String,
-            badgeColor: e['badgeColor'] as Color,
+            index: entry.key,
+            name: entry.value['name'] as String,
+            location: entry.value['location'] as String,
+            date: entry.value['date'] as String,
+            description: entry.value['description'] as String,
+            badge: entry.value['badge'] as String,
+            badgeColor: entry.value['badgeColor'] as Color,
           ),
         )),
 
@@ -379,6 +383,7 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
   // ── Scheme card ─────────────────────────────────────────────────────────
 
   Widget _buildSchemeCard({
+    int index = 0,
     required IconData icon,
     required Color color,
     required String title,
@@ -389,7 +394,7 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.lg),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.cardColors[index % AppColors.cardColors.length],
         borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
         border: Border.all(color: AppColors.borderLight),
         boxShadow: [
@@ -445,7 +450,7 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () {},
-              child: Text('Learn More', style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+              child: Text(LanguageProvider.of(context).t('learnMore'), style: TextStyle(color: color, fontWeight: FontWeight.bold)),
             ),
           ),
         ],
@@ -456,6 +461,7 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
   // ── Event card ──────────────────────────────────────────────────────────
 
   Widget _buildEventCard({
+    int index = 0,
     required String name,
     required String location,
     required String date,
@@ -466,7 +472,7 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.lg),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.cardColors[index % AppColors.cardColors.length],
         borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
         border: Border.all(color: AppColors.borderLight),
         boxShadow: [
@@ -569,7 +575,7 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
             child: TextButton.icon(
               onPressed: () {},
               icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-              label: const Text('View Details'),
+              label: Text(LanguageProvider.of(context).t('viewDetails')),
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.terracotta,
                 textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
@@ -588,7 +594,7 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.lg),
       decoration: BoxDecoration(
-        color: AppColors.terracotta.withValues(alpha: 0.08),
+        color: AppColors.hudson,
         borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
         border: Border.all(color: AppColors.terracotta.withValues(alpha: 0.2)),
       ),

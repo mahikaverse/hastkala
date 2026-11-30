@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
+import '../../../../core/localization/language_provider.dart';
 import '../../../../core/models/models.dart';
 import '../../../../core/services/data_service.dart';
 import '../../../../core/widgets/marketplace_product_card.dart';
+import '../../../../core/widgets/skeleton.dart';
 
 class ArtisanStoreScreen extends StatefulWidget {
   final String storeSlug;
@@ -26,7 +28,7 @@ class _ArtisanStoreScreenState extends State<ArtisanStoreScreen> {
   @override
   void initState() {
     super.initState();
-    _loadStore();
+    Future.delayed(const Duration(milliseconds: 600), _loadStore);
   }
 
   void _loadStore() {
@@ -50,17 +52,18 @@ class _ArtisanStoreScreenState extends State<ArtisanStoreScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: AppColors.background,
-        body: Center(child: CircularProgressIndicator(color: AppColors.terracotta)),
+        body: _buildStoreSkeleton(),
       );
     }
 
+    final lang = LanguageProvider.of(context);
     if (_store == null) {
       return Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(title: const Text('Store Not Found')),
-        body: const Center(child: Text('This store could not be found.')),
+        appBar: AppBar(title: Text(lang.t('noStoreFound'))),
+        body: Center(child: Text(lang.t('noStoreFound'))),
       );
     }
 
@@ -80,6 +83,76 @@ class _ArtisanStoreScreenState extends State<ArtisanStoreScreen> {
         ],
       ),
       bottomNavigationBar: _buildBottomBar(),
+    );
+  }
+
+  // ─── SKELETON LOADING ──────────────────────────────────────────────────────
+
+  Widget _buildStoreSkeleton() {
+    return Shimmer(
+      child: CustomScrollView(
+        slivers: [
+          const SliverToBoxAdapter(child: SkeletonBox(height: 200, radius: 0)),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(AppDimensions.xxl),
+              child: Column(
+                children: const [
+                  SkeletonCircle(size: 96),
+                  SizedBox(height: 16),
+                  SkeletonBox(width: 180, height: 24, radius: 6),
+                  SizedBox(height: 8),
+                  SkeletonBox(width: 120, height: 14, radius: 4),
+                  SizedBox(height: 12),
+                  SkeletonBox(width: 240, height: 14, radius: 4),
+                  SizedBox(height: 12),
+                  SkeletonText(lines: 3, width: double.infinity, height: 12),
+                ],
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.xxl),
+              child: SkeletonCard(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: List.generate(7, (i) => i.isEven
+                      ? Column(
+                          children: const [
+                            SkeletonBox(width: 44, height: 18, radius: 4),
+                            SizedBox(height: 6),
+                            SkeletonBox(width: 56, height: 10, radius: 4),
+                          ],
+                        )
+                      : const SkeletonBox(width: 1, height: 32, radius: 0)),
+                ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(AppDimensions.xxl, AppDimensions.lg, AppDimensions.xxl, AppDimensions.md),
+              child: const SkeletonBox(width: 140, height: 22, radius: 6),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.xxl),
+              child: const SkeletonProductGrid(count: 4, padding: EdgeInsets.zero),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(AppDimensions.xxl),
+              child: SkeletonCard(
+                child: const SkeletonText(lines: 4, width: double.infinity, height: 12),
+              ),
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 32)),
+        ],
+      ),
     );
   }
 
@@ -139,13 +212,17 @@ class _ArtisanStoreScreenState extends State<ArtisanStoreScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      _store!.name,
-                      style: AppTextStyles.headlineLarge.copyWith(color: AppColors.brown),
+                    Flexible(
+                      child: Text(
+                        _store!.name,
+                        style: AppTextStyles.headlineLarge.copyWith(color: AppColors.brown),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     if (_store!.isVerified) ...[
                       const SizedBox(width: 6),
-                      const Icon(Icons.verified, size: 20, color: AppColors.oliveGreen),
+                      const Icon(Icons.verified, size: 20, color: AppColors.verifiedBlue),
                     ],
                   ],
                 ),
@@ -172,9 +249,13 @@ class _ArtisanStoreScreenState extends State<ArtisanStoreScreen> {
                     const SizedBox(width: 12),
                     const Icon(Icons.location_on_outlined, size: 14, color: AppColors.textSecondary),
                     const SizedBox(width: 2),
-                    Text(
-                      '${_store!.location}, ${_store!.state}',
-                      style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+                    Flexible(
+                      child: Text(
+                        '${_store!.location}, ${_store!.state}',
+                        style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ),
@@ -197,7 +278,7 @@ class _ArtisanStoreScreenState extends State<ArtisanStoreScreen> {
       margin: const EdgeInsets.symmetric(horizontal: AppDimensions.xxl),
       padding: const EdgeInsets.all(AppDimensions.lg),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.penna,
         borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
       ),
@@ -244,7 +325,7 @@ class _ArtisanStoreScreenState extends State<ArtisanStoreScreen> {
             width: 160,
             padding: const EdgeInsets.all(AppDimensions.md),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.cardColors[index % AppColors.cardColors.length],
               borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
               border: Border.all(color: AppColors.borderLight),
             ),
@@ -271,19 +352,20 @@ class _ArtisanStoreScreenState extends State<ArtisanStoreScreen> {
   }
 
   Widget _buildProductGrid() {
+    final lang = LanguageProvider.of(context);
     if (_products.isEmpty) {
-      return const SliverToBoxAdapter(
+      return SliverToBoxAdapter(
         child: Padding(
-          padding: EdgeInsets.all(AppDimensions.xxl),
-          child: Center(child: Text('No products available yet.', style: AppTextStyles.bodyMedium)),
+          padding: const EdgeInsets.all(AppDimensions.xxl),
+          child: Center(child: Text(lang.t('noProductsYet'), style: AppTextStyles.bodyMedium)),
         ),
       );
     }
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: AppDimensions.xxl),
       sliver: SliverGrid(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2, childAspectRatio: 0.72, crossAxisSpacing: 12, mainAxisSpacing: 12,
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 220, childAspectRatio: 0.72, crossAxisSpacing: 12, mainAxisSpacing: 12,
         ),
           delegate: SliverChildBuilderDelegate(
           (context, index) => MarketplaceProductCard(product: _products[index]),

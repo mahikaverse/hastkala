@@ -1,15 +1,21 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/services/tts_service.dart';
-import '../../../core/widgets/voice_mute_button.dart';
+import 'image_editor_screen.dart';
+
+/// Strict Palette as specified for Camera Height Measurement:
+const Color _kCaptureRed = Color(0xFFFF2D35);
+const Color _kMeasurementYellow = Color(0xFFFFD400);
+const Color _kDarkControl = Color(0xFF1F1F1F);
+const Color _kPrimaryWhite = Color(0xFFFFFFFF);
 
 class CustomCameraScreen extends StatefulWidget {
   const CustomCameraScreen({super.key});
@@ -26,6 +32,7 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
   bool _isCapturing = false;
   bool _showCapturedOverlay = false;
   bool _showProcessing = false;
+  bool _isExiting = false;
   late AnimationController _flashController;
   late Animation<double> _flashOpacity;
 
@@ -35,8 +42,13 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
   bool _showRuler = true;
   static const double _cameraFOV = 53.0; // Typical smartphone camera vertical FOV in degrees
 
-  // Voice guidance TTS
+  // Voice guidance TTS & sound toggle
   final TtsService _ttsService = TtsService();
+  bool _isMuted = false;
+
+  // Gallery image & editor state
+  String? _selectedImagePath;
+  bool _isUsingGalleryImage = false;
 
   @override
   void initState() {
@@ -56,11 +68,22 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
   }
 
   void _playGuidance() {
-    if (!mounted) return;
+    if (!mounted || _isMuted || _isExiting) return;
     final lang = LanguageProvider.of(context);
-    final langCode = lang.langCode;
-    final text = langCode == 'hi' ? lang.t('cameraTtsGuidanceHi') : lang.t('cameraTtsGuidanceEn');
-    _ttsService.speak(text, language: langCode);
+    final voiceLang = lang.aiVoiceLangCode;
+    final text = lang.getTtsGuidance('cameraTtsGuidance');
+    _ttsService.speak(text, language: voiceLang);
+  }
+
+  void _toggleMute() {
+    setState(() {
+      _isMuted = !_isMuted;
+      if (_isMuted) {
+        _ttsService.stop();
+      } else {
+        _playGuidance();
+      }
+    });
   }
 
   /// Calculates detected height in cm at typical holding distance (~30cm)
@@ -75,122 +98,143 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
     try {
       _cameras = await availableCameras();
       if (_cameras.isEmpty) {
-        if (mounted) Navigator.pop(context);
+        if (mounted && !_isExiting) _handleBack();
         return;
       }
       await _setupCamera(_cameras[_currentCameraIndex]);
     } catch (e) {
-      if (mounted) {
+      if (mounted && !_isExiting) {
         final lang = LanguageProvider.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(lang.t('cameraNotAvailable')),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusSM)),
-            backgroundColor: AppColors.charcoal,
+            backgroundColor: _kDarkControl,
           ),
         );
-        Navigator.pop(context);
+        _handleBack();
       }
     }
   }
 
   Future<void> _setupCamera(CameraDescription camera) async {
-    _controller?.dispose();
-    _controller = CameraController(
+    if (_isExiting) return;
+    final oldController = _controller;
+    _controller = null;
+    await oldController?.dispose();
+
+    final newController = CameraController(
       camera,
       ResolutionPreset.high,
       enableAudio: false,
     );
+
+    _controller = newController;
     try {
-      await _controller!.initialize();
-      if (mounted) setState(() => _isInitialized = true);
+      await newController.initialize();
+      if (mounted && !_isExiting && _controller == newController) {
+        setState(() => _isInitialized = true);
+      }
     } catch (e) {
-      if (mounted) {
+      if (mounted && !_isExiting) {
         final lang = LanguageProvider.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(lang.t('couldNotStartCamera')),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusSM)),
-            backgroundColor: AppColors.charcoal,
+            backgroundColor: _kDarkControl,
           ),
         );
-        Navigator.pop(context);
+        _handleBack();
       }
     }
   }
 
   Future<void> _capturePhoto() async {
-    if (_controller == null || !_controller!.value.isInitialized || _isCapturing) return;
+    if (_isCapturing || _isExiting) return;
+
+    // If user has loaded and edited a photo from gallery, use that directly!
+    if (_isUsingGalleryImage && _selectedImagePath != null) {
+      _finishWithImage(_selectedImagePath!);
+      return;
+    }
+
+    if (_controller == null || !_controller!.value.isInitialized) return;
     _ttsService.stop();
     setState(() => _isCapturing = true);
+
     try {
       // Flash effect
       await _flashController.forward();
       _flashController.reverse();
-      
+
       final XFile photo = await _controller!.takePicture();
-      
-      if (!mounted) return;
-      
+
+      if (!mounted || _isExiting) return;
+
       // Show captured overlay
       setState(() {
         _showCapturedOverlay = true;
         _isCapturing = false;
       });
-      
+
       // Wait a moment to show the checkmark
-      await Future.delayed(const Duration(milliseconds: 800));
-      
-      if (!mounted) return;
-      
+      await Future.delayed(const Duration(milliseconds: 700));
+
+      if (!mounted || _isExiting) return;
+
       // Show processing state
       setState(() {
         _showCapturedOverlay = false;
         _showProcessing = true;
       });
-      
-      // Wait to show processing
-      await Future.delayed(const Duration(milliseconds: 600));
-      
-      if (mounted) {
-        final double? detectedHeight = _showRuler ? _calculateHeight() : null;
-        final String? heightStr = detectedHeight != null
-            ? '${detectedHeight.toStringAsFixed(1)} cm'
-            : null;
-        final double? heightVal = detectedHeight != null
-            ? double.parse(detectedHeight.toStringAsFixed(1))
-            : null;
 
-        Navigator.pop(context, {
-          'imagePath': photo.path,
-          'height': heightStr,
-          'heightValue': heightVal,
-        });
+      // Wait to show processing
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      if (mounted && !_isExiting) {
+        _finishWithImage(photo.path);
       }
     } catch (e) {
-      setState(() {
-        _isCapturing = false;
-        _showCapturedOverlay = false;
-        _showProcessing = false;
-      });
-      if (mounted) {
+      if (mounted && !_isExiting) {
+        setState(() {
+          _isCapturing = false;
+          _showCapturedOverlay = false;
+          _showProcessing = false;
+        });
         final lang = LanguageProvider.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(lang.t('failedToCapture')),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusSM)),
-            backgroundColor: AppColors.charcoal,
+            backgroundColor: _kDarkControl,
           ),
         );
       }
     }
   }
 
+  void _finishWithImage(String path) {
+    final double? detectedHeight = _showRuler ? _calculateHeight() : null;
+    final String? heightStr = detectedHeight != null
+        ? '${detectedHeight.toStringAsFixed(1)} cm'
+        : null;
+    final double? heightVal = detectedHeight != null
+        ? double.parse(detectedHeight.toStringAsFixed(1))
+        : null;
+
+    Navigator.pop(context, {
+      'imagePath': path,
+      'height': heightStr,
+      'heightValue': heightVal,
+    });
+  }
+
   void _switchCamera() async {
-    if (_cameras.length < 2) return;
+    if (_cameras.length < 2 || _isExiting) return;
     setState(() {
       _isInitialized = false;
       _currentCameraIndex = (_currentCameraIndex + 1) % _cameras.length;
@@ -204,37 +248,82 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
     try {
       final XFile? image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1200,
-        maxHeight: 1200,
-        imageQuality: 85,
+        maxWidth: 2400,
+        maxHeight: 2400,
+        imageQuality: 95,
       );
-      if (image != null && mounted) {
-        Navigator.pop(context, {
-          'imagePath': image.path,
-          'height': null,
-          'heightValue': null,
-        });
+
+      if (image != null && mounted && !_isExiting) {
+        // Open dedicated Image Editing Screen before loading into camera
+        final editedPath = await Navigator.push<String?>(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ImageEditorScreen(imagePath: image.path),
+          ),
+        );
+
+        if (editedPath != null && mounted && !_isExiting) {
+          setState(() {
+            _selectedImagePath = editedPath;
+            _isUsingGalleryImage = true;
+          });
+        }
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && !_isExiting) {
         final lang = LanguageProvider.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(lang.t('couldNotOpenGallery')),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusSM)),
-            backgroundColor: AppColors.charcoal,
+            backgroundColor: _kDarkControl,
           ),
         );
       }
     }
   }
 
+  /// Re-opens image editor on current gallery image
+  Future<void> _reopenImageEditor() async {
+    if (_selectedImagePath == null || _isExiting) return;
+    final editedPath = await Navigator.push<String?>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ImageEditorScreen(imagePath: _selectedImagePath!),
+      ),
+    );
+    if (editedPath != null && mounted && !_isExiting) {
+      setState(() {
+        _selectedImagePath = editedPath;
+      });
+    }
+  }
+
+  /// Cleanly closes the camera and exits directly to previous screen without intermediate screens
+  Future<void> _handleBack() async {
+    if (_isExiting) return;
+    _isExiting = true;
+    _ttsService.stop();
+
+    try {
+      final ctrl = _controller;
+      _controller = null;
+      await ctrl?.dispose();
+    } catch (_) {}
+
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   void dispose() {
+    _isExiting = true;
     _ttsService.stop();
     _flashController.dispose();
     _controller?.dispose();
+    _controller = null;
     super.dispose();
   }
 
@@ -244,47 +333,59 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
     final screenWidth = MediaQuery.of(context).size.width;
     final detectedHeight = _calculateHeight();
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (_isInitialized && _controller != null)
-            _buildCameraPreview()
-          else
-            const Center(
-              child: CircularProgressIndicator(color: AppColors.cream),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Preview: either live camera or loaded & edited gallery image
+            if (_isUsingGalleryImage && _selectedImagePath != null)
+              _buildGalleryImagePreview()
+            else if (_isInitialized && _controller != null)
+              _buildCameraPreview()
+            else
+              const Center(
+                child: CircularProgressIndicator(color: _kMeasurementYellow),
+              ),
+
+            // Measurement overlay (when enabled)
+            if (_showRuler && (_isInitialized || _isUsingGalleryImage)) ...[
+              _buildMeasurementFrame(screenWidth, screenHeight),
+              // Connecting vertical measurement line between TOP and BASE
+              _buildVerticalMeasurementConnectingLine(screenWidth, screenHeight),
+              _buildHorizontalCaliper(isTop: true, screenHeight: screenHeight, screenWidth: screenWidth),
+              _buildHorizontalCaliper(isTop: false, screenHeight: screenHeight, screenWidth: screenWidth),
+              _buildVerticalRulerScale(screenHeight, screenWidth),
+              _buildHeightBadge(screenWidth, screenHeight, detectedHeight),
+              _buildDistanceGuide(),
+            ],
+
+            _buildTopBar(),
+            _buildBottomBar(),
+
+            // Flash overlay
+            AnimatedBuilder(
+              animation: _flashOpacity,
+              builder: (context, child) {
+                if (_flashOpacity.value == 0) return const SizedBox.shrink();
+                return Opacity(
+                  opacity: _flashOpacity.value,
+                  child: Container(color: Colors.white),
+                );
+              },
             ),
-
-          // Measurement overlay (when enabled)
-          if (_showRuler && _isInitialized) ...[
-            _buildMeasurementFrame(screenWidth, screenHeight),
-            _buildHorizontalCaliper(isTop: true, screenHeight: screenHeight, screenWidth: screenWidth),
-            _buildHorizontalCaliper(isTop: false, screenHeight: screenHeight, screenWidth: screenWidth),
-            _buildVerticalRulerScale(screenHeight, screenWidth),
-            _buildHeightBadge(screenWidth, screenHeight, detectedHeight),
-            _buildDistanceGuide(),
+            // Captured overlay
+            if (_showCapturedOverlay) _buildCapturedOverlay(),
+            // Processing overlay
+            if (_showProcessing) _buildProcessingOverlay(),
           ],
-
-          _buildTopBar(),
-          _buildBottomBar(),
-
-          // Flash overlay
-          AnimatedBuilder(
-            animation: _flashOpacity,
-            builder: (context, child) {
-              if (_flashOpacity.value == 0) return const SizedBox.shrink();
-              return Opacity(
-                opacity: _flashOpacity.value,
-                child: Container(color: Colors.white),
-              );
-            },
-          ),
-          // Captured overlay
-          if (_showCapturedOverlay) _buildCapturedOverlay(),
-          // Processing overlay
-          if (_showProcessing) _buildProcessingOverlay(),
-        ],
+        ),
       ),
     );
   }
@@ -303,10 +404,57 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
     );
   }
 
+  Widget _buildGalleryImagePreview() {
+    return Center(
+      child: Image.file(
+        File(_selectedImagePath!),
+        fit: BoxFit.contain,
+        width: double.infinity,
+        height: double.infinity,
+      ),
+    );
+  }
+
   static const double _rulerTopFraction = 0.14;
   static const double _rulerBottomFraction = 0.74;
   static const double _frameWidthFraction = 0.82;
-  static const double _rulerWidth = 50.0;
+  static const double _rulerWidth = 52.0;
+
+  /// Vertical measurement connecting line with yellow glow and endpoint indicators
+  Widget _buildVerticalMeasurementConnectingLine(double screenWidth, double screenHeight) {
+    final frameWidth = screenWidth * _frameWidthFraction;
+    final frameLeft = (screenWidth - frameWidth) / 2;
+    final lineX = frameLeft + ((frameWidth - _rulerWidth) * 0.5);
+
+    final topY = screenHeight * _topLineY;
+    final bottomY = screenHeight * _bottomLineY;
+    final lineH = (bottomY - topY).abs();
+
+    return Positioned(
+      top: topY,
+      left: lineX - 1.5,
+      width: 3.0,
+      height: lineH,
+      child: IgnorePointer(
+        child: Container(
+          decoration: BoxDecoration(
+            color: _kMeasurementYellow,
+            boxShadow: [
+              BoxShadow(
+                color: _kMeasurementYellow.withValues(alpha: 0.65),
+                blurRadius: 6,
+                spreadRadius: 1,
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.5),
+                blurRadius: 2,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildVerticalRulerScale(double screenHeight, double screenWidth) {
     final frameWidth = screenWidth * _frameWidthFraction;
@@ -324,15 +472,15 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // Glass panel background
+          // Dark translucent rounded container
           Positioned.fill(
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(12),
+                color: _kDarkControl.withValues(alpha: 0.70),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  width: 0.5,
+                  color: Colors.white.withValues(alpha: 0.12),
+                  width: 0.8,
                 ),
               ),
             ),
@@ -392,21 +540,21 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          const Icon(
             Icons.arrow_right_rounded,
-            color: AppColors.mustardGold,
-            size: 18,
+            color: _kMeasurementYellow,
+            size: 20,
           ),
           Container(
-            width: 12,
-            height: 12,
+            width: 14,
+            height: 14,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.mustardGold,
-              border: Border.all(color: Colors.white, width: 2.0),
+              color: _kMeasurementYellow,
+              border: Border.all(color: Colors.white, width: 2.2),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.5),
+                  color: Colors.black.withValues(alpha: 0.6),
                   blurRadius: 4,
                   offset: const Offset(0, 1),
                 ),
@@ -422,11 +570,12 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
     final currentY = isTop ? _topLineY : _bottomLineY;
     final frameWidth = screenWidth * _frameWidthFraction;
     final frameLeft = (screenWidth - frameWidth) / 2;
+    final caliperWidth = frameWidth - _rulerWidth;
 
     return Positioned(
-      top: (screenHeight * currentY) - 1,
+      top: (screenHeight * currentY) - 1.5,
       left: frameLeft,
-      width: frameWidth - _rulerWidth,
+      width: caliperWidth,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onVerticalDragUpdate: (details) {
@@ -440,36 +589,44 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
           });
         },
         child: SizedBox(
-          height: 2,
+          height: 14,
           child: Stack(
             clipBehavior: Clip.none,
+            alignment: Alignment.centerLeft,
             children: [
-              // Measurement line inside frame
-              Positioned.fill(
+              // Bright yellow measurement line across frame
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 5.5,
                 child: Container(
+                  height: 2.5,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        AppColors.mustardGold.withValues(alpha: 0.85),
-                        AppColors.mustardGold.withValues(alpha: 0.3),
-                      ],
-                    ),
+                    color: _kMeasurementYellow,
+                    boxShadow: [
+                      BoxShadow(
+                        color: _kMeasurementYellow.withValues(alpha: 0.6),
+                        blurRadius: 4,
+                      ),
+                    ],
                   ),
                 ),
               ),
-              // Compact pill label attached to the left edge
+
+              // Left Pill Label: Yellow background with dark text
               Positioned(
                 left: 0,
-                top: -11,
+                top: -9,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                   decoration: BoxDecoration(
-                    color: AppColors.mustardGold,
+                    color: _kMeasurementYellow,
                     borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white, width: 1.2),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.4),
-                        blurRadius: 4,
+                        color: Colors.black.withValues(alpha: 0.5),
+                        blurRadius: 5,
                         offset: const Offset(0, 1),
                       ),
                     ],
@@ -477,11 +634,32 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
                   child: Text(
                     isTop ? 'TOP' : 'BASE',
                     style: const TextStyle(
-                      color: Colors.black,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
+                      color: _kDarkControl,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.9,
                     ),
+                  ),
+                ),
+              ),
+
+              // Center intersection marker: yellow circle with white outer border
+              Positioned(
+                left: (caliperWidth * 0.5) - 6.5,
+                top: 0.5,
+                child: Container(
+                  width: 13,
+                  height: 13,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _kMeasurementYellow,
+                    border: Border.all(color: Colors.white, width: 2.0),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.5),
+                        blurRadius: 4,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -492,59 +670,61 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
     );
   }
 
+  /// Prominent measurement value card positioned near top-center
   Widget _buildHeightBadge(double screenWidth, double screenHeight, double detectedHeight) {
-    final frameWidth = screenWidth * _frameWidthFraction;
-    final frameLeft = (screenWidth - frameWidth) / 2;
     final frameTop = screenHeight * _rulerTopFraction;
 
     return Positioned(
-      top: frameTop - 56,
-      left: frameLeft + frameWidth - _rulerWidth - 130,
-      child: IgnorePointer(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.75),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: AppColors.mustardGold.withValues(alpha: 0.35),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+      top: math.max(68.0, frameTop - 48.0),
+      left: 0,
+      right: 0,
+      child: Center(
+        child: IgnorePointer(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            decoration: BoxDecoration(
+              color: _kDarkControl.withValues(alpha: 0.75),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: _kMeasurementYellow,
+                width: 1.2,
               ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.straighten, color: AppColors.mustardGold, size: 16),
-              const SizedBox(width: 8),
-              Text(
-                detectedHeight.toStringAsFixed(1),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 20,
-                  letterSpacing: -0.3,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.4),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 ),
-              ),
-              const SizedBox(width: 3),
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  'cm',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.55),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.straighten_rounded, color: _kMeasurementYellow, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  detectedHeight.toStringAsFixed(1),
+                  style: const TextStyle(
+                    color: _kPrimaryWhite,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 22,
+                    letterSpacing: -0.2,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 4),
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'cm',
+                    style: TextStyle(
+                      color: _kPrimaryWhite,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -567,10 +747,10 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
         child: Container(
           decoration: BoxDecoration(
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.2),
+              color: Colors.white.withValues(alpha: 0.18),
               width: 1.5,
             ),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
       ),
@@ -579,36 +759,36 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
 
   Widget _buildDistanceGuide() {
     return Positioned(
-      bottom: 128,
+      bottom: 140,
       left: 0,
       right: 0,
       child: IgnorePointer(
         child: Center(
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.6),
+              color: _kDarkControl.withValues(alpha: 0.70),
               borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
               border: Border.all(
                 color: Colors.white.withValues(alpha: 0.15),
                 width: 1,
               ),
             ),
-            child: Row(
+            child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.straighten,
-                  color: AppColors.mustardGold,
-                  size: 13,
+                  color: _kMeasurementYellow,
+                  size: 15,
                 ),
-                const SizedBox(width: 6),
+                SizedBox(width: 7),
                 Text(
-                  'Hold phone ~30cm from object',
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.warmBeige,
+                  'Hold phone ~30cm from craft',
+                  style: TextStyle(
+                    color: _kPrimaryWhite,
                     fontWeight: FontWeight.w500,
-                    fontSize: 12,
+                    fontSize: 12.5,
                   ),
                 ),
               ],
@@ -622,28 +802,21 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
   Widget _buildCapturedOverlay() {
     final lang = LanguageProvider.of(context);
     return Container(
-      color: Colors.black.withValues(alpha: 0.6),
+      color: Colors.black.withValues(alpha: 0.65),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 100,
-              height: 100,
-              decoration: BoxDecoration(
-                color: AppColors.oliveGreen,
+              width: 90,
+              height: 90,
+              decoration: const BoxDecoration(
+                color: Color(0xFF2E7D32),
                 shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.oliveGreen.withValues(alpha: 0.4),
-                    blurRadius: 30,
-                    spreadRadius: 10,
-                  ),
-                ],
               ),
               child: const Icon(Icons.check_rounded, color: Colors.white, size: 50),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             Text(
               lang.t('photoCaptured'),
               style: AppTextStyles.headlineMedium.copyWith(
@@ -651,11 +824,11 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               lang.t('enhancingWithAI'),
               style: AppTextStyles.bodyMedium.copyWith(
-                color: Colors.white.withValues(alpha: 0.7),
+                color: Colors.white.withValues(alpha: 0.8),
               ),
             ),
           ],
@@ -667,7 +840,7 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
   Widget _buildProcessingOverlay() {
     final lang = LanguageProvider.of(context);
     return Container(
-      color: Colors.black.withValues(alpha: 0.7),
+      color: Colors.black.withValues(alpha: 0.75),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -676,19 +849,19 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: AppColors.terracotta.withValues(alpha: 0.2),
+                color: _kCaptureRed.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
               ),
               child: const SizedBox(
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 child: CircularProgressIndicator(
                   strokeWidth: 3,
-                  valueColor: AlwaysStoppedAnimation(AppColors.terracotta),
+                  valueColor: AlwaysStoppedAnimation(_kCaptureRed),
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
             Text(
               lang.t('processingImage'),
               style: AppTextStyles.headlineMedium.copyWith(
@@ -696,11 +869,11 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               lang.t('aiEnhancingPhoto'),
               style: AppTextStyles.bodyMedium.copyWith(
-                color: Colors.white.withValues(alpha: 0.7),
+                color: Colors.white.withValues(alpha: 0.8),
               ),
             ),
           ],
@@ -716,29 +889,68 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
         padding: const EdgeInsets.symmetric(horizontal: AppDimensions.md, vertical: AppDimensions.sm),
         child: Row(
           children: [
-            IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close, color: AppColors.cream, size: 28),
+            // Close / Back button: Immediate clean return to previous screen
+            _buildCircularButton(
+              icon: Icons.close_rounded,
+              onTap: _handleBack,
             ),
             const Spacer(),
-            Text(
-              lang.t('takePhoto'),
-              style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream),
-            ),
-            const Spacer(),
-            VoiceMuteButton(
-              backgroundColor: Colors.black.withValues(alpha: 0.4),
-              color: AppColors.cream,
-              onReplay: _playGuidance,
-            ),
-            const SizedBox(width: 4),
-            if (_cameras.length > 1)
-              IconButton(
-                onPressed: _switchCamera,
-                icon: const Icon(Icons.cameraswitch_outlined, color: AppColors.cream, size: 26),
+
+            if (_isUsingGalleryImage)
+              GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _isUsingGalleryImage = false;
+                    _selectedImagePath = null;
+                  });
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _kDarkControl.withValues(alpha: 0.70),
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
+                    border: Border.all(color: _kMeasurementYellow, width: 1),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.videocam_rounded, color: _kMeasurementYellow, size: 16),
+                      SizedBox(width: 5),
+                      Text(
+                        'Live Camera',
+                        style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
               )
             else
-              const SizedBox(width: 48),
+              Text(
+                lang.t('takePhoto'),
+                style: AppTextStyles.titleMedium.copyWith(
+                  color: _kPrimaryWhite,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+            const Spacer(),
+
+            // Voice Sound toggle button
+            _buildCircularButton(
+              icon: _isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+              onTap: _toggleMute,
+              iconColor: _isMuted ? Colors.white60 : Colors.white,
+            ),
+            const SizedBox(width: 8),
+
+            // Camera switch button
+            if (!_isUsingGalleryImage && _cameras.length > 1)
+              _buildCircularButton(
+                icon: Icons.cameraswitch_outlined,
+                onTap: _switchCamera,
+              )
+            else
+              const SizedBox(width: 44),
           ],
         ),
       ),
@@ -751,7 +963,7 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
       right: 0,
       bottom: 0,
       child: Container(
-        padding: const EdgeInsets.only(bottom: 36, top: 18),
+        padding: const EdgeInsets.only(bottom: 34, top: 18),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -769,87 +981,88 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                GestureDetector(
+                // Gallery button: Dark translucent with white icon
+                _buildCircularButton(
+                  icon: Icons.photo_library_outlined,
+                  size: 50,
+                  iconSize: 24,
                   onTap: _openGallery,
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.charcoal.withValues(alpha: 0.6),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.photo_library_outlined, color: AppColors.cream, size: 22),
-                  ),
                 ),
+
+                // Main Camera Capture Button: Bright RED (#FF2D35) with white camera icon and clean white outer ring
                 GestureDetector(
                   onTap: _isCapturing ? null : _capturePhoto,
                   child: Container(
-                    width: 72,
-                    height: 72,
+                    width: 76,
+                    height: 76,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.cream, width: 4),
+                      border: Border.all(color: Colors.white, width: 3.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _kCaptureRed.withValues(alpha: 0.4),
+                          blurRadius: 16,
+                          spreadRadius: 2,
+                        ),
+                      ],
                     ),
                     child: Container(
                       margin: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: _isCapturing ? AppColors.warmBeige : AppColors.terracotta,
+                        color: _isCapturing ? _kCaptureRed.withValues(alpha: 0.6) : _kCaptureRed,
                       ),
-                      child: _isCapturing
-                          ? const Center(
-                              child: SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.cream),
+                      child: Center(
+                        child: _isCapturing
+                            ? const SizedBox(
+                                width: 26,
+                                height: 26,
+                                child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                              )
+                            : const Icon(
+                                Icons.camera_alt_rounded,
+                                color: Colors.white,
+                                size: 30,
                               ),
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () {
-                    setState(() => _showRuler = !_showRuler);
-                  },
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: _showRuler
-                          ? AppColors.mustardGold.withValues(alpha: 0.3)
-                          : AppColors.charcoal.withValues(alpha: 0.6),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: _showRuler ? AppColors.mustardGold : Colors.transparent,
-                        width: 1.5,
                       ),
                     ),
-                    child: Icon(
-                      Icons.straighten,
-                      color: _showRuler ? AppColors.mustardGold : AppColors.cream,
-                      size: 22,
-                    ),
                   ),
                 ),
+
+                // If gallery image is used: Re-crop button. Otherwise Ruler scale toggle button
+                if (_isUsingGalleryImage)
+                  _buildCircularButton(
+                    icon: Icons.crop_rotate_rounded,
+                    size: 50,
+                    iconSize: 24,
+                    onTap: _reopenImageEditor,
+                    borderColor: _kMeasurementYellow,
+                  )
+                else
+                  _buildCircularButton(
+                    icon: Icons.straighten,
+                    size: 50,
+                    iconSize: 24,
+                    onTap: () => setState(() => _showRuler = !_showRuler),
+                    borderColor: _showRuler ? _kMeasurementYellow : null,
+                    iconColor: _showRuler ? _kMeasurementYellow : Colors.white,
+                  ),
               ],
             ),
-            const SizedBox(height: 12),
-            // Auto-detect Height pill toggle
+            const SizedBox(height: 14),
+
+            // Auto-detect Height pill toggle: Dark translucent with yellow check icon and yellow border
             GestureDetector(
               onTap: () {
                 setState(() => _showRuler = !_showRuler);
               },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
                 decoration: BoxDecoration(
-                  color: _showRuler
-                      ? AppColors.mustardGold.withValues(alpha: 0.25)
-                      : Colors.white.withValues(alpha: 0.12),
+                  color: _kDarkControl.withValues(alpha: 0.75),
                   borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
                   border: Border.all(
-                    color: _showRuler ? AppColors.mustardGold : Colors.white30,
+                    color: _showRuler ? _kMeasurementYellow.withValues(alpha: 0.7) : Colors.white.withValues(alpha: 0.2),
                     width: 1.2,
                   ),
                 ),
@@ -858,15 +1071,26 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
                   children: [
                     Icon(
                       _showRuler ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                      color: _showRuler ? AppColors.mustardGold : Colors.white70,
-                      size: 15,
+                      color: _showRuler ? _kMeasurementYellow : Colors.white60,
+                      size: 16,
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _showRuler ? 'Auto-detect height: ON' : 'Auto-detect height: OFF',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: _showRuler ? AppColors.cream : Colors.white70,
-                        fontWeight: FontWeight.w600,
+                    const SizedBox(width: 8),
+                    RichText(
+                      text: TextSpan(
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        children: [
+                          const TextSpan(
+                            text: 'Auto-detect Height: ',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                          TextSpan(
+                            text: _showRuler ? 'ON' : 'OFF',
+                            style: TextStyle(
+                              color: _showRuler ? _kMeasurementYellow : Colors.white60,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -874,6 +1098,43 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCircularButton({
+    required IconData icon,
+    required VoidCallback onTap,
+    double size = 44,
+    double iconSize = 22,
+    Color? iconColor,
+    Color? borderColor,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: _kDarkControl.withValues(alpha: 0.70),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: borderColor ?? Colors.white.withValues(alpha: 0.15),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Icon(
+          icon,
+          color: iconColor ?? Colors.white,
+          size: iconSize,
         ),
       ),
     );
@@ -899,20 +1160,20 @@ class VerticalRulerPainter extends CustomPainter {
     final bottomY = (bottomRatio * size.height).clamp(0.0, size.height);
     if (bottomY > topY) {
       final activePaint = Paint()
-        ..color = AppColors.mustardGold.withValues(alpha: 0.18)
+        ..color = _kMeasurementYellow.withValues(alpha: 0.22)
         ..style = PaintingStyle.fill;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTRB(2, topY, size.width - 2, bottomY),
-          const Radius.circular(4),
+          const Radius.circular(5),
         ),
         activePaint,
       );
 
       // Left active indicator strip
       final activeBarPaint = Paint()
-        ..color = AppColors.mustardGold
-        ..strokeWidth = 2.5
+        ..color = _kMeasurementYellow
+        ..strokeWidth = 2.8
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(
         Offset(3, topY),
@@ -926,11 +1187,11 @@ class VerticalRulerPainter extends CustomPainter {
     final usableHeight = size.height - (paddingY * 2);
 
     final tickPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.5)
+      ..color = Colors.white.withValues(alpha: 0.60)
       ..strokeWidth = 1.0;
     final majorTickPaint = Paint()
-      ..color = AppColors.mustardGold
-      ..strokeWidth = 1.5;
+      ..color = _kMeasurementYellow
+      ..strokeWidth = 1.8;
 
     final textPainter = TextPainter(
       textDirection: TextDirection.ltr,
@@ -942,26 +1203,26 @@ class VerticalRulerPainter extends CustomPainter {
       final isMajor = (cm % 5 == 0);
 
       if (isMajor) {
-        // Major tick
+        // Major tick in bright yellow
         canvas.drawLine(
-          Offset(size.width - 12, y),
+          Offset(size.width - 13, y),
           Offset(size.width - 2, y),
           majorTickPaint,
         );
 
-        // Number label
+        // Number label in yellow/white
         textPainter.text = TextSpan(
           text: '$cm',
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.9),
+          style: const TextStyle(
+            color: _kMeasurementYellow,
             fontSize: 10,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.bold,
           ),
         );
         textPainter.layout();
         textPainter.paint(
           canvas,
-          Offset(size.width - 15 - textPainter.width, y - (textPainter.height / 2)),
+          Offset(size.width - 16 - textPainter.width, y - (textPainter.height / 2)),
         );
       } else {
         // Minor tick

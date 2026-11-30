@@ -8,7 +8,7 @@ ENV_FILE = BACKEND_DIR / ".env"
 
 
 class Settings(BaseSettings):
-    APP_NAME: str = "HastKala Backend"
+    APP_NAME: str = "RackAI Backend"
     APP_VERSION: str = "0.1.0"
     DEBUG: bool = False
 
@@ -30,10 +30,14 @@ class Settings(BaseSettings):
     # on the first image request instead.
     PRELOAD_AI_MODEL: bool = False
 
-    SUPABASE_URL: str = ""
-    SUPABASE_PUBLISHABLE_KEY: str = ""
-    SUPABASE_SECRET_KEY: str = ""
-    SUPABASE_JWKS_URL: str = ""
+    # PostgreSQL connection (SQLAlchemy + psycopg driver)
+    DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/rackai"
+
+    # JWT authentication
+    JWT_SECRET_KEY: str = "change-me-in-production"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30
 
     # Empty = local Ollama disabled (there is no Ollama on Render).
     # Set to http://localhost:11434 in local .env if you run Ollama locally.
@@ -45,6 +49,22 @@ class Settings(BaseSettings):
     GROQ_MODEL: str = "qwen/qwen3.8-27b"
 
     DEEPGRAM_API_KEY: str = ""
+
+    # ── SMTP (OTP email) ──────────────────────────────────────────────
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_USE_TLS: bool = True
+    SMTP_USE_SSL: bool = False
+    SMTP_FROM_EMAIL: str = ""
+    SMTP_FROM_NAME: str = "RackAI"
+
+    # ── OTP auth ──────────────────────────────────────────────────────
+    OTP_EXPIRY_MINUTES: int = 5
+    OTP_LENGTH: int = 6
+    OTP_RESEND_COOLDOWN_SECONDS: int = 60
+    OTP_MAX_ATTEMPTS: int = 5
 
     model_config = {"env_file": str(ENV_FILE), "env_file_encoding": "utf-8"}
 

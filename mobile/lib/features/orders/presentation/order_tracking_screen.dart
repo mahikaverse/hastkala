@@ -120,7 +120,7 @@ class OrderTrackingScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.penna,
         borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 1))],
       ),
@@ -138,7 +138,7 @@ class OrderTrackingScreen extends StatelessWidget {
               errorBuilder: (_, __, ___) => Container(
                 width: 64,
                 height: 64,
-                color: AppColors.warmBeige,
+                color: AppColors.frenchPorcelain,
                 child: Icon(Icons.handyman_outlined, color: AppColors.textSecondary.withValues(alpha: 0.4)),
               ),
             ),
@@ -148,10 +148,10 @@ class OrderTrackingScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(product.name, style: AppTextStyles.titleSmall),
+                Text(product.name, style: AppTextStyles.titleSmall.copyWith(color: AppColors.umbra, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
-                Text('\u20B9${product.price}', style: AppTextStyles.titleSmall.copyWith(color: AppColors.terracotta)),
-                Text('Qty: 1', style: AppTextStyles.bodySmall),
+                Text('\u20B9${product.price}', style: AppTextStyles.titleSmall.copyWith(color: AppColors.umbra, fontWeight: FontWeight.w700)),
+                Text('Qty: 1', style: AppTextStyles.bodySmall.copyWith(color: AppColors.umbra.withValues(alpha: 0.7))),
               ],
             ),
           ),
@@ -171,16 +171,16 @@ class OrderTrackingScreen extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(AppDimensions.lg),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.hudson,
             borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
             boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 1))],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Ananya Sharma', style: AppTextStyles.titleSmall),
-              Text('123, Green Park', style: AppTextStyles.bodyMedium),
-              Text('Mumbai, Maharashtra', style: AppTextStyles.bodyMedium),
+              Text('Ananya Sharma', style: AppTextStyles.titleSmall.copyWith(color: AppColors.umbra, fontWeight: FontWeight.w600)),
+              Text('123, Green Park', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.umbra)),
+              Text('Mumbai, Maharashtra', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.umbra)),
             ],
           ),
         ),
@@ -195,12 +195,12 @@ class OrderTrackingScreen extends StatelessWidget {
         Expanded(
           child: OutlinedButton.icon(
             onPressed: () {},
-            icon: Icon(Icons.support_agent_outlined, size: 18, color: AppColors.terracotta),
-            label: Text(lang.t('contactSupport'), style: AppTextStyles.buttonMedium.copyWith(color: AppColors.terracotta)),
+            icon: Icon(Icons.support_agent_outlined, size: 18, color: AppColors.umbra),
+            label: Text(lang.t('contactSupport'), style: AppTextStyles.buttonMedium.copyWith(color: AppColors.umbra)),
             style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppColors.terracotta),
+              side: const BorderSide(color: AppColors.umbra),
               padding: const EdgeInsets.symmetric(vertical: AppDimensions.md),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusSM)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusFull)),
             ),
           ),
         ),
@@ -208,13 +208,13 @@ class OrderTrackingScreen extends StatelessWidget {
         Expanded(
           child: ElevatedButton.icon(
             onPressed: () => Navigator.pop(context),
-            icon: Icon(Icons.shopping_bag_outlined, size: 18, color: AppColors.cream),
-            label: Text(lang.t('buyAgain'), style: AppTextStyles.buttonMedium.copyWith(color: AppColors.cream)),
+            icon: Icon(Icons.shopping_bag_outlined, size: 18, color: AppColors.frenchPorcelain),
+            label: Text(lang.t('buyAgain'), style: AppTextStyles.buttonMedium.copyWith(color: AppColors.frenchPorcelain)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.terracotta,
-              foregroundColor: AppColors.cream,
+              backgroundColor: AppColors.umbra,
+              foregroundColor: AppColors.frenchPorcelain,
               padding: const EdgeInsets.symmetric(vertical: AppDimensions.md),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusSM)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusFull)),
             ),
           ),
         ),

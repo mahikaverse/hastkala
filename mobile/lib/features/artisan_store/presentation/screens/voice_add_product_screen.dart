@@ -287,7 +287,7 @@ class _VoiceAddProductScreenState extends State<VoiceAddProductScreen> {
 
   void _addPlaceholderImage() {
     setState(() {
-      _images.add('assets/logo.png');
+      _images.add('assets/app-logo.png');
     });
   }
 

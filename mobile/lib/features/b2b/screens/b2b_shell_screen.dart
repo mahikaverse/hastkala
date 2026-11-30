@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/helpers/responsive.dart';
 import '../../../core/localization/language_provider.dart';
-import '../../../core/widgets/hastkala_bottom_nav.dart';
+import '../../../core/widgets/rackai_bottom_nav.dart';
+import '../../../core/widgets/skeleton.dart';
 import 'b2b_home_screen.dart';
 import 'b2b_explore_screen.dart';
 import 'b2b_requirements_screen.dart';
@@ -17,6 +19,7 @@ class B2BShellScreen extends StatefulWidget {
 
 class _B2BShellScreenState extends State<B2BShellScreen> {
   int _currentIndex = 0;
+  bool _isLoading = true;
   late final PageController _pageController;
 
   late final List<Widget> _screens;
@@ -65,6 +68,9 @@ class _B2BShellScreenState extends State<B2BShellScreen> {
       const B2BEnquiriesScreen(),
       const B2BProfileScreen(),
     ];
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _isLoading = false);
+    });
   }
 
   @override
@@ -88,6 +94,40 @@ class _B2BShellScreenState extends State<B2BShellScreen> {
     _switchScreen(screenIndex);
   }
 
+  // ─── SKELETON LOADING ──────────────────────────────────────────────────────
+
+  Widget _buildShellSkeleton() {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(context.hPadding, 16, context.hPadding, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const SkeletonCircle(size: 40),
+                const SizedBox(width: 12),
+                const Expanded(child: SkeletonBox(width: 150, height: 18, radius: 6)),
+                const SizedBox(width: 12),
+                const SkeletonBox(width: 40, height: 40, radius: 12),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const SkeletonBox(width: double.infinity, height: 46, radius: 12),
+            const SizedBox(height: 16),
+            const SkeletonBox(width: double.infinity, height: 132, radius: 16),
+            const SizedBox(height: 20),
+            const SkeletonBox(width: 140, height: 16, radius: 6),
+            const SizedBox(height: 12),
+            const Expanded(
+              child: SkeletonProductGrid(count: 4, childAspectRatio: 0.78),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
@@ -99,17 +139,19 @@ class _B2BShellScreenState extends State<B2BShellScreen> {
         }
       },
       child: Scaffold(
-        body: PageView(
-          controller: _pageController,
-          physics: const NeverScrollableScrollPhysics(),
-          children: _screens,
-        ),
-        bottomNavigationBar: HastKalaBottomNavigation(
+        body: _isLoading
+            ? _buildShellSkeleton()
+            : PageView(
+                controller: _pageController,
+                physics: const NeverScrollableScrollPhysics(),
+                children: _screens,
+              ),
+        bottomNavigationBar: RackAIBottomNavigation(
           currentIndex: _currentIndex,
           selectedNavIndex: _screenToNav(_currentIndex),
           onTap: _onNavTapped,
-          items: HastKalaNavItems.b2b(context),
-          centerButton: HastKalaCenterButton(
+          items: RackAINavItems.b2b(context),
+          centerButton: RackAICenterButton(
             icon: Icons.add_rounded,
             label: lang.t('postRequirement'),
             onTap: () => _switchScreen(_screenRequirements),

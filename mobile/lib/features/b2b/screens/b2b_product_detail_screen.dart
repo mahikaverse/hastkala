@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/helpers/craft_image_helper.dart';
 import '../../../core/localization/language_provider.dart';
@@ -30,7 +30,7 @@ class _B2BProductDetailScreenState extends State<B2BProductDetailScreen> {
   }
 
   Future<void> _checkSaved() async {
-    final userId = Supabase.instance.client.auth.currentUser?.id;
+    final userId = AuthService().currentUser?.id;
     if (userId != null && widget.product.artisanId.isNotEmpty) {
       final saved = await _service.isArtisanSaved(userId, widget.product.artisanId);
       setState(() => _isSaved = saved);
@@ -42,9 +42,9 @@ class _B2BProductDetailScreenState extends State<B2BProductDetailScreen> {
     final lang = LanguageProvider.of(context);
     final product = widget.product;
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F0),
+      backgroundColor: AppColors.frenchPorcelain,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFDF8F0),
+        backgroundColor: AppColors.frenchPorcelain,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios, color: AppColors.brown),
@@ -317,11 +317,11 @@ class _B2BProductDetailScreenState extends State<B2BProductDetailScreen> {
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.terracotta,
-                    foregroundColor: Colors.white,
+                    backgroundColor: AppColors.umbra,
+                    foregroundColor: AppColors.frenchPorcelain,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(50),
                     ),
                   ),
                   child: Text(
@@ -345,11 +345,11 @@ class _B2BProductDetailScreenState extends State<B2BProductDetailScreen> {
                     }
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.oliveGreen,
-                    foregroundColor: Colors.white,
+                    backgroundColor: AppColors.farmersMarket,
+                    foregroundColor: AppColors.umbra,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(50),
                     ),
                   ),
                   child: Text(
@@ -387,7 +387,7 @@ class _B2BProductDetailScreenState extends State<B2BProductDetailScreen> {
   }
 
   Future<void> _toggleSave() async {
-    final userId = Supabase.instance.client.auth.currentUser?.id;
+    final userId = AuthService().currentUser?.id;
     if (userId == null) return;
     if (_isSaved) {
       await _service.unsaveArtisan(userId, widget.product.artisanId);

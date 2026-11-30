@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/helpers/responsive.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../models/b2b_models.dart';
 import '../services/b2b_service.dart';
 import 'b2b_requirement_form_screen.dart';
@@ -33,7 +35,7 @@ class _B2BRequirementsScreenState extends State<B2BRequirementsScreen> {
     try {
       String userId = '';
       try {
-        userId = Supabase.instance.client.auth.currentUser?.id ?? '';
+        userId = AuthService().currentUser?.id ?? '';
       } catch (_) {}
       final reqs = await _service.getRequirements(buyerId: userId.isNotEmpty ? userId : null);
       if (mounted) {
@@ -56,7 +58,7 @@ class _B2BRequirementsScreenState extends State<B2BRequirementsScreen> {
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F0),
+      backgroundColor: AppColors.frenchPorcelain,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,12 +78,16 @@ class _B2BRequirementsScreenState extends State<B2BRequirementsScreen> {
                     },
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    lang.t('b2bMyRequirements'),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.brown,
+                  Flexible(
+                    child: Text(
+                      lang.t('b2bMyRequirements'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.brown,
+                      ),
                     ),
                   ),
                   const Spacer(),
@@ -102,7 +108,7 @@ class _B2BRequirementsScreenState extends State<B2BRequirementsScreen> {
 
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: AppColors.terracotta))
+                  ? _buildSkeleton()
                   : _requirements.isEmpty
                       ? Center(
                           child: Padding(
@@ -156,7 +162,7 @@ class _B2BRequirementsScreenState extends State<B2BRequirementsScreen> {
                           onRefresh: _loadRequirements,
                           color: AppColors.terracotta,
                           child: ListView.builder(
-                            padding: const EdgeInsets.all(16),
+                            padding: EdgeInsets.all(context.hPadding),
                             itemCount: _requirements.length,
                             itemBuilder: (context, index) {
                               final req = _requirements[index];
@@ -171,11 +177,59 @@ class _B2BRequirementsScreenState extends State<B2BRequirementsScreen> {
     );
   }
 
-  Widget _buildRequirementCard(B2BRequirement req, LanguageProvider lang) {
+  // ─── SKELETON LOADING ──────────────────────────────────────────────────────
+
+  Widget _buildSkeleton() {
+    return ListView.builder(
+      padding: EdgeInsets.all(context.hPadding),
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: 4,
+      itemBuilder: (context, index) => const SkeletonCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: SkeletonBox(width: 160, height: 15, radius: 4)),
+                SizedBox(width: 8),
+                SkeletonBox(width: 64, height: 20, radius: 8),
+              ],
+            ),
+            SizedBox(height: 10),
+            SkeletonText(lines: 2, width: double.infinity, height: 11, spacing: 8),
+            SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                SkeletonBox(width: 72, height: 18, radius: 9),
+                SkeletonBox(width: 110, height: 18, radius: 9),
+                SkeletonBox(width: 84, height: 18, radius: 9),
+              ],
+            ),
+            SizedBox(height: 12),
+            Row(
+              children: [
+                SkeletonBox(width: 48, height: 11, radius: 4),
+                SizedBox(width: 12),
+                SkeletonBox(width: 88, height: 26, radius: 8),
+                Spacer(),
+                SkeletonBox(width: 26, height: 26, radius: 13),
+                SizedBox(width: 8),
+                SkeletonBox(width: 26, height: 26, radius: 13),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRequirementCard(B2BRequirement req, LanguageProvider lang, {int index = 0}) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.cardColors[index % AppColors.cardColors.length],
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.brown.withValues(alpha: 0.08)),
       ),

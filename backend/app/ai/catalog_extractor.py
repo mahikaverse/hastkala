@@ -8,9 +8,29 @@ import httpx
 from app.core.config import settings
 from app.schemas.catalog import ProductDetails
 
-logger = logging.getLogger("hastkala.ai.extractor")
+logger = logging.getLogger("rackai.ai.extractor")
 
 _client: Optional[httpx.Client] = None
+
+LANGUAGE_NAMES = {
+    "en": "English",
+    "hi": "Hindi",
+    "mr": "Marathi (मराठी)",
+    "gu": "Gujarati (ગુજરાતી)",
+    "te": "Telugu (తెలుగు)",
+    "ta": "Tamil (தமிழ்)",
+    "pa": "Punjabi (ਪੰਜਾਬੀ)",
+}
+
+def _get_lang_instruction(language: Optional[str]) -> str:
+    lang_name = LANGUAGE_NAMES.get(language, "English") if language else "English"
+    if language and language != "en":
+        return (
+            f"IMPORTANT: The transcript may be spoken in {lang_name}, Hindi, or English. "
+            f"Extract product details (product_name, description, craft, material, craft_story) in {lang_name} "
+            f"using natural native script ({lang_name}). Keep original regional craft terms intact."
+        )
+    return "IMPORTANT: The transcript may be in English, Hindi, Marathi, Gujarati, Telugu, Tamil, or Punjabi. Extract facts naturally."
 
 # ──────────────────────────────────────────────────────────────
 # LLM PROMPTS — Factual extraction only. No invention allowed.
@@ -721,6 +741,7 @@ def extract_step1_product_details(
     transcript: str,
     image_bytes: Optional[bytes] = None,
     image_mime: Optional[str] = None,
+    language: Optional[str] = None,
 ) -> dict:
     """Step 1: Product Name, Category, Material, Craft, Color, Size, Weight, Description.
     Never returns an empty text field: speech first, then the product photo,
@@ -730,7 +751,8 @@ def extract_step1_product_details(
         f"Extract Step 1: '{transcript[:50]}...', image={'yes' if image_bytes else 'no'}"
     )
 
-    prompt = EXTRACTION_PROMPT_STEP1.format(transcript=transcript or "(no speech provided)")
+    lang_instr = _get_lang_instruction(language)
+    prompt = f"{EXTRACTION_PROMPT_STEP1.format(transcript=transcript or '(no speech provided)')}\n\n{lang_instr}"
 
     llm_data = None
     if image_bytes and 0 < len(image_bytes) <= 12 * 1024 * 1024:
@@ -762,7 +784,7 @@ def extract_step1_product_details(
     return _fill_step1_defaults(base, transcript)
 
 
-def extract_step2_quantity_details(transcript: str) -> dict:
+def extract_step2_quantity_details(transcript: str, language: Optional[str] = None) -> dict:
     """Step 2: Quantity, Capacity, Making Time, Making Process.
     Regex is primary for numbers. LLM fills gaps.
     """
@@ -771,7 +793,8 @@ def extract_step2_quantity_details(transcript: str) -> dict:
     fast = extract_fast(transcript).model_dump()
     base = {k: _clean_null(v) for k, v in fast.items()}
 
-    prompt = EXTRACTION_PROMPT_STEP2.format(transcript=transcript)
+    lang_instr = _get_lang_instruction(language)
+    prompt = f"{EXTRACTION_PROMPT_STEP2.format(transcript=transcript)}\n\n{lang_instr}"
     llm_data = extract_with_llm(prompt)
 
     if llm_data:
@@ -789,7 +812,7 @@ def extract_step2_quantity_details(transcript: str) -> dict:
     }
 
 
-def extract_step3_story_details(transcript: str) -> dict:
+def extract_step3_story_details(transcript: str, language: Optional[str] = None) -> dict:
     """Step 3: Craft Story, Location, Artisan Intro.
     LLM is PRIMARY. Only extracts what artisan actually shared.
     """
@@ -798,7 +821,8 @@ def extract_step3_story_details(transcript: str) -> dict:
     fast = extract_fast(transcript).model_dump()
     base = {k: _clean_null(v) for k, v in fast.items()}
 
-    prompt = EXTRACTION_PROMPT_STEP3.format(transcript=transcript)
+    lang_instr = _get_lang_instruction(language)
+    prompt = f"{EXTRACTION_PROMPT_STEP3.format(transcript=transcript)}\n\n{lang_instr}"
     llm_data = extract_with_llm(prompt)
 
     if llm_data:
@@ -856,7 +880,7 @@ def _fill_step3_defaults(base: dict, transcript: str) -> dict:
     }
 
 
-def extract_product_details(transcript: str) -> ProductDetails:
+def extract_product_details(transcript: str, language: Optional[str] = None) -> ProductDetails:
     """Extract complete product details.
     LLM is PRIMARY. Regex fills numeric gaps only.
     """
@@ -865,7 +889,8 @@ def extract_product_details(transcript: str) -> ProductDetails:
     fast = extract_fast(transcript).model_dump()
     base = {k: _clean_null(v) for k, v in fast.items()}
 
-    prompt = EXTRACTION_PROMPT_ALL.format(transcript=transcript)
+    lang_instr = _get_lang_instruction(language)
+    prompt = f"{EXTRACTION_PROMPT_ALL.format(transcript=transcript)}\n\n{lang_instr}"
     llm_data = extract_with_llm(prompt)
 
     if llm_data:
@@ -890,3 +915,22 @@ def extract_product_details(transcript: str) -> ProductDetails:
     base["making_time"] = _clean_null(base.get("making_time")) or "Depends on order size"
 
     return ProductDetails(**{k: v for k, v in base.items() if k in ProductDetails.model_fields})
+
+
+def check_ollama_health() -> dict:
+    """Probe the local Ollama endpoint. Returns {"available": bool, ...}."""
+    from app.core.config import settings
+
+    base = (settings.OLLAMA_BASE_URL or "").rstrip("/")
+    if not base:
+        return {"available": False, "reason": "OLLAMA_BASE_URL not configured"}
+    try:
+        import httpx
+
+        with httpx.Client(base_url=base, timeout=3.0) as client:
+            resp = client.get("/api/tags")
+            if resp.status_code == 200:
+                return {"available": True, "models": resp.json().get("models", [])}
+            return {"available": False, "status": resp.status_code}
+    except Exception as e:
+        return {"available": False, "error": str(e)}

@@ -8,14 +8,31 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/utils/app_notification.dart';
 import '../models/product_draft.dart';
 
-class PublishSuccessScreen extends StatelessWidget {
+class PublishSuccessScreen extends StatefulWidget {
   final ProductDraft draft;
 
   const PublishSuccessScreen({super.key, required this.draft});
 
+  @override
+  State<PublishSuccessScreen> createState() => _PublishSuccessScreenState();
+}
+
+class _PublishSuccessScreenState extends State<PublishSuccessScreen> {
+  ProductDraft get draft => widget.draft;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AppNotification.playSuccessSound();
+    });
+  }
+
   Widget _buildProductImage() {
+    final draft = widget.draft;
     if (draft.isBase64Image && draft.imagePath != null) {
       final base64Str = draft.imagePath!.contains(',')
           ? draft.imagePath!.split(',').last

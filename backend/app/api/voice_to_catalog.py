@@ -11,7 +11,7 @@ from app.ai.catalog_extractor import (
 )
 from app.ai.speech_to_text import ALLOWED_AUDIO_TYPES, MAX_AUDIO_SIZE, transcribe_audio
 
-logger = logging.getLogger("hastkala.ai.voice_to_catalog")
+logger = logging.getLogger("rackai.ai.voice_to_catalog")
 
 router = APIRouter(prefix="/api/ai", tags=["AI"])
 
@@ -100,20 +100,20 @@ async def voice_to_catalog(
         if step == 1:
             logger.info(
                 f"[VoiceCatalog] Running Step 1 extraction (product details, "
-                f"image={'yes' if image_bytes else 'no'})"
+                f"image={'yes' if image_bytes else 'no'}, lang={language})"
             )
             data_dict = extract_step1_product_details(
-                transcript, image_bytes=image_bytes, image_mime=image_mime
+                transcript, image_bytes=image_bytes, image_mime=image_mime, language=language
             )
         elif step == 2:
-            logger.info("[VoiceCatalog] Running Step 2 extraction (quantity)")
-            data_dict = extract_step2_quantity_details(transcript)
+            logger.info(f"[VoiceCatalog] Running Step 2 extraction (quantity, lang={language})")
+            data_dict = extract_step2_quantity_details(transcript, language=language)
         elif step == 3:
-            logger.info("[VoiceCatalog] Running Step 3 extraction (story)")
-            data_dict = extract_step3_story_details(transcript)
+            logger.info(f"[VoiceCatalog] Running Step 3 extraction (story, lang={language})")
+            data_dict = extract_step3_story_details(transcript, language=language)
         else:
-            logger.info("[VoiceCatalog] Running Full extraction")
-            data = extract_product_details(transcript)
+            logger.info(f"[VoiceCatalog] Running Full extraction (lang={language})")
+            data = extract_product_details(transcript, language=language)
             data_dict = data.model_dump()
     except Exception as e:
         logger.error(f"[VoiceCatalog] Extraction failed: {e}", exc_info=True)

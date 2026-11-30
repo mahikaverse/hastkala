@@ -1,4 +1,4 @@
-# HastKala Backend
+# RackAI Backend
 
 ## Run locally
 
@@ -29,8 +29,7 @@ start command binds `0.0.0.0` and uses Render's `$PORT`).
    Build Command: `pip install -r requirements.txt`,
    Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1`.)
 3. In the service **Environment** tab fill the secrets marked `sync: false`:
-   `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`,
-   `SUPABASE_JWKS_URL`, `GROQ_API_KEY`, `DEEPGRAM_API_KEY`.
+   `DATABASE_URL`, `JWT_SECRET_KEY`, `GROQ_API_KEY`, `DEEPGRAM_API_KEY`.
 4. After the first deploy set `PUBLIC_BASE_URL=https://<your-service>.onrender.com`.
 5. Health check: `https://<your-service>.onrender.com/health`, docs at `/docs`.
 
@@ -40,7 +39,8 @@ Notes for the cloud:
 - `PRELOAD_AI_MODEL=false` so the ~180MB rembg model downloads lazily on the
   first image request instead of blocking the deploy health check.
 - `data/products.json` and `data/uploads/` live on the instance's ephemeral
-  disk (reset on each deploy). Product images are persisted in Supabase Storage.
+  disk (reset on each deploy). Product images are persisted under `uploads/`
+  (configure `DATABASE_URL` + persistent disk for production).
 
 ## Endpoints
 

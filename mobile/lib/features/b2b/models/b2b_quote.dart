@@ -45,9 +45,9 @@ class B2BQuote {
   Color get statusColor {
     switch (status) {
       case QuoteStatus.pending:
-        return const Color(0xFFC88927);
+        return const Color(0xFF8F917C);
       case QuoteStatus.accepted:
-        return const Color(0xFF4F6530);
+        return const Color(0xFF8F917C);
       case QuoteStatus.rejected:
         return const Color(0xFFB3261E);
       case QuoteStatus.expired:

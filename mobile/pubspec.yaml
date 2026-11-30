@@ -1,4 +1,4 @@
-name: hastkala
+name: rackai
 description: "A new Flutter project."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -45,7 +45,6 @@ dependencies:
   record: ^7.1.1
   path_provider: ^2.1.6
   shared_preferences: ^2.5.5
-  supabase_flutter: ^2.17.2
   audioplayers: ^6.8.1
   url_launcher: ^6.3.1
   permission_handler: ^11.3.1
@@ -71,7 +70,6 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/logo.png
     - assets/horizontal-logo.png
     - assets/app-logo.png
     - assets/default-bg.png
@@ -89,6 +87,7 @@ flutter:
     - assets/government2-img.png
     - assets/government3-img.png
     - assets/audio/videoplayback.m4a
+    - assets/audio/success_tick.wav
     - assets/craft/craft_blue_pottery_vase.jpg
     - assets/craft/craft_block_printed_textile.jpg
     - assets/craft/craft_terracotta_pot.jpg

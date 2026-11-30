@@ -126,7 +126,7 @@ int _stableSeed(String value) {
 /// Returns a verified Unsplash image URL chosen deterministically from [seed]
 /// (and [category] when provided) so the same product always gets the same
 /// fallback image.
-String unsplashFallbackUrl({String seed = 'hastkala', String? category}) {
+String unsplashFallbackUrl({String seed = 'rackai', String? category}) {
   final cat = category?.trim();
   if (cat != null && cat.isNotEmpty) {
     final list = kUnsplashByCategory[cat];

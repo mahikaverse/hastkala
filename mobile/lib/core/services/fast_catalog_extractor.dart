@@ -14,10 +14,10 @@ class FastCatalogExtractor {
     // 1. Price
     int? price;
     final pricePatterns = [
-      RegExp(r'(?:price|keemat|kimat|rate|cost|lagat|bhav)\s*(?:is|hai|h|:)?\s*₹?\s*(\d[\d,]*)'),
+      RegExp(r'(?:price|keemat|kimat|rate|cost|lagat|bhav|किंमत|दर|भाव|કિંમત|ભાવ|ధర|వెల|விலை|ਕੀਮਤ|ਭਾਅ)\s*(?:is|hai|h|aahe|che|undi|aagum|hove|:)?\s*₹?\s*(\d[\d,]*)'),
       RegExp(r'₹\s*(\d[\d,]*)'),
-      RegExp(r'(\d[\d,]*)\s*(?:rupees|rupaye|rupee|rs\.?|r[ps]\b)'),
-      RegExp(r'(?:bika|bechenge|denge|milega|rakha|rakhi)\s*(\d[\d,]*)\s*(?:mein|me|ka|ki)'),
+      RegExp(r'(\d[\d,]*)\s*(?:rupees|rupaye|rupee|rs\.?|r[ps]\b|रुपये|રૂપિયા|రూపాయలు|రూ\.|ரூபாய்|ரூ\.|ਰੁਪਏ)'),
+      RegExp(r'(?:bika|bechenge|denge|milega|rakha|rakhi|dya|aapo|ivvandi|thanga|devo)\s*(\d[\d,]*)\s*(?:mein|me|ka|ki|madhye|ma|lo|il|vich)'),
     ];
     for (final p in pricePatterns) {
       final m = p.firstMatch(lower);
@@ -29,24 +29,24 @@ class FastCatalogExtractor {
 
     // 2. Material — only when explicitly mentioned
     final materials = <String, List<String>>{
-      'Terracotta': ['terracotta', 'teracota', 'pakki mitti', 'baked clay'],
-      'Clay': ['clay', 'mitti', 'chikni mitti', 'kali mitti', 'lal mitti'],
-      'Bamboo': ['bamboo', 'baans', 'bans', 'cane'],
-      'Teak Wood': ['teak', 'sagwan', 'saagwan'],
-      'Sheesham Wood': ['sheesham', 'shisham', 'rosewood'],
-      'Wood': ['wood', 'wooden', 'lakdi', 'lakadi', 'kashth'],
-      'Silk': ['silk', 'reshmi', 'resham', 'tussar', 'muga', 'chanderi', 'banarasi silk'],
-      'Cotton': ['cotton', 'sooti', 'suti', 'khadi', 'malmal'],
-      'Brass': ['brass', 'peetal', 'pital'],
-      'Copper': ['copper', 'tamba', 'taamba'],
-      'Bronze': ['bronze', 'kansa', 'kaansa'],
-      'Marble': ['marble', 'sangmarmar', 'patthar', 'stone'],
-      'Jute': ['jute', 'patson', 'san'],
-      'Leather': ['leather', 'chamda', 'chamde'],
-      'Ceramic': ['ceramic', 'porcelain', 'chini mitti'],
-      'Glass': ['glass', 'kaanch', 'kanch'],
-      'Metal': ['metal', 'loha', 'iron'],
-      'Wool': ['wool', 'oon', 'pashmina', 'cashmere'],
+      'Terracotta': ['terracotta', 'teracota', 'pakki mitti', 'baked clay', 'भाजलेली माती', 'પાકી માટી', 'కాల్చిన మట్టి', 'சுட்ட களிமண்', 'ਪੱਕੀ ਮਿੱਟੀ'],
+      'Clay': ['clay', 'mitti', 'chikni mitti', 'kali mitti', 'lal mitti', 'माती', 'ચીકણી માટી', 'કાળી માટી', 'લાલ માટી', 'మట్టి', 'జిగురు మట్టి', 'నల్ల మట్టి', 'ఎర్ర మట్టి', 'மண்', 'களிமண்', 'ਮਿੱਟੀ'],
+      'Bamboo': ['bamboo', 'baans', 'bans', 'cane', 'बांबू', 'વાંસ', 'వెదురు', 'மூங்கில்', 'ਬਾਂਸ'],
+      'Teak Wood': ['teak', 'sagwan', 'saagwan', 'सागवान', 'સાગવાન', 'టేకు', 'தேக்கு', 'ਸਾਗਵਾਨ'],
+      'Sheesham Wood': ['sheesham', 'shisham', 'rosewood', 'शीशम', 'શીશમ', 'ఇరిడి', 'రోజ్వుడ్', 'ਸ਼ੀਸ਼ਮ'],
+      'Wood': ['wood', 'wooden', 'lakdi', 'lakadi', 'kashth', 'लाकूड', 'લાકડું', 'చెక్క', 'కలప', 'மரம்', 'மர', 'ਲੱਕੜ'],
+      'Silk': ['silk', 'reshmi', 'resham', 'tussar', 'muga', 'chanderi', 'banarasi silk', 'रेशीम', 'રેશમ', 'పట్టు', 'பட்டு', 'ਰੇਸ਼ਮ'],
+      'Cotton': ['cotton', 'sooti', 'suti', 'khadi', 'malmal', 'कापूस', 'કપાસ', 'పత్తి', 'பருத்தி', 'ਕਪਾਹ', 'ਸੂਤ'],
+      'Brass': ['brass', 'peetal', 'pital', 'पितळ', 'પીતળ', 'ఇత్తడి', 'பித்தளை', 'ਪਿੱਤਲ'],
+      'Copper': ['copper', 'tamba', 'taamba', 'तांबे', 'તાંબુ', 'రాగి', 'செம்பு', 'ਤਾਂਬਾ'],
+      'Bronze': ['bronze', 'kansa', 'kaansa', 'कांस्य', 'કાંસુ', 'కంచు', 'வெண்கலம்', 'ਕਾਂਸੀ'],
+      'Marble': ['marble', 'sangmarmar', 'patthar', 'stone', 'सफर', 'સંગેમરમર', 'పాలరాయి', 'రాయి', 'பளிங்கு', 'கல்', 'ਸੰਗਮਰਮਰ', 'ਪੱਥਰ'],
+      'Jute': ['jute', 'patson', 'san', 'ताग', 'શણ', 'జనపనార', 'சணல்', 'ਪਟਸਨ'],
+      'Leather': ['leather', 'chamda', 'chamde', 'चामडे', 'ચામડું', 'తోలు', 'தோல்', 'ਚਮੜਾ'],
+      'Ceramic': ['ceramic', 'porcelain', 'chini mitti', 'चीनी माती', 'ચીનાઈ માટી', 'పింగాణీ', 'பீங்கான்', 'ਚੀਨੀ ਮਿੱਟੀ'],
+      'Glass': ['glass', 'kaanch', 'kanch', 'काच', 'કાચ', 'గాజు', 'கண்ணாடி', 'ਕੱਚ'],
+      'Metal': ['metal', 'loha', 'iron', 'धातू', 'લોખંડ', 'లోహం', 'உலோகம்', 'ਧਾਤੂ', 'ਲੋਹਾ'],
+      'Wool': ['wool', 'oon', 'pashmina', 'cashmere', 'लोकर', 'ઊન', 'ఉన్ని', 'கம்பளி', 'ਉੱਨ'],
     };
 
     String? material;
@@ -62,18 +62,18 @@ class FastCatalogExtractor {
 
     // 3. Color — only when explicitly mentioned
     final colors = <String, List<String>>{
-      'Blue': ['blue', 'neela', 'neeli', 'aasmaani'],
-      'Red': ['red', 'lal', 'laal'],
-      'Green': ['green', 'hara', 'hari'],
-      'Yellow': ['yellow', 'peela', 'peeli'],
-      'Black': ['black', 'kala', 'kali'],
-      'White': ['white', 'safed', 'chitta'],
-      'Gold': ['gold', 'golden', 'sunehra', 'sunhara', 'zari'],
-      'Silver': ['silver', 'chandi', 'rupehla'],
-      'Brown': ['brown', 'bhoora', 'bhoori'],
-      'Pink': ['pink', 'gulabi'],
-      'Orange': ['orange', 'narangi', 'kesariya'],
-      'Multicolor': ['multicolor', 'colourful', 'rang biranga', 'multi-color', 'rangin'],
+      'Blue': ['blue', 'neela', 'neeli', 'aasmaani', 'निळा', 'વાદળી', 'నీలం', 'நீலம்', 'ਨੀਲਾ'],
+      'Red': ['red', 'lal', 'laal', 'लाल', 'લાલ', 'ఎరుపు', 'சிகப்பு', 'சிவப்பு', 'ਲਾਲ'],
+      'Green': ['green', 'hara', 'hari', 'हिरवा', 'લીલો', 'ఆకుపచ్చ', 'பச்சை', 'ਹਰਾ'],
+      'Yellow': ['yellow', 'peela', 'peeli', 'पिवळा', 'પીળો', 'పసుపు', 'மஞ்சள்', 'ਪੀਲਾ'],
+      'Black': ['black', 'kala', 'kali', 'काळा', 'કાળો', 'నలుపు', 'கருப்பு', 'ਕਾਲਾ'],
+      'White': ['white', 'safed', 'chitta', 'पांढरा', 'સફેદ', 'తెలుపు', 'வெள்ளை', 'ਚਿੱਟਾ'],
+      'Gold': ['gold', 'golden', 'sunehra', 'sunhara', 'zari', 'सोनेरी', 'સનેહરી', 'బంగారు', 'தங்கம்', 'ਸੁਨਹਿਰੀ'],
+      'Silver': ['silver', 'chandi', 'rupehla', 'चांदेरी', 'રૂપેરી', 'వెండి', 'வெள்ளி', 'ਚਾਂਦੀ'],
+      'Brown': ['brown', 'bhoora', 'bhoori', 'तपकिरी', 'બદામી', 'గోధుమ', 'பழுப்பு', 'ਭੂਰਾ'],
+      'Pink': ['pink', 'gulabi', 'गुलाबी', 'ગુલાબી', 'గులాబీ', 'இளஞ்சிவப்பு', 'ਗੁਲਾਬੀ'],
+      'Orange': ['orange', 'narangi', 'kesariya', 'केशरी', 'નારંગી', 'నారింజ', 'ஆரஞ்சு', 'ਸੰਤਰੀ'],
+      'Multicolor': ['multicolor', 'colourful', 'rang biranga', 'multi-color', 'rangin', 'रंगीबेरंगी', 'રંગબેરંગી', 'రంగురంగుల', 'பலவண்ண', 'ਰੰਗ-ਬਿਰੰਗਾ'],
     };
 
     String? color;
@@ -94,11 +94,14 @@ class FastCatalogExtractor {
     if (sm != null) {
       size = sm.group(1)!.trim();
     } else {
-      if (_containsWord(lower, 'small') || _containsWord(lower, 'chhota') || _containsWord(lower, 'chhoti')) {
+      if (_containsWord(lower, 'small') || _containsWord(lower, 'chhota') || _containsWord(lower, 'chhoti') ||
+          _containsWord(lower, 'लहान') || _containsWord(lower, 'નાનું') || _containsWord(lower, 'చిన్న') || _containsWord(lower, 'சிறிய') || _containsWord(lower, 'ਛੋਟਾ')) {
         size = 'Small';
-      } else if (_containsWord(lower, 'medium') || _containsWord(lower, 'madhyam') || _containsWord(lower, 'beech ka')) {
+      } else if (_containsWord(lower, 'medium') || _containsWord(lower, 'madhyam') || _containsWord(lower, 'beech ka') ||
+          _containsWord(lower, 'मध्यम') || _containsWord(lower, 'మధ్యస్థ') || _containsWord(lower, 'நடுத்தர') || _containsWord(lower, 'ਦਰਮਿਆਨਾ')) {
         size = 'Medium';
-      } else if (_containsWord(lower, 'large') || _containsWord(lower, 'bada') || _containsWord(lower, 'badi') || _containsWord(lower, 'big')) {
+      } else if (_containsWord(lower, 'large') || _containsWord(lower, 'bada') || _containsWord(lower, 'badi') || _containsWord(lower, 'big') ||
+          _containsWord(lower, 'मोठा') || _containsWord(lower, 'મોટું') || _containsWord(lower, 'పెద్ద') || _containsWord(lower, 'பெரிய') || _containsWord(lower, 'ਵੱਡਾ')) {
         size = 'Large';
       } else if (_containsWord(lower, 'extra large') || _containsWord(lower, 'xl')) {
         size = 'XL';
@@ -107,7 +110,7 @@ class FastCatalogExtractor {
 
     // 5. Weight
     String? weight;
-    final weightRegex = RegExp(r'(\d+(?:\.\d+)?\s*(?:gram|grams|gm|gms|g|kg|kilogram|kilo)\b)');
+    final weightRegex = RegExp(r'(\d+(?:\.\d+)?\s*(?:gram|grams|gm|gms|g|kg|kilogram|kilo|ग्रॅम|કિલો|గ్రాములు|கிராம்|ਕਿਲੋ|ਗ੍ਰਾਮ)\b)');
     final wm = weightRegex.firstMatch(lower);
     if (wm != null) {
       weight = wm.group(1)!.trim();
@@ -131,10 +134,16 @@ class FastCatalogExtractor {
 
     // 7. Production Capacity
     String? productionCapacity;
-    final capRegex = RegExp(r'(\d+)\s*(?:piece|pcs|item)?\s*(?:mahine|month|hafte|week|din|day)\s*(?:me|mein)?\s*(?:bana sakte|ban sakte|supply)');
-    final capMatch = capRegex.firstMatch(lower);
-    if (capMatch != null) {
-      productionCapacity = '${capMatch.group(1)} pieces';
+    final capPatterns = [
+      RegExp(r'(\d+)\s*(?:piece|pcs|item)?\s*(?:mahine|month|hafte|week|din|day)\s*(?:me|mein)?\s*(?:bana sakte|ban sakte|supply)'),
+      RegExp(r'(?:har\s+)?(?:mahine|month|hafte|week|din|day)\s*(?:me|mein)?\s*(\d+)\s*(?:piece|pcs|item)?\s*(?:bana sakte|ban sakte|supply|banate|bana paenge)'),
+    ];
+    for (final p in capPatterns) {
+      final capMatch = p.firstMatch(lower);
+      if (capMatch != null) {
+        productionCapacity = '${capMatch.group(1)} pieces';
+        break;
+      }
     }
 
     // 8. Making Time
@@ -410,6 +419,11 @@ class FastCatalogExtractor {
 
   static bool _containsWord(String text, String word) {
     if (word.contains(' ')) {
+      return text.contains(word);
+    }
+    // Indic scripts do not have ASCII word boundaries (\b fails on non-ASCII)
+    final isAscii = word.codeUnits.every((c) => c <= 127);
+    if (!isAscii) {
       return text.contains(word);
     }
     return RegExp(r'\b' + RegExp.escape(word) + r'\b').hasMatch(text);

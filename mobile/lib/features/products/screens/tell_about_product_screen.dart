@@ -14,6 +14,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/localization/language_provider.dart';
 import '../../../core/services/api_config.dart';
 import '../../../core/services/fast_catalog_extractor.dart';
 import '../models/product_draft.dart';
@@ -157,7 +158,7 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
         await _initRecorder();
       }
       final dir = await getTemporaryDirectory();
-      final path = '${dir.path}/hastkala_voice.mp4';
+      final path = '${dir.path}/rackai_voice.mp4';
       await _recorder.startRecorder(
         toFile: path,
         codec: Codec.aacMP4,
@@ -321,7 +322,7 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
     setState(() {
       _isProcessing = true;
       _processingStep = 0;
-      _processingStatus = 'Sending audio to HastKala AI...';
+      _processingStatus = 'Sending audio to RackAI AI...';
     });
 
     try {
@@ -406,16 +407,6 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
   }
 
   void _showLanguageSheet() {
-    final languages = [
-      {'name': 'Hindi (हिन्दी)', 'locale': 'hi_IN'},
-      {'name': 'English (India)', 'locale': 'en_IN'},
-      {'name': 'Marathi (मराठी)', 'locale': 'mr_IN'},
-      {'name': 'Gujarati (ગુજરાતી)', 'locale': 'gu_IN'},
-      {'name': 'Bengali (বাংলা)', 'locale': 'bn_IN'},
-      {'name': 'Tamil (தமிழ்)', 'locale': 'ta_IN'},
-      {'name': 'Telugu (తెలుగు)', 'locale': 'te_IN'},
-    ];
-
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -436,13 +427,13 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
                 ),
               ),
               const SizedBox(height: AppDimensions.lg),
-              Text('Select Voice Language', style: AppTextStyles.titleMedium),
+              Text(LanguageProvider.of(context).t('selectVoiceLanguage'), style: AppTextStyles.titleMedium),
               const SizedBox(height: AppDimensions.md),
-              ...languages.map((lang) {
-                final isSelected = _selectedLocaleId == lang['locale'];
+              ...LanguageProvider.supportedLanguages.map((lang) {
+                final isSelected = _selectedLocaleId == lang.speechLocale;
                 return ListTile(
                   title: Text(
-                    lang['name']!,
+                    '${lang.nativeName} (${lang.name})',
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: isSelected ? AppColors.terracotta : AppColors.charcoal,
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
@@ -451,8 +442,8 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
                   trailing: isSelected ? const Icon(Icons.check, color: AppColors.terracotta) : null,
                   onTap: () {
                     setState(() {
-                      _selectedLanguage = lang['name']!.split(' ').first;
-                      _selectedLocaleId = lang['locale']!;
+                      _selectedLanguage = lang.name;
+                      _selectedLocaleId = lang.speechLocale;
                     });
                     Navigator.pop(ctx);
                   },
@@ -602,7 +593,7 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.oliveGreen,
+                  color: AppColors.success,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -642,7 +633,7 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
         ),
         const SizedBox(height: AppDimensions.xs),
         Text(
-          'Apni bhasha mein bolkar batayein — HastKala AI turant extract karega',
+          'Apni bhasha mein bolkar batayein — RackAI AI turant extract karega',
           style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
           textAlign: TextAlign.center,
         ),
@@ -659,16 +650,16 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
             width: 90,
             height: 90,
             decoration: BoxDecoration(
-              color: AppColors.terracotta.withValues(alpha: 0.1),
+              color: AppColors.verifiedBlue.withValues(alpha: 0.1),
               shape: BoxShape.circle,
               border: Border.all(
-                color: AppColors.terracotta.withValues(alpha: 0.4),
+                color: AppColors.verifiedBlue.withValues(alpha: 0.4),
                 width: 3,
               ),
             ),
             child: const Icon(
               Icons.mic,
-              color: AppColors.terracotta,
+              color: AppColors.verifiedBlue,
               size: 42,
             ),
           ),
@@ -676,7 +667,7 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
         const SizedBox(height: AppDimensions.md),
         Text(
           'Tap to Speak',
-          style: AppTextStyles.titleMedium.copyWith(color: AppColors.terracotta, fontWeight: FontWeight.bold),
+          style: AppTextStyles.titleMedium.copyWith(color: AppColors.verifiedBlue, fontWeight: FontWeight.bold),
         ),
       ],
     );
@@ -816,7 +807,7 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
           ),
           const SizedBox(height: AppDimensions.lg),
           Text(
-            _processingStatus ?? 'HastKala AI Extracting...',
+            _processingStatus ?? 'RackAI AI Extracting...',
             style: AppTextStyles.titleMedium.copyWith(color: AppColors.charcoal, fontWeight: FontWeight.bold),
             textAlign: TextAlign.center,
           ),
@@ -836,7 +827,7 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
                             : Icons.radio_button_unchecked,
                     size: 18,
                     color: isDone
-                        ? AppColors.oliveGreen
+                        ? AppColors.success
                         : isCurrent
                             ? AppColors.terracotta
                             : AppColors.divider,
@@ -847,7 +838,7 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
                       _extractionSteps[index],
                       style: AppTextStyles.bodySmall.copyWith(
                         color: isDone
-                            ? AppColors.oliveGreen
+                            ? AppColors.success
                             : isCurrent
                                 ? AppColors.charcoal
                                 : AppColors.textSecondary,
@@ -879,11 +870,11 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
         children: [
           Row(
             children: [
-              const Icon(Icons.check_circle, size: 16, color: AppColors.oliveGreen),
+              const Icon(Icons.check_circle, size: 16, color: AppColors.success),
               const SizedBox(width: 6),
               Text(
                 'Understood Voice',
-                style: AppTextStyles.labelMedium.copyWith(color: AppColors.oliveGreen, fontWeight: FontWeight.bold),
+                style: AppTextStyles.labelMedium.copyWith(color: AppColors.success, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -962,7 +953,7 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusFull)),
             ),
-            child: const Text('Extract & Auto-Fill Details'),
+            child: Text(LanguageProvider.of(context).t('extractAutoFill')),
           ),
         ),
       ],

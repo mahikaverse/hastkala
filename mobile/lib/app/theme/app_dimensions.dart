@@ -1,4 +1,4 @@
-/// HastKala Design System - Dimensions & Spacing
+/// RackAI Design System - Dimensions & Spacing
 ///
 /// Consistent spacing, sizing, and border radius values
 /// used throughout the application.

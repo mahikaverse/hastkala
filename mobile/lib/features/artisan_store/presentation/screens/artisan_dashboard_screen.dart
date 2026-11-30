@@ -8,12 +8,17 @@ import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/localization/language_provider.dart';
 import '../../../../core/models/models.dart';
 import '../../../../core/services/data_service.dart';
+import '../../../../core/utils/app_notification.dart';
 import '../../../../core/widgets/adaptive_product_image.dart';
-import '../../../../core/widgets/hastkala_bottom_nav.dart';
+import '../../../../core/widgets/catalogue_export_modal.dart';
+import '../../../../core/widgets/dual_language_selector_sheet.dart';
+import '../../../../core/widgets/rackai_bottom_nav.dart';
+import '../../../../core/widgets/skeleton.dart';
 import 'my_products_screen.dart';
 import 'schemes_events_screen.dart';
 import 'marketplace_hub_screen.dart';
 import 'artisan_profile_new_screen.dart';
+import 'seller_bulk_opportunities_screen.dart';
 
 class ArtisanDashboardScreen extends StatefulWidget {
   const ArtisanDashboardScreen({super.key});
@@ -25,6 +30,7 @@ class ArtisanDashboardScreen extends StatefulWidget {
 class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
   final DataService _data = DataService();
   int _currentNavIndex = 0;
+  bool _isLoading = true;
 
   // Scheme carousel
   final PageController _schemePageController = PageController();
@@ -56,6 +62,9 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _isLoading = false);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _startSchemeTimer();
       _startExhibitionTimer();
@@ -106,9 +115,9 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
       body: _currentNavIndex == 0
           ? _buildHomeTab()
           : _currentNavIndex == 1
-              ? const SchemesEventsScreen()
+              ? const MyProductsScreen()
               : _currentNavIndex == 2
-                  ? const MarketplaceHubScreen()
+                  ? const SchemesEventsScreen()
                   : const ArtisanProfileNewScreen(),
       bottomNavigationBar: _buildBottomNav(),
     );
@@ -117,10 +126,10 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
   // ─── HOME TAB ──────────────────────────────────────────────────────────────
 
   Widget _buildHomeTab() {
+    if (_isLoading) return _buildSkeletonHome();
     final store = _store;
     final profile = _profile;
     if (store == null) return Center(child: Text(LanguageProvider.of(context).t('noStoreFound')));
-    final stats = _data.getStoreStats(store.id);
     final products = _data.getProductsByStore(store.id);
 
     return ListView(
@@ -128,13 +137,165 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
       children: [
         _buildHeader(store, profile),
         _buildAICraftAssistant(),
-        _buildStatsRow(stats),
-        _buildOpportunities(),
-        _buildMyProductsSection(products),
-        _buildMarketplaceHubCard(),
+        _buildStatsRow(products),
+        _buildQuickActionsRow(store, products),
+        _buildProductHubAction(),
+        _buildRecentlyAddedProductsSection(products),
         _buildGovernmentSchemes(),
         _buildUpcomingExhibitions(),
       ],
+    );
+  }
+
+  // ─── SKELETON LOADING ──────────────────────────────────────────────────────
+
+  Widget _buildSkeletonHome() {
+    return Shimmer(
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 100),
+        children: [
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: AppColors.cream,
+              border: Border(bottom: BorderSide(color: AppColors.borderLight)),
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: const [
+                        SkeletonBox(width: 120, height: 28, radius: 6),
+                        Spacer(),
+                        SkeletonCircle(size: 28),
+                        SizedBox(width: 8),
+                        SkeletonCircle(size: 28),
+                        SizedBox(width: 6),
+                        SkeletonCircle(size: 34),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const SkeletonBox(width: 90, height: 12, radius: 4),
+                    const SizedBox(height: 6),
+                    const SkeletonBox(width: 180, height: 22, radius: 6),
+                    const SizedBox(height: 6),
+                    const SkeletonBox(width: 140, height: 12, radius: 4),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: SkeletonCard(
+              padding: const EdgeInsets.all(16),
+              radius: 20,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        SkeletonBox(width: 160, height: 16, radius: 4),
+                        SizedBox(height: 10),
+                        SkeletonText(lines: 2, width: double.infinity, height: 12),
+                        SizedBox(height: 12),
+                        SkeletonBox(width: 120, height: 34, radius: 17),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const SkeletonBox(width: 96, height: 116, radius: 16),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+            child: Row(
+              children: List.generate(4, (_) => Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: const SkeletonBox(height: 74, radius: 12),
+                ),
+              )),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: SkeletonCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  SkeletonBox(width: 140, height: 16, radius: 4),
+                  SizedBox(height: 14),
+                  SkeletonBox(width: double.infinity, height: 84, radius: 12),
+                  SizedBox(height: 12),
+                  SkeletonBox(width: 110, height: 30, radius: 15),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 10),
+            child: Row(
+              children: const [
+                SkeletonBox(width: 130, height: 16, radius: 4),
+                Spacer(),
+                SkeletonBox(width: 70, height: 14, radius: 4),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 190,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: 3,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (_, _) => const SkeletonBox(width: 140, height: 190, radius: 12),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: SkeletonBox(height: 88, radius: 20),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 20, 14, 10),
+            child: Row(
+              children: const [
+                SkeletonBox(width: 170, height: 16, radius: 4),
+                Spacer(),
+                SkeletonBox(width: 70, height: 14, radius: 4),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 14),
+            child: SkeletonBox(height: 180, radius: 16),
+          ),
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+            child: Row(
+              children: const [
+                SkeletonBox(width: 190, height: 16, radius: 4),
+                Spacer(),
+                SkeletonBox(width: 70, height: 14, radius: 4),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 14),
+            child: SkeletonBox(height: 180, radius: 16),
+          ),
+        ],
+      ),
     );
   }
 
@@ -153,8 +314,8 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
         child: Stack(
           children: [
             Positioned(
-              right: -30,
-              top: -20,
+              right: -2,
+              top: 28,
               child: Opacity(
                 opacity: 0.12,
                 child: Image.asset(
@@ -173,21 +334,24 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
                 children: [
                   Row(
                     children: [
-                      Flexible(
-                        child: Image.asset(
-                          'assets/horizontal-logo.png',
-                          height: 36,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => Text(
-                            'HastKala',
-                            style: AppTextStyles.headlineMedium.copyWith(
-                              color: AppColors.brown,
-                              fontWeight: FontWeight.w800,
+                      Expanded(
+                        child: Transform.translate(
+                          offset: const Offset(-22, 0),
+                          child: Image.asset(
+                            'assets/horizontal-logo.png',
+                            height: 60,
+                            fit: BoxFit.contain,
+                            alignment: Alignment.centerLeft,
+                            errorBuilder: (_, __, ___) => Text(
+                              'RackAI',
+                              style: AppTextStyles.headlineMedium.copyWith(
+                                color: AppColors.brown,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                      const Spacer(),
                       Builder(
                         builder: (ctx) {
                           final lang = LanguageProvider.of(ctx);
@@ -202,10 +366,10 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.language_rounded, size: 16, color: AppColors.brown),
+                                  Icon(Icons.language_rounded, size: 18, color: AppColors.brown),
                                   const SizedBox(width: 4),
                                   Text(
-                                    lang.langCode == 'hi' ? 'हिन्दी' : 'EN',
+                                    lang.currentLanguage.nativeName,
                                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.brown),
                                   ),
                                 ],
@@ -216,21 +380,11 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
                       ),
                       const SizedBox(width: 6),
                       IconButton(
-                        icon: const Icon(Icons.notifications_outlined, size: 22),
+                        icon: const Icon(Icons.notifications_outlined, size: 24),
                         onPressed: () {},
                         color: AppColors.brown,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                      ),
-                      const SizedBox(width: 4),
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: AppColors.terracotta.withValues(alpha: 0.12),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.person_outline, size: 18, color: AppColors.terracotta),
                       ),
                     ],
                   ),
@@ -252,15 +406,13 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppColors.oliveGreen.withValues(alpha: 0.12),
+                            color: AppColors.verifiedBlue.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.verified_rounded, size: 12, color: AppColors.oliveGreen),
-                              const SizedBox(width: 2),
-                              Text(lang.t('verified'), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.oliveGreen)),
+                              const Icon(Icons.verified_rounded, size: 12, color: AppColors.verifiedBlue),
                             ],
                           ),
                         ),
@@ -293,8 +445,9 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFFE5E8DD),
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.farmersMarket.withValues(alpha: 0.25)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.06),
@@ -303,68 +456,77 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.auto_awesome, color: AppColors.mustardGold, size: 18),
-                      const SizedBox(width: 6),
-                      Text(lang.t('aiCraftAssistant'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.charcoal)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    lang.t('aiDescription'),
-                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary, fontSize: 12),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 6,
-                    children: [
-                      _featureChip(Icons.mic, lang.t('speakLanguage')),
-                      _featureChip(Icons.camera_alt_outlined, lang.t('addPhoto')),
-                      _featureChip(Icons.auto_awesome, lang.t('aiDoesRest')),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  GestureDetector(
-                    onTap: () => Navigator.pushNamed(context, AppRoutes.artisanAddProduct),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: AppColors.terracotta,
-                        borderRadius: BorderRadius.circular(25),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.add, color: Colors.white, size: 18),
-                          const SizedBox(width: 6),
-                          Text(lang.t('addProduct'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
-                        ],
-                      ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: Colors.amber,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    lang.t('aiCraftAssistant'),
+                    textAlign: TextAlign.left,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.umbra,
                     ),
                   ),
-                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              lang.t('aiDescription'),
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.umbra.withValues(alpha: 0.8),
+                fontSize: 12,
               ),
             ),
-            const SizedBox(width: 12),
-            Container(
-              width: 110,
-              height: 130,
-              decoration: BoxDecoration(
-                color: AppColors.warmBeige.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Image.asset(
-                'assets/app-logo.png',
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Icon(Icons.park_rounded, size: 60, color: AppColors.brown.withValues(alpha: 0.4)),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                _featureChip(Icons.camera_alt_outlined, lang.t('addPhoto')),
+                const SizedBox(width: 6),
+                Flexible(child: _featureChip(Icons.mic, lang.t('speakLanguage'))),
+                const SizedBox(width: 6),
+                Flexible(child: _featureChip(Icons.auto_awesome, lang.t('aiDoesRest'))),
+              ],
+            ),
+            const SizedBox(height: 16),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.pushNamed(context, AppRoutes.artisanAddProduct),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                decoration: BoxDecoration(
+                  color: AppColors.umbra,
+                  borderRadius: BorderRadius.circular(25),
+                ),
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.add_rounded, color: AppColors.frenchPorcelain, size: 18),
+                      const SizedBox(width: 6),
+                      Text(
+                        lang.t('addProduct'),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.frenchPorcelain,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
@@ -374,25 +536,48 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
   }
 
   Widget _featureChip(IconData icon, String text) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 12, color: AppColors.terracotta),
-        const SizedBox(width: 4),
-        Text(text, style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
-      ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.frenchPorcelain.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.farmersMarket.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: AppColors.farmersMarket),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              text,
+              softWrap: true,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  // ─── STATISTICS ────────────────────────────────────────────────────────────
+  // ─── STATISTICS (RACK V1 LISTING & CATALOGUE STATS) ──────────────────────
 
-  Widget _buildStatsRow(Map<String, dynamic> stats) {
+  Widget _buildStatsRow(List<MarketplaceProduct> products) {
     final lang = LanguageProvider.of(context);
+    final totalProducts = products.length;
+    final totalCatalogues = products.length;
+    final draftCatalogues = products.where((p) => !p.isPublished).length;
+    final publishedCatalogues = products.where((p) => p.isPublished).length;
+
     final items = [
-      _StatItem(Icons.inventory_2_outlined, AppColors.terracotta, '${stats['totalProducts'] ?? 0}', lang.t('products')),
-      _StatItem(Icons.shopping_bag_outlined, AppColors.oliveGreen, '${stats['totalOrders'] ?? 0}', lang.t('orders')),
-      _StatItem(Icons.currency_rupee_rounded, AppColors.mustardGold, '₹${(stats['totalRevenue'] ?? 0).toInt()}', lang.t('revenue')),
-      _StatItem(Icons.visibility_outlined, Colors.blue.shade600, '${stats['totalViews'] ?? 0}', lang.t('visits')),
+      _StatItem(Icons.inventory_2_outlined, AppColors.umbra, '$totalProducts', lang.t('products'), AppColors.penna),
+      _StatItem(Icons.collections_bookmark_outlined, AppColors.umbra, '$totalCatalogues', lang.t('totalCatalogues'), AppColors.hudson),
+      _StatItem(Icons.edit_note_rounded, AppColors.umbra, '$draftCatalogues', lang.t('draftCatalogues'), AppColors.countryRubble),
+      _StatItem(Icons.check_circle_outline_rounded, AppColors.umbra, '$publishedCatalogues', lang.t('published'), AppColors.farmersMarket),
     ];
 
     return Padding(
@@ -408,15 +593,233 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
     );
   }
 
+  // ─── QUICK ACTIONS ROW ───────────────────────────────────────────────────
+
+  Widget _buildQuickActionsRow(ArtisanStore store, List<MarketplaceProduct> products) {
+    final lang = LanguageProvider.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: _buildQuickActionCard(
+                icon: Icons.add_circle_outline_rounded,
+                label: lang.t('addProduct'),
+                color: AppColors.terracotta,
+                onTap: () => Navigator.pushNamed(context, AppRoutes.artisanAddProduct),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: _buildQuickActionCard(
+                icon: Icons.grid_view_rounded,
+                label: lang.t('myCatalogues'),
+                color: AppColors.brown,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const MyProductsScreen()),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: _buildQuickActionCard(
+                icon: Icons.file_download_outlined,
+                label: lang.t('exportCatalogue'),
+                color: AppColors.oliveGreen,
+                onTap: () => CatalogueExportModal.show(
+                  context,
+                  products: products,
+                  storeName: store.name,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProductHubAction() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+      child: InkWell(
+        onTap: () => Navigator.pushNamed(context, AppRoutes.manageProducts),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.brown.withValues(alpha: 0.25)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.explore_rounded, color: AppColors.brown, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Explore Product Hub',
+                  style: AppTextStyles.titleSmall.copyWith(color: AppColors.charcoal),
+                ),
+              ),
+              Icon(Icons.arrow_forward_rounded, color: AppColors.brown, size: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickActionCard({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: color, size: 20),
+            const SizedBox(height: 5),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: AppColors.charcoal,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─── RECENTLY ADDED PRODUCTS SECTION ─────────────────────────────────────
+
+  Widget _buildRecentlyAddedProductsSection(List<MarketplaceProduct> products) {
+    final lang = LanguageProvider.of(context);
+    final recentProducts = products.reversed.take(6).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 16, 14, 10),
+          child: Row(
+            children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    lang.t('recentlyAdded'),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: AppTextStyles.titleMedium.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.charcoal,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const MyProductsScreen()),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      lang.t('viewAll'),
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.terracotta,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.terracotta),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (recentProducts.isEmpty)
+          _buildEmptyProducts()
+        else
+          _buildHorizontalProductCards(recentProducts),
+      ],
+    );
+  }
+
+  Widget _buildHorizontalProductCards(List<MarketplaceProduct> products) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < products.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              _buildProductHorizontalCard(
+                products[i],
+                index: i,
+                showFullName: true,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildStatCard(_StatItem item) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: item.cardColor,
         borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-        border: Border.all(color: AppColors.borderLight),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 6, offset: const Offset(0, 2)),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 6, offset: const Offset(0, 2)),
         ],
       ),
       child: Column(
@@ -425,7 +828,7 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
           Container(
             padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-              color: item.color.withValues(alpha: 0.1),
+              color: Colors.white.withValues(alpha: 0.4),
               shape: BoxShape.circle,
             ),
             child: Icon(item.icon, size: 16, color: item.color),
@@ -434,14 +837,14 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(item.value, style: AppTextStyles.titleSmall.copyWith(
-              fontWeight: FontWeight.bold, color: AppColors.charcoal, fontSize: 14,
+              fontWeight: FontWeight.bold, color: AppColors.umbra, fontSize: 16,
             )),
           ),
           const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(item.label, style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textSecondary, fontSize: 10,
+              color: AppColors.umbra.withValues(alpha: 0.8), fontSize: 10,
             ), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis)),
         ],
       ),
@@ -453,180 +856,97 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
   Widget _buildOpportunities() {
     final lang = LanguageProvider.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: GestureDetector(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const SellerBulkOpportunitiesScreen(),
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.work_outline_rounded, color: AppColors.oliveGreen, size: 20),
-                const SizedBox(width: 8),
-                Text(lang.t('opportunities'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.charcoal)),
-                const Spacer(),
-                Text(lang.t('viewAll'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.terracotta)),
-                const SizedBox(width: 2),
-                Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.terracotta),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.warmBeige.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.hudson,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.06),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
               ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.terracotta.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(Icons.handshake_rounded, color: AppColors.terracotta, size: 24),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.terracotta,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(lang.t('b2b'), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white)),
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(lang.t('bulkOrderRequest'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.charcoal), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(lang.t('woodenBoxes'), style: TextStyle(fontSize: 13, color: AppColors.charcoal)),
-                        const SizedBox(height: 2),
-                        Text(lang.t('buyerDelhi'), style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                        const SizedBox(height: 2),
-                        Text(lang.t('priceRange'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.brown)),
-                      ],
-                    ),
-                  ),
-                  Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.oliveGreen.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(lang.t('aiMatch'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.oliveGreen)),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        width: 60,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: AppColors.warmBeige,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(Icons.inventory_2_outlined, color: AppColors.brown.withValues(alpha: 0.5), size: 24),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.terracotta,
+                  color: AppColors.umbra.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(Icons.handshake_rounded, color: AppColors.umbra, size: 24),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        lang.t('opportunitiesForYou'),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.umbra,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      lang.t('b2bPostBannerDesc'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.umbra.withValues(alpha: 0.75),
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.umbra,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(lang.t('viewRequest'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                    Text(
+                      lang.t('viewAll'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.frenchPorcelain,
+                      ),
+                    ),
                     const SizedBox(width: 4),
-                    Icon(Icons.arrow_forward_rounded, size: 14, color: Colors.white),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ─── MY PRODUCTS SECTION ───────────────────────────────────────────────────
-
-  Widget _buildMyProductsSection(List<MarketplaceProduct> products) {
-    final lang = LanguageProvider.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 16, 14, 10),
-          child: Row(
-            children: [
-              Text(lang.t('myProducts'), style: AppTextStyles.titleMedium.copyWith(
-                fontWeight: FontWeight.bold, color: AppColors.charcoal, fontSize: 16,
-              )),
-              const Spacer(),
-              GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const MyProductsScreen()),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(lang.t('viewAll'), style: AppTextStyles.bodyMedium.copyWith(
-                      color: AppColors.terracotta, fontWeight: FontWeight.w600, fontSize: 13,
-                    )),
-                    const Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.terracotta),
+                    const Icon(Icons.arrow_forward_rounded, size: 14, color: AppColors.frenchPorcelain),
                   ],
                 ),
               ),
             ],
           ),
         ),
-        if (products.isEmpty)
-          _buildEmptyProducts()
-        else
-          SizedBox(
-            height: 190,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              itemCount: products.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (_, i) => _buildProductHorizontalCard(products[i]),
-            ),
-          ),
-      ],
+      ),
     );
   }
 
@@ -674,8 +994,131 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
     );
   }
 
-  Widget _buildProductHorizontalCard(MarketplaceProduct product) {
+  Widget _buildProductHorizontalCard(
+    MarketplaceProduct product, {
+    int index = 0,
+    bool showFullName = false,
+  }) {
     final lang = LanguageProvider.of(context);
+    Widget buildProductImage() {
+      return Stack(
+        children: [
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppDimensions.radiusMD)),
+            child: SizedBox(
+              width: double.infinity,
+              child: AdaptiveProductImage(
+                imageUrl: product.imageUrls.isNotEmpty ? product.imageUrls.first : '',
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+          if (!product.isPublished)
+            Positioned(
+              top: 6,
+              left: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade800,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  lang.t('draft'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            top: 4,
+            right: 4,
+            child: PopupMenuButton<String>(
+              padding: EdgeInsets.zero,
+              icon: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.92),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.more_vert_rounded, size: 14, color: AppColors.charcoal),
+              ),
+              onSelected: (action) async {
+                if (action == 'edit') {
+                  final result = await Navigator.pushNamed(
+                    context,
+                    '/seller-product-detail',
+                    arguments: {'productId': product.id},
+                  );
+                  if (result == true) setState(() {});
+                } else if (action == 'delete') {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      backgroundColor: AppColors.surface,
+                      title: Text(lang.t('deleteProduct')),
+                      content: Text(lang.t('deleteProductConfirmation')),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: Text(lang.t('cancel')),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: Text(
+                            lang.t('delete'),
+                            style: const TextStyle(
+                              color: AppColors.error,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed == true) {
+                    _data.deleteProduct(product.id);
+                    setState(() {});
+                    if (mounted) {
+                      AppNotification.showSuccess(
+                        context,
+                        lang.t('productDeleted'),
+                      );
+                    }
+                  }
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'edit',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.edit_outlined, size: 16),
+                      const SizedBox(width: 8),
+                      Text(lang.t('edit')),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.delete_outline, size: 16, color: AppColors.error),
+                      const SizedBox(width: 8),
+                      Text(lang.t('delete'), style: const TextStyle(color: AppColors.error)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
     return GestureDetector(
       onTap: () => Navigator.pushNamed(
         context,
@@ -685,7 +1128,7 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
       child: Container(
         width: 140,
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.cardColors[index % AppColors.cardColors.length],
           borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
           border: Border.all(color: AppColors.borderLight),
           boxShadow: [
@@ -696,156 +1139,71 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              flex: 3,
-              child: Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(AppDimensions.radiusMD)),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: AdaptiveProductImage(
-                        imageUrl: product.imageUrls.isNotEmpty ? product.imageUrls.first : '',
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.9),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.more_vert_rounded, size: 12, color: AppColors.charcoal),
-                    ),
-                  ),
-                ],
+            if (showFullName)
+              SizedBox(height: 85, child: buildProductImage())
+            else
+              Expanded(flex: 3, child: buildProductImage()),
+            if (showFullName)
+              _buildProductCardDetails(product, lang, showFullName: true)
+            else
+              Expanded(
+                flex: 2,
+                child: _buildProductCardDetails(product, lang),
               ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      product.name,
-                      style: AppTextStyles.titleSmall.copyWith(fontWeight: FontWeight.bold, fontSize: 12),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '₹${product.effectivePrice.toInt()}',
-                      style: AppTextStyles.bodyMedium.copyWith(color: AppColors.brown, fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
-                    const Spacer(),
-                    Row(
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: product.stockQuantity > 0 ? AppColors.oliveGreen : AppColors.error,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                        Expanded(
-                          child: Text(
-                            product.stockQuantity > 0 ? '${lang.t('inStock')} (${product.stockQuantity})' : lang.t('outOfStock'),
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: product.stockQuantity > 0 ? AppColors.oliveGreen : AppColors.error,
-                              fontSize: 10,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  // ─── MARKETPLACE HUB CARD ────────────────────────────────────────────────
-
-  Widget _buildMarketplaceHubCard() {
-    final lang = LanguageProvider.of(context);
-    final store = _store;
-    final publishedCount = store != null ? _data.getPublishedProductsByStore(store.id).length : 0;
-
+  Widget _buildProductCardDetails(
+    MarketplaceProduct product,
+    LanguageProvider lang, {
+    bool showFullName = false,
+  }) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: GestureDetector(
-        onTap: () => Navigator.pushNamed(context, AppRoutes.marketplaceHub),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [AppColors.mustardGold.withValues(alpha: 0.9), AppColors.terracotta.withValues(alpha: 0.8)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.mustardGold.withValues(alpha: 0.3),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
+      padding: EdgeInsets.fromLTRB(8, showFullName ? 4 : 6, 8, showFullName ? 6 : 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: showFullName ? MainAxisSize.min : MainAxisSize.max,
+        children: [
+          Text(
+            product.name,
+            style: AppTextStyles.titleSmall.copyWith(fontWeight: FontWeight.bold, fontSize: 12),
+            maxLines: showFullName ? null : 1,
+            overflow: showFullName ? null : TextOverflow.ellipsis,
           ),
-          child: Row(
+          const SizedBox(height: 2),
+          Text(
+            '₹${product.effectivePrice.toInt()}',
+            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.brown, fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+          if (showFullName) const SizedBox(height: 4) else const Spacer(),
+          Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                width: 6,
+                height: 6,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 24),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      lang.t('marketplaceHub'),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '$publishedCount ${lang.t('productsReadyExport')}',
-                      style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.85)),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
+                  color: product.stockQuantity > 0 ? AppColors.oliveGreen : AppColors.error,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
+              ),
+              const SizedBox(width: 3),
+              Expanded(
+                child: Text(
+                  product.stockQuantity > 0 ? '${lang.t('inStock')} (${product.stockQuantity})' : lang.t('outOfStock'),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: product.stockQuantity > 0 ? AppColors.oliveGreen : AppColors.error,
+                    fontSize: 10,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -863,9 +1221,22 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
             children: [
               const Icon(Icons.account_balance_rounded, color: AppColors.terracotta, size: 20),
               const SizedBox(width: 8),
-              Text(lang.t('schemesForYourArt'), style: AppTextStyles.titleMedium.copyWith(
-                fontWeight: FontWeight.bold, color: AppColors.charcoal, fontSize: 16,
-              )),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    lang.t('schemesForYourArt'),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: AppTextStyles.titleMedium.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.charcoal,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ),
               const Spacer(),
               GestureDetector(
                 onTap: () => Navigator.pushNamed(context, AppRoutes.schemesEvents),
@@ -966,9 +1337,22 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
             children: [
               const Icon(Icons.event_rounded, color: AppColors.mustardGold, size: 20),
               const SizedBox(width: 8),
-              Text(lang.t('upcomingExhibitions'), style: AppTextStyles.titleMedium.copyWith(
-                fontWeight: FontWeight.bold, color: AppColors.charcoal, fontSize: 16,
-              )),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    lang.t('upcomingExhibitions'),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: AppTextStyles.titleMedium.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.charcoal,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ),
               const Spacer(),
               GestureDetector(
                 onTap: () => Navigator.pushNamed(context, AppRoutes.schemesEvents, arguments: 1),
@@ -1059,88 +1443,41 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
   // ─── LANGUAGE SHEET ──────────────────────────────────────────────────────
 
   void _showLanguageSheet(BuildContext ctx) {
-    final lang = LanguageProvider.of(ctx);
-    showModalBottomSheet(
-      context: ctx,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                lang.t('language'),
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.charcoal),
-              ),
-              const SizedBox(height: 16),
-              _buildLanguageOption(ctx, 'en', 'English', 'English'),
-              const SizedBox(height: 8),
-              _buildLanguageOption(ctx, 'hi', 'हिन्दी', 'हिन्दी (Hindi)'),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildLanguageOption(BuildContext ctx, String code, String label, String subtitle) {
-    final lang = LanguageProvider.of(ctx);
-    final isSelected = lang.langCode == code;
-    return GestureDetector(
-      onTap: () {
-        lang.setLanguage(code);
-        Navigator.pop(ctx);
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.terracotta.withValues(alpha: 0.08) : AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? AppColors.terracotta : AppColors.borderLight,
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.charcoal)),
-            const SizedBox(width: 8),
-            Text(subtitle, style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-            const Spacer(),
-            if (isSelected)
-              Icon(Icons.check_circle_rounded, size: 20, color: AppColors.terracotta),
-          ],
-        ),
-      ),
-    );
+    DualLanguageSelectorSheet.show(ctx);
   }
 
   // ─── BOTTOM NAV ────────────────────────────────────────────────────────────
 
   Widget _buildBottomNav() {
     final lang = LanguageProvider.of(context);
-    return HastKalaBottomNavigation(
+    return RackAIBottomNavigation(
       currentIndex: _currentNavIndex,
       onTap: (index) {
         setState(() => _currentNavIndex = index);
       },
-      items: HastKalaNavItems.artisan(context),
-      centerButton: HastKalaCenterButton(
+      items: [
+        RackAIBottomNavItem(
+          icon: Icons.dashboard_outlined,
+          activeIcon: Icons.dashboard_rounded,
+          label: lang.t('navHome'),
+        ),
+        RackAIBottomNavItem(
+          icon: Icons.inventory_2_outlined,
+          activeIcon: Icons.inventory_2_rounded,
+          label: lang.t('myCatalogues'),
+        ),
+        RackAIBottomNavItem(
+          icon: Icons.lightbulb_outline,
+          activeIcon: Icons.lightbulb_rounded,
+          label: lang.t('schemes'),
+        ),
+        RackAIBottomNavItem(
+          icon: Icons.person_outline,
+          activeIcon: Icons.person_rounded,
+          label: lang.t('navProfile'),
+        ),
+      ],
+      centerButton: RackAICenterButton(
         icon: Icons.camera_alt_rounded,
         label: lang.t('add'),
         onTap: () => Navigator.pushNamed(context, AppRoutes.artisanAddProduct),
@@ -1154,5 +1491,6 @@ class _StatItem {
   final Color color;
   final String value;
   final String label;
-  const _StatItem(this.icon, this.color, this.value, this.label);
+  final Color cardColor;
+  const _StatItem(this.icon, this.color, this.value, this.label, this.cardColor);
 }

@@ -38,7 +38,7 @@ class MarketplaceService {
       price: product.effectivePrice,
       mrp: product.price,
       stockQuantity: product.stockQuantity,
-      brand: 'HastKala Artisan',
+      brand: 'RackAI Artisan',
     );
 
     return validateListing(listing, template);
@@ -285,7 +285,7 @@ class MarketplaceService {
     }
 
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final fileName = 'HastKala_${safeName}_Listing_$timestamp.xlsx';
+    final fileName = 'RackAI_${safeName}_Listing_$timestamp.xlsx';
     final file = File('${exportsDir.path}/$fileName');
     await file.writeAsBytes(bytes, flush: true);
 

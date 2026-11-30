@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/helpers/craft_image_helper.dart';
 import '../../../core/localization/language_provider.dart';
@@ -72,9 +72,9 @@ class _B2BEnquiryFormScreenState extends State<B2BEnquiryFormScreen> {
     final lang = LanguageProvider.of(context);
     final productName = widget.product?.name ?? widget.artisanName ?? lang.t('b2bArtisan');
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F0),
+      backgroundColor: AppColors.frenchPorcelain,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFDF8F0),
+        backgroundColor: AppColors.frenchPorcelain,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios, color: AppColors.brown),
@@ -398,8 +398,8 @@ class _B2BEnquiryFormScreenState extends State<B2BEnquiryFormScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSubmitting = true);
 
-    final userId = Supabase.instance.client.auth.currentUser?.id ?? '';
-    final userName = Supabase.instance.client.auth.currentUser?.email ?? '';
+    final userId = AuthService().currentUser?.id ?? '';
+    final userName = AuthService().currentUser?.email ?? '';
 
     final enquiry = B2BEnquiry(
       id: '',

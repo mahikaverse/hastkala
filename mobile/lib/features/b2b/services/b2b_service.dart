@@ -1,27 +1,73 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/b2b_models.dart';
 import '../../../core/models/marketplace_product.dart';
 import '../../../core/models/artisan_profile.dart';
 import '../../../core/services/api_config.dart';
 
 class B2BService {
-  SupabaseClient get _client => Supabase.instance.client;
+  Future<Map<String, dynamic>?> _get(String path,
+      {Map<String, String>? query, Duration timeout = const Duration(seconds: 4)}) async {
+    for (final host in ApiConfig.candidateUrls) {
+      try {
+        final uri = Uri.parse('$host$path').replace(queryParameters: query);
+        final res = await http.get(uri).timeout(timeout);
+        if (res.statusCode == 200) {
+          return jsonDecode(res.body) as Map<String, dynamic>;
+        }
+      } catch (_) {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> _send(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? query,
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
+    for (final host in ApiConfig.candidateUrls) {
+      try {
+        final uri = Uri.parse('$host$path');
+        final finalUri = query != null ? uri.replace(queryParameters: query) : uri;
+        final req = http.Request(method, finalUri)
+          ..headers['Content-Type'] = 'application/json';
+        if (body != null) req.body = jsonEncode(body);
+        final res = await http.Response.fromStream(
+            await req.send().timeout(timeout));
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          if (res.body.isEmpty) return {'success': true};
+          final data = jsonDecode(res.body);
+          if (data is Map<String, dynamic>) return data;
+          return {'success': true, 'data': data};
+        }
+      } catch (_) {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  List<Map<String, dynamic>> _listOf(Map<String, dynamic>? data) {
+    if (data == null) return [];
+    final raw = data['data'] ?? data['products'];
+    if (raw is List) return raw.cast<Map<String, dynamic>>();
+    return [];
+  }
 
   // ==================== REQUIREMENTS ====================
 
-  Future<List<B2BRequirement>> getRequirements({String? buyerId, String? status}) async {
+  Future<List<B2BRequirement>> getRequirements(
+      {String? buyerId, String? status}) async {
     try {
-      var query = _client.from('b2b_requirements').select();
-      if (buyerId != null && buyerId.isNotEmpty) {
-        query = query.eq('buyer_id', buyerId);
-      }
-      if (status != null && status.isNotEmpty) {
-        query = query.eq('status', status);
-      }
-      final data = await query.order('created_at', ascending: false).timeout(const Duration(seconds: 8));
-      return (data as List).map((e) => B2BRequirement.fromMap(e)).toList();
+      final query = <String, String>{};
+      if (buyerId != null && buyerId.isNotEmpty) query['buyer_id'] = buyerId;
+      if (status != null && status.isNotEmpty) query['status'] = status;
+      final data = await _get('/api/b2b/requirements', query: query);
+      return _listOf(data).map((e) => B2BRequirement.fromMap(e)).toList();
     } catch (e) {
       return [];
     }
@@ -29,16 +75,15 @@ class B2BService {
 
   Future<B2BRequirement?> createRequirement(B2BRequirement requirement) async {
     try {
-      final map = requirement.toMap()..remove('id');
-      if (map['buyer_id'] == null || (map['buyer_id'] is String && (map['buyer_id'] as String).isEmpty)) {
+      final map = requirement.toMap()..remove('id')..remove('created_at')..remove('updated_at')..remove('enquiries_count');
+      if (map['buyer_id'] == null ||
+          (map['buyer_id'] is String && (map['buyer_id'] as String).isEmpty)) {
         map.remove('buyer_id');
       }
-      final data = await _client
-          .from('b2b_requirements')
-          .insert(map)
-          .select()
-          .single();
-      return B2BRequirement.fromMap(data);
+      final data = await _send('POST', '/api/b2b/requirements', body: map);
+      if (data == null) return null;
+      final row = data['data'] ?? data;
+      return B2BRequirement.fromMap(Map<String, dynamic>.from(row as Map));
     } catch (e) {
       return null;
     }
@@ -46,12 +91,14 @@ class B2BService {
 
   Future<B2BRequirement?> updateRequirement(B2BRequirement requirement) async {
     try {
-      final data = await _client
-          .from('b2b_requirements')
-          .update(requirement.toMap()..remove('created_at'))
-          .eq('id', requirement.id)
-          .select()
-          .single();
+      final map = requirement.toMap()
+        ..remove('id')
+        ..remove('created_at')
+        ..remove('updated_at')
+        ..remove('enquiries_count');
+      final data = await _send('PUT', '/api/b2b/requirements/${requirement.id}',
+          body: map);
+      if (data == null) return null;
       return B2BRequirement.fromMap(data);
     } catch (e) {
       return null;
@@ -60,8 +107,8 @@ class B2BService {
 
   Future<bool> deleteRequirement(String id) async {
     try {
-      await _client.from('b2b_requirements').delete().eq('id', id);
-      return true;
+      final data = await _send('DELETE', '/api/b2b/requirements/$id');
+      return data != null;
     } catch (e) {
       return false;
     }
@@ -76,13 +123,15 @@ class B2BService {
     String? requirementId,
   }) async {
     try {
-      var query = _client.from('b2b_enquiries').select();
-      if (buyerId != null) query = query.eq('buyer_id', buyerId);
-      if (artisanId != null) query = query.eq('artisan_id', artisanId);
-      if (productId != null) query = query.eq('product_id', productId);
-      if (requirementId != null) query = query.eq('requirement_id', requirementId);
-      final data = await query.order('created_at', ascending: false).timeout(const Duration(seconds: 8));
-      return (data as List).map((e) => B2BEnquiry.fromMap(e)).toList();
+      final query = <String, String>{};
+      if (buyerId != null && buyerId.isNotEmpty) query['buyer_id'] = buyerId;
+      if (artisanId != null && artisanId.isNotEmpty) query['artisan_id'] = artisanId;
+      if (productId != null && productId.isNotEmpty) query['product_id'] = productId;
+      if (requirementId != null && requirementId.isNotEmpty) {
+        query['requirement_id'] = requirementId;
+      }
+      final data = await _get('/api/b2b/enquiries', query: query);
+      return _listOf(data).map((e) => B2BEnquiry.fromMap(e)).toList();
     } catch (e) {
       return [];
     }
@@ -90,12 +139,14 @@ class B2BService {
 
   Future<B2BEnquiry?> createEnquiry(B2BEnquiry enquiry) async {
     try {
-      final data = await _client
-          .from('b2b_enquiries')
-          .insert(enquiry.toMap()..remove('id'))
-          .select()
-          .single();
-      return B2BEnquiry.fromMap(data);
+      final map = enquiry.toMap()
+        ..remove('id')
+        ..remove('created_at')
+        ..remove('updated_at');
+      final data = await _send('POST', '/api/b2b/enquiries', body: map);
+      if (data == null) return null;
+      final row = data['data'] ?? data;
+      return B2BEnquiry.fromMap(Map<String, dynamic>.from(row as Map));
     } catch (e) {
       return null;
     }
@@ -103,12 +154,12 @@ class B2BService {
 
   Future<B2BEnquiry?> updateEnquiry(B2BEnquiry enquiry) async {
     try {
-      final data = await _client
-          .from('b2b_enquiries')
-          .update(enquiry.toMap()..remove('created_at'))
-          .eq('id', enquiry.id)
-          .select()
-          .single();
+      final map = enquiry.toMap()
+        ..remove('id')
+        ..remove('created_at')
+        ..remove('updated_at');
+      final data = await _send('PUT', '/api/b2b/enquiries/${enquiry.id}', body: map);
+      if (data == null) return null;
       return B2BEnquiry.fromMap(data);
     } catch (e) {
       return null;
@@ -117,8 +168,8 @@ class B2BService {
 
   Future<bool> deleteEnquiry(String id) async {
     try {
-      await _client.from('b2b_enquiries').delete().eq('id', id);
-      return true;
+      final data = await _send('DELETE', '/api/b2b/enquiries/$id');
+      return data != null;
     } catch (e) {
       return false;
     }
@@ -131,11 +182,11 @@ class B2BService {
     String? artisanId,
   }) async {
     try {
-      var query = _client.from('b2b_quotes').select();
-      if (enquiryId != null) query = query.eq('enquiry_id', enquiryId);
-      if (artisanId != null) query = query.eq('artisan_id', artisanId);
-      final data = await query.order('created_at', ascending: false).timeout(const Duration(seconds: 8));
-      return (data as List).map((e) => B2BQuote.fromMap(e)).toList();
+      final query = <String, String>{};
+      if (enquiryId != null && enquiryId.isNotEmpty) query['enquiry_id'] = enquiryId;
+      if (artisanId != null && artisanId.isNotEmpty) query['artisan_id'] = artisanId;
+      final data = await _get('/api/b2b/quotes', query: query);
+      return _listOf(data).map((e) => B2BQuote.fromMap(e)).toList();
     } catch (e) {
       return [];
     }
@@ -143,12 +194,14 @@ class B2BService {
 
   Future<B2BQuote?> createQuote(B2BQuote quote) async {
     try {
-      final data = await _client
-          .from('b2b_quotes')
-          .insert(quote.toMap()..remove('id'))
-          .select()
-          .single();
-      return B2BQuote.fromMap(data);
+      final map = quote.toMap()
+        ..remove('id')
+        ..remove('created_at')
+        ..remove('updated_at');
+      final data = await _send('POST', '/api/b2b/quotes', body: map);
+      if (data == null) return null;
+      final row = data['data'] ?? data;
+      return B2BQuote.fromMap(Map<String, dynamic>.from(row as Map));
     } catch (e) {
       return null;
     }
@@ -156,12 +209,12 @@ class B2BService {
 
   Future<B2BQuote?> updateQuote(B2BQuote quote) async {
     try {
-      final data = await _client
-          .from('b2b_quotes')
-          .update(quote.toMap()..remove('created_at'))
-          .eq('id', quote.id)
-          .select()
-          .single();
+      final map = quote.toMap()
+        ..remove('id')
+        ..remove('created_at')
+        ..remove('updated_at');
+      final data = await _send('PUT', '/api/b2b/quotes/${quote.id}', body: map);
+      if (data == null) return null;
       return B2BQuote.fromMap(data);
     } catch (e) {
       return null;
@@ -175,11 +228,11 @@ class B2BService {
     String? artisanId,
   }) async {
     try {
-      var query = _client.from('b2b_orders').select();
-      if (buyerId != null) query = query.eq('buyer_id', buyerId);
-      if (artisanId != null) query = query.eq('artisan_id', artisanId);
-      final data = await query.order('created_at', ascending: false).timeout(const Duration(seconds: 8));
-      return (data as List).map((e) => B2BOrder.fromMap(e)).toList();
+      final query = <String, String>{};
+      if (buyerId != null && buyerId.isNotEmpty) query['buyer_id'] = buyerId;
+      if (artisanId != null && artisanId.isNotEmpty) query['artisan_id'] = artisanId;
+      final data = await _get('/api/b2b/orders', query: query);
+      return _listOf(data).map((e) => B2BOrder.fromMap(e)).toList();
     } catch (e) {
       return [];
     }
@@ -187,12 +240,14 @@ class B2BService {
 
   Future<B2BOrder?> createOrder(B2BOrder order) async {
     try {
-      final data = await _client
-          .from('b2b_orders')
-          .insert(order.toMap()..remove('id'))
-          .select()
-          .single();
-      return B2BOrder.fromMap(data);
+      final map = order.toMap()
+        ..remove('id')
+        ..remove('created_at')
+        ..remove('updated_at');
+      final data = await _send('POST', '/api/b2b/orders', body: map);
+      if (data == null) return null;
+      final row = data['data'] ?? data;
+      return B2BOrder.fromMap(Map<String, dynamic>.from(row as Map));
     } catch (e) {
       return null;
     }
@@ -200,12 +255,12 @@ class B2BService {
 
   Future<B2BOrder?> updateOrder(B2BOrder order) async {
     try {
-      final data = await _client
-          .from('b2b_orders')
-          .update(order.toMap()..remove('created_at'))
-          .eq('id', order.id)
-          .select()
-          .single();
+      final map = order.toMap()
+        ..remove('id')
+        ..remove('created_at')
+        ..remove('updated_at');
+      final data = await _send('PUT', '/api/b2b/orders/${order.id}', body: map);
+      if (data == null) return null;
       return B2BOrder.fromMap(data);
     } catch (e) {
       return null;
@@ -216,13 +271,9 @@ class B2BService {
 
   Future<List<Map<String, dynamic>>> getSavedArtisans(String buyerId) async {
     try {
-      final data = await _client
-          .from('b2b_saved_artisans')
-          .select('*, artisans:artisan_id(*)')
-          .eq('buyer_id', buyerId)
-          .order('created_at', ascending: false)
-          .timeout(const Duration(seconds: 8));
-      return (data as List).cast<Map<String, dynamic>>();
+      final data = await _get('/api/b2b/saved-artisans',
+          query: {'buyer_id': buyerId});
+      return _listOf(data);
     } catch (e) {
       return [];
     }
@@ -230,11 +281,9 @@ class B2BService {
 
   Future<bool> saveArtisan(String buyerId, String artisanId) async {
     try {
-      await _client.from('b2b_saved_artisans').insert({
-        'buyer_id': buyerId,
-        'artisan_id': artisanId,
-      });
-      return true;
+      final data = await _send('POST', '/api/b2b/saved-artisans',
+          body: {'buyer_id': buyerId, 'artisan_id': artisanId});
+      return data != null;
     } catch (e) {
       return false;
     }
@@ -242,12 +291,9 @@ class B2BService {
 
   Future<bool> unsaveArtisan(String buyerId, String artisanId) async {
     try {
-      await _client
-          .from('b2b_saved_artisans')
-          .delete()
-          .eq('buyer_id', buyerId)
-          .eq('artisan_id', artisanId);
-      return true;
+      final data = await _send('DELETE', '/api/b2b/saved-artisans',
+          query: {'buyer_id': buyerId, 'artisan_id': artisanId});
+      return data != null;
     } catch (e) {
       return false;
     }
@@ -255,14 +301,10 @@ class B2BService {
 
   Future<bool> isArtisanSaved(String buyerId, String artisanId) async {
     try {
-      final data = await _client
-          .from('b2b_saved_artisans')
-          .select('id')
-          .eq('buyer_id', buyerId)
-          .eq('artisan_id', artisanId)
-          .limit(1)
-          .timeout(const Duration(seconds: 6));
-      return (data as List).isNotEmpty;
+      final data = await _get('/api/b2b/saved-artisans/check',
+          query: {'buyer_id': buyerId, 'artisan_id': artisanId},
+          timeout: const Duration(seconds: 6));
+      return data?['saved'] == true;
     } catch (e) {
       return false;
     }
@@ -271,6 +313,8 @@ class B2BService {
   // ==================== HELPERS: snake_case → camelCase ====================
 
   static Map<String, dynamic> _productToCamel(Map<String, dynamic> row) {
+    final imageUrls = row['image_urls'];
+    final imageUrl = row['image_url'] ?? (imageUrls is List && imageUrls.isNotEmpty ? imageUrls[0] : '');
     return {
       'id': row['id'] ?? '',
       'storeId': row['store_id'] ?? '',
@@ -278,15 +322,17 @@ class B2BService {
       'name': row['name'] ?? '',
       'description': row['description'] ?? '',
       'price': row['price'],
-      'discountPrice': row['discount_price'],
+      'discountPrice': row['discount_price'] ?? row['original_price'],
       'category': row['category'] ?? '',
       'subcategory': row['subcategory'] ?? '',
-      'imageUrls': row['image_urls'] ?? [],
+      'imageUrls': imageUrls is List
+          ? imageUrls
+          : (imageUrl != null && imageUrl.toString().isNotEmpty ? [imageUrl] : []),
       'variants': row['variants'] ?? [],
-      'stockQuantity': row['stock_quantity'] ?? 0,
+      'stockQuantity': row['stock_quantity'] ?? row['stock'] ?? 0,
       'isPublished': row['is_published'] ?? true,
       'isFeatured': row['is_featured'] ?? false,
-      'craftType': row['craft_type'],
+      'craftType': row['craft_type'] ?? row['craft'],
       'material': row['material'],
       'weight': row['weight'],
       'dimensions': row['dimensions'],
@@ -297,7 +343,7 @@ class B2BService {
       'totalSales': row['total_sales'] ?? 0,
       'views': row['views'] ?? 0,
       'createdAt': row['created_at'] ?? '',
-      'updatedAt': row['updated_at'] ?? '',
+      'updatedAt': row['updated_at'] ?? row['created_at'] ?? '',
     };
   }
 
@@ -373,33 +419,21 @@ class B2BService {
     String? search,
   ) async {
     try {
-      var query = _client
-          .from('products')
-          .select()
-          .eq('status', 'approved')
-          .eq('visibility', 'public');
-      if (category != null && category.isNotEmpty) {
-        query = query.eq('category', category);
-      }
-      if (craftType != null && craftType.isNotEmpty) {
-        query = query.ilike('craft_type', '%$craftType%');
-      }
-      if (material != null && material.isNotEmpty) {
-        query = query.ilike('material', '%$material%');
-      }
-      if (minPrice != null) {
-        query = query.gte('price', minPrice);
-      }
-      if (maxPrice != null) {
-        query = query.lte('price', maxPrice);
-      }
-      if (search != null && search.isNotEmpty) {
-        query = query.or('name.ilike.%$search%,description.ilike.%$search%,craft_type.ilike.%$search%');
-      }
-      final data =
-          await query.order('created_at', ascending: false).limit(50).timeout(const Duration(seconds: 8));
-      final list = (data as List)
-          .map((e) => MarketplaceProduct.fromMap(_productToCamel(e as Map<String, dynamic>)))
+      final query = <String, String>{
+        'status': 'approved',
+        'visibility': 'public',
+        'limit': '50',
+      };
+      if (category != null && category.isNotEmpty) query['category'] = category;
+      if (craftType != null && craftType.isNotEmpty) query['craft_type'] = craftType;
+      if (material != null && material.isNotEmpty) query['material'] = material;
+      if (minPrice != null) query['min_price'] = minPrice.toString();
+      if (maxPrice != null) query['max_price'] = maxPrice.toString();
+      if (search != null && search.isNotEmpty) query['search'] = search;
+
+      final data = await _get('/api/products', query: query);
+      final list = _listOf(data)
+          .map((e) => MarketplaceProduct.fromMap(_productToCamel(e)))
           .toList();
       _exploreCache[key] = list;
       return list;
@@ -410,13 +444,12 @@ class B2BService {
 
   Future<MarketplaceProduct?> getProduct(String productId) async {
     try {
-      final data = await _client
-          .from('products')
-          .select()
-          .eq('id', productId)
-          .single()
-          .timeout(const Duration(seconds: 6));
-      return MarketplaceProduct.fromMap(_productToCamel(data));
+      final data = await _get('/api/products/$productId',
+          timeout: const Duration(seconds: 6));
+      if (data == null) return null;
+      final row = data['product'] ?? data['data'] ?? data;
+      return MarketplaceProduct.fromMap(
+          _productToCamel(Map<String, dynamic>.from(row as Map)));
     } catch (e) {
       return null;
     }
@@ -446,17 +479,12 @@ class B2BService {
 
   Future<List<ArtisanProfile>> _fetchArtisans(String key, String? craftType, String? location) async {
     try {
-      var query = _client.from('artisans').select();
-      if (craftType != null && craftType.isNotEmpty) {
-        query = query.ilike('craft_specialization', '%$craftType%');
-      }
-      if (location != null && location.isNotEmpty) {
-        query = query.ilike('location', '%$location%');
-      }
-      final data =
-          await query.order('created_at', ascending: false).limit(50).timeout(const Duration(seconds: 8));
-      final list = (data as List)
-          .map((e) => ArtisanProfile.fromMap(_artisanToCamel(e as Map<String, dynamic>)))
+      final query = <String, String>{'limit': '50'};
+      if (craftType != null && craftType.isNotEmpty) query['craft'] = craftType;
+      if (location != null && location.isNotEmpty) query['location'] = location;
+      final data = await _get('/api/b2b/artisans', query: query);
+      final list = _listOf(data)
+          .map((e) => ArtisanProfile.fromMap(_artisanToCamel(e)))
           .toList();
       _artisanCache[key] = list;
       return list;
@@ -475,23 +503,21 @@ class B2BService {
       final all = <ArtisanProfile>[];
       final seenIds = <String>{};
 
+      Future<List<Map<String, dynamic>>> fetch(
+          {String? craft, String? loc, String? st, int limit = 30}) async {
+        final query = <String, String>{'limit': '$limit'};
+        if (craft != null && craft.isNotEmpty) query['craft'] = craft;
+        if (loc != null && loc.isNotEmpty) query['location'] = loc;
+        if (st != null && st.isNotEmpty) query['state'] = st;
+        final data = await _get('/api/b2b/artisans', query: query);
+        return _listOf(data);
+      }
+
       final cityF = (city != null && city.isNotEmpty)
-          ? _client
-              .from('artisans')
-              .select()
-              .ilike('location', '%$city%')
-              .order('created_at', ascending: false)
-              .limit(20)
-              .timeout(const Duration(seconds: 8))
+          ? fetch(loc: city, limit: 20)
           : Future.value(<Map<String, dynamic>>[]);
       final stateF = (state != null && state.isNotEmpty)
-          ? _client
-              .from('artisans')
-              .select()
-              .eq('state', state)
-              .order('created_at', ascending: false)
-              .limit(30)
-              .timeout(const Duration(seconds: 8))
+          ? fetch(st: state, limit: 30)
           : Future.value(<Map<String, dynamic>>[]);
 
       final results = await Future.wait<List<Map<String, dynamic>>>([cityF, stateF]);
@@ -513,13 +539,12 @@ class B2BService {
 
   Future<ArtisanProfile?> getArtisan(String artisanId) async {
     try {
-      final data = await _client
-          .from('artisans')
-          .select()
-          .eq('id', artisanId)
-          .single()
-          .timeout(const Duration(seconds: 6));
-      return ArtisanProfile.fromMap(_artisanToCamel(data));
+      final data = await _get('/api/b2b/artisans/$artisanId',
+          timeout: const Duration(seconds: 6));
+      if (data == null) return null;
+      final row = data['data'] ?? data;
+      return ArtisanProfile.fromMap(
+          _artisanToCamel(Map<String, dynamic>.from(row as Map)));
     } catch (e) {
       return null;
     }
@@ -559,18 +584,12 @@ class B2BService {
   Future<List<String>> getCategories() async {
     if (_categoriesCache != null) return _categoriesCache!;
     try {
-      final data = await _client
-          .from('products')
-          .select('category')
-          .eq('status', 'approved')
-          .eq('visibility', 'public')
-          .timeout(const Duration(seconds: 8));
-      final cats = (data as List)
-          .map((e) => (e['category'] ?? '').toString())
+      final data = await _get('/api/products/categories');
+      final cats = ((data?['categories'] as List?) ?? [])
+          .map((e) => e.toString())
           .where((e) => e.isNotEmpty)
-          .toSet()
-          .toList();
-      cats.sort();
+          .toList()
+        ..sort();
       _categoriesCache = cats;
       return cats;
     } catch (e) {
@@ -581,18 +600,12 @@ class B2BService {
   Future<List<String>> getCraftTypes() async {
     if (_craftTypesCache != null) return _craftTypesCache!;
     try {
-      final data = await _client
-          .from('products')
-          .select('craft_type')
-          .eq('status', 'approved')
-          .eq('visibility', 'public')
-          .timeout(const Duration(seconds: 8));
-      final types = (data as List)
-          .map((e) => (e['craft_type'] ?? '').toString())
+      final data = await _get('/api/products/craft-types');
+      final types = ((data?['craft_types'] as List?) ?? [])
+          .map((e) => e.toString())
           .where((e) => e.isNotEmpty)
-          .toSet()
-          .toList();
-      types.sort();
+          .toList()
+        ..sort();
       _craftTypesCache = types;
       return types;
     } catch (e) {
@@ -622,8 +635,8 @@ class B2BService {
       if (craftType != null && craftType.isNotEmpty) 'craft_type': craftType,
       if (material != null && material.isNotEmpty) 'material': material,
       if (quantity != null && quantity > 0) 'quantity': quantity,
-      'budget_min': ?budgetMin,
-      'budget_max': ?budgetMax,
+      'budget_min': budgetMin,
+      'budget_max': budgetMax,
       if (deliveryLocation != null && deliveryLocation.isNotEmpty) 'delivery_location': deliveryLocation,
       if (deadline != null) 'deadline': '${deadline.day}/${deadline.month}/${deadline.year}',
       if (customization != null && customization.isNotEmpty) 'customization': customization,
@@ -651,7 +664,7 @@ class B2BService {
       }
     }
 
-    // Fallback: smart multi-factor matching using Supabase artisans or local catalog
+    // Fallback: smart multi-factor matching using REST artisans or local catalog
     return _localArtisanMatchFallback(
       title: title,
       category: category,
@@ -923,13 +936,12 @@ class B2BService {
     return B2BMatchResult(
       success: true,
       requirementSummary: "Requirement for '$title' (${quantity != null && quantity > 0 ? '$quantity pcs' : 'flexible units'})",
-      aiAnalysis: "HastKala AI analyzed your requirement for '$title'. Evaluated and ranked ${matches.length} registered Indian artisans on craft compatibility, workshop capacity, and geographic proximity.",
+      aiAnalysis: "RackAI AI analyzed your requirement for '$title'. Evaluated and ranked ${matches.length} registered Indian artisans on craft compatibility, workshop capacity, and geographic proximity.",
       suggestedCraft: category ?? craftType ?? 'Handcrafted Art',
       estimatedProductionTime: '2-4 weeks',
       matches: matches,
       totalMatches: matches.length,
-      modelUsed: 'HastKala AI Engine',
+      modelUsed: 'RackAI AI Engine',
     );
   }
 }
-

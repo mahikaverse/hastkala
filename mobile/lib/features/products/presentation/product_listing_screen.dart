@@ -236,6 +236,7 @@ class _ProductListingScreenState extends State<ProductListingScreen> {
         final product = products[index];
         return ProductCard(
           product: product,
+          index: index,
           isWished: _wishlist.contains(product.id),
           onWishlistTap: () => setState(() {
             _wishlist.contains(product.id)

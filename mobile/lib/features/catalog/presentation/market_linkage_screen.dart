@@ -17,7 +17,7 @@ class MarketLinkageScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Find Better Markets', style: AppTextStyles.headlineSmall.copyWith(color: AppColors.cream)),
-            Text('HastKala AI found these opportunities for your craft.', style: AppTextStyles.bodySmall.copyWith(color: AppColors.cream.withValues(alpha: 0.8))),
+            Text('RackAI AI found these opportunities for your craft.', style: AppTextStyles.bodySmall.copyWith(color: AppColors.cream.withValues(alpha: 0.8))),
           ],
         ),
         backgroundColor: AppColors.brown,

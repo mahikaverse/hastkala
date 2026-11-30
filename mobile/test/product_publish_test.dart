@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:hastkala/core/services/api_config.dart';
-import 'package:hastkala/core/services/data_service.dart';
-import 'package:hastkala/core/models/models.dart';
-import 'package:hastkala/features/products/models/product_draft.dart';
+import 'package:rackai/core/services/api_config.dart';
+import 'package:rackai/core/services/data_service.dart';
+import 'package:rackai/core/models/models.dart';
+import 'package:rackai/features/products/models/product_draft.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,7 +49,7 @@ void main() {
 
     test('Adaptive image resolver handles relative and absolute paths', () {
       expect(ApiConfig.resolveImageUrl('https://example.com/image.jpg'), 'https://example.com/image.jpg');
-      expect(ApiConfig.resolveImageUrl('assets/logo.png'), 'assets/logo.png');
+      expect(ApiConfig.resolveImageUrl('assets/app-logo.png'), 'assets/app-logo.png');
       expect(ApiConfig.resolveImageUrl('/uploads/test.jpg'), contains('/uploads/test.jpg'));
     });
   });

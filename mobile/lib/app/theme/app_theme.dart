@@ -5,7 +5,7 @@ import 'app_colors.dart';
 import 'app_dimensions.dart';
 import 'app_text_styles.dart';
 
-/// HastKala Design System - Theme
+/// RackAI Design System - Theme
 ///
 /// Provides light and dark theme definitions for the application.
 /// Currently only light theme is implemented.
@@ -17,46 +17,46 @@ abstract final class AppTheme {
 
       // Color Scheme
       colorScheme: const ColorScheme.light(
-        primary: AppColors.terracotta,
-        onPrimary: AppColors.textOnPrimary,
-        primaryContainer: AppColors.terracottaLight,
-        onPrimaryContainer: AppColors.brownDark,
-        secondary: AppColors.mustardGold,
-        onSecondary: AppColors.textOnPrimary,
-        secondaryContainer: AppColors.mustardGoldLight,
-        onSecondaryContainer: AppColors.brownDark,
-        tertiary: AppColors.oliveGreen,
-        onTertiary: AppColors.textOnPrimary,
-        tertiaryContainer: AppColors.oliveGreenLight,
-        onTertiaryContainer: AppColors.brownDark,
+        primary: AppColors.umbra,
+        onPrimary: AppColors.frenchPorcelain,
+        primaryContainer: AppColors.farmersMarket,
+        onPrimaryContainer: AppColors.frenchPorcelain,
+        secondary: AppColors.farmersMarket,
+        onSecondary: AppColors.frenchPorcelain,
+        secondaryContainer: AppColors.countryRubble,
+        onSecondaryContainer: AppColors.umbra,
+        tertiary: AppColors.penna,
+        onTertiary: AppColors.umbra,
+        tertiaryContainer: AppColors.penna,
+        onTertiaryContainer: AppColors.umbra,
         surface: AppColors.surface,
         onSurface: AppColors.textPrimary,
         surfaceContainerHighest: AppColors.surfaceVariant,
         error: AppColors.error,
-        onError: AppColors.textOnPrimary,
+        onError: AppColors.frenchPorcelain,
         outline: AppColors.border,
         outlineVariant: AppColors.borderLight,
       ),
 
       // Scaffold
-      scaffoldBackgroundColor: AppColors.background,
+      scaffoldBackgroundColor: AppColors.frenchPorcelain,
 
       // AppBar Theme
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.brown,
-        foregroundColor: AppColors.cream,
+        backgroundColor: AppColors.umbra,
+        foregroundColor: AppColors.frenchPorcelain,
         elevation: AppDimensions.elevationSM,
         centerTitle: true,
         systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: AppColors.brownDark,
+          statusBarColor: AppColors.umbra,
           statusBarIconBrightness: Brightness.light,
-          systemNavigationBarColor: AppColors.brown,
+          systemNavigationBarColor: AppColors.umbra,
           systemNavigationBarIconBrightness: Brightness.light,
         ),
         titleTextStyle: TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.w600,
-          color: AppColors.cream,
+          color: AppColors.frenchPorcelain,
           letterSpacing: 0.2,
         ),
       ),
@@ -83,19 +83,19 @@ abstract final class AppTheme {
       // Elevated Button Theme
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.terracotta,
-          foregroundColor: AppColors.textOnPrimary,
+          backgroundColor: AppColors.umbra,
+          foregroundColor: AppColors.frenchPorcelain,
           minimumSize: const Size(64, AppDimensions.buttonHeightMD),
           padding: const EdgeInsets.symmetric(
             horizontal: AppDimensions.paddingXL,
             vertical: AppDimensions.paddingMD,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+            borderRadius: BorderRadius.circular(50),
           ),
           elevation: AppDimensions.elevationXS,
           textStyle: AppTextStyles.buttonMedium.copyWith(
-            color: AppColors.textOnPrimary,
+            color: AppColors.frenchPorcelain,
           ),
         ),
       ),
@@ -103,7 +103,7 @@ abstract final class AppTheme {
       // Text Button Theme
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.terracotta,
+          foregroundColor: AppColors.umbra,
           padding: const EdgeInsets.symmetric(
             horizontal: AppDimensions.paddingLG,
             vertical: AppDimensions.paddingSM,
@@ -112,7 +112,7 @@ abstract final class AppTheme {
             borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
           ),
           textStyle: AppTextStyles.buttonMedium.copyWith(
-            color: AppColors.terracotta,
+            color: AppColors.umbra,
           ),
         ),
       ),
@@ -120,7 +120,7 @@ abstract final class AppTheme {
       // Outlined Button Theme
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.terracotta,
+          foregroundColor: AppColors.umbra,
           minimumSize: const Size(64, AppDimensions.buttonHeightMD),
           padding: const EdgeInsets.symmetric(
             horizontal: AppDimensions.paddingXL,
@@ -129,9 +129,9 @@ abstract final class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
           ),
-          side: const BorderSide(color: AppColors.terracotta, width: AppDimensions.borderWidth),
+          side: const BorderSide(color: AppColors.umbra, width: AppDimensions.borderWidth),
           textStyle: AppTextStyles.buttonMedium.copyWith(
-            color: AppColors.terracotta,
+            color: AppColors.umbra,
           ),
         ),
       ),
@@ -154,7 +154,7 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
-          borderSide: const BorderSide(color: AppColors.terracotta, width: AppDimensions.borderWidthThick),
+          borderSide: const BorderSide(color: AppColors.umbra, width: AppDimensions.borderWidthThick),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
@@ -174,7 +174,7 @@ abstract final class AppTheme {
         color: AppColors.surface,
         elevation: AppDimensions.elevationXS,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+          borderRadius: BorderRadius.circular(16),
         ),
         margin: const EdgeInsets.symmetric(
           horizontal: AppDimensions.paddingLG,
@@ -192,7 +192,7 @@ abstract final class AppTheme {
       // Bottom Navigation Bar Theme
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.surface,
-        selectedItemColor: AppColors.terracotta,
+        selectedItemColor: AppColors.umbra,
         unselectedItemColor: AppColors.textSecondary,
         type: BottomNavigationBarType.fixed,
         elevation: AppDimensions.elevationMD,
@@ -202,8 +202,8 @@ abstract final class AppTheme {
 
       // Chip Theme
       chipTheme: ChipThemeData(
-        backgroundColor: AppColors.surfaceVariant,
-        selectedColor: AppColors.terracotta,
+        backgroundColor: AppColors.hudson,
+        selectedColor: AppColors.umbra,
         labelStyle: AppTextStyles.labelMedium,
         padding: const EdgeInsets.symmetric(
           horizontal: AppDimensions.paddingSM,
@@ -222,7 +222,7 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
         ),
         titleTextStyle: AppTextStyles.headlineSmall.copyWith(
-          color: AppColors.charcoal,
+          color: AppColors.umbra,
         ),
         contentTextStyle: AppTextStyles.bodyMedium.copyWith(
           color: AppColors.textSecondary,
@@ -231,9 +231,9 @@ abstract final class AppTheme {
 
       // Snackbar Theme
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: AppColors.charcoal,
+        backgroundColor: AppColors.umbra,
         contentTextStyle: AppTextStyles.bodyMedium.copyWith(
-          color: AppColors.cream,
+          color: AppColors.frenchPorcelain,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppDimensions.radiusSM),

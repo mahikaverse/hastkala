@@ -1,5 +1,5 @@
 -- ============================================
--- HastKala DEMO SEED DATA
+-- RackAI DEMO SEED DATA
 -- 5 Artisans, 5 Stores, 18 Products
 -- Run AFTER schema.sql
 -- ============================================

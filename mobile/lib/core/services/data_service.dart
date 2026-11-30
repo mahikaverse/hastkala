@@ -370,13 +370,17 @@ class DataService {
           : 'Pottery & Ceramics',
       craftType: draft.craft,
       material: draft.material,
-      imageUrls: [if (imageUrl.isNotEmpty) imageUrl],
+      imageUrls: draft.allImages.isNotEmpty
+          ? draft.allImages
+          : [if (imageUrl.isNotEmpty) imageUrl],
       tags: [
         if (draft.craft != null && draft.craft!.isNotEmpty) draft.craft!,
         if (draft.material != null && draft.material!.isNotEmpty) draft.material!,
-        'Handmade',
+        if (draft.brand != null && draft.brand!.isNotEmpty) draft.brand!,
+        if (draft.countryOfOrigin != null && draft.countryOfOrigin!.isNotEmpty) draft.countryOfOrigin!,
+        draft.productType ?? 'Handmade',
       ],
-      stockQuantity: 10,
+      stockQuantity: (draft.quantity != null && draft.quantity! > 0) ? draft.quantity! : 10,
       isPublished: true,
       isFeatured: true,
       createdAt: DateTime.now(),
@@ -389,7 +393,7 @@ class DataService {
     _updateStoreProductCount(storeId);
     await _saveCachedProducts();
 
-    // 2. Persist to Backend & Supabase Storage
+    // 2. Persist to Backend & local storage
     _sendToBackend(prodId, mp, draft, base64Img);
 
     return mp;

@@ -9,9 +9,15 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/helpers/artisan_image_helper.dart';
+import '../../../../core/helpers/responsive.dart';
+import '../../../../core/localization/language_provider.dart';
 import '../../../../core/models/models.dart';
 import '../../../../core/services/artisan_profile_service.dart';
 import '../../../../core/services/auth_service.dart';
+import '../../../../core/services/data_service.dart';
+import '../../../../core/widgets/catalogue_export_modal.dart';
+import '../../../../core/widgets/dual_language_selector_sheet.dart';
+import '../../../../core/widgets/skeleton.dart';
 import 'edit_profile_screen.dart';
 
 class ArtisanProfileNewScreen extends StatefulWidget {
@@ -56,28 +62,38 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
     _pulseAnimation = Tween<double>(begin: 1.0, end: 1.25).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
-    _initAudio();
+
+    // Instant initial load: Use in-memory / cached profile immediately (0ms)
+    final initial = _profileService.cachedProfile;
+    if (initial != null) {
+      _profile = initial;
+      _storyCtrl.text = initial.craftStory;
+      _isLoading = false;
+    }
+
+    // Lazy init audio in background without blocking profile UI
+    Future.microtask(() => _initAudio());
     _loadProfile();
   }
 
   Future<void> _initAudio() async {
     try {
-      await _soundRecorder.openRecorder();
+      await _soundRecorder.openRecorder().timeout(const Duration(seconds: 2));
       _recorderReady = true;
     } catch (e) {
-      debugPrint('Recorder open error: $e');
+      debugPrint('Recorder open error: ');
     }
     try {
       _speechReady = await _speech.initialize(
-        onError: (e) => debugPrint('STT error: ${e.errorMsg}'),
+        onError: (e) => debugPrint('STT error: '),
         onStatus: (status) {
           if ((status == 'done' || status == 'notListening') && _isRecording && mounted) {
             _stopRecording();
           }
         },
-      );
+      ).timeout(const Duration(seconds: 2));
     } catch (e) {
-      debugPrint('Speech init error: $e');
+      debugPrint('Speech init error: ');
     }
   }
 
@@ -85,8 +101,12 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
     final p = await _profileService.getProfile();
     if (mounted) {
       setState(() {
-        _profile = p;
-        _storyCtrl.text = p?.craftStory ?? '';
+        if (p != null) {
+          _profile = p;
+          if (_storyCtrl.text.isEmpty && p.craftStory.isNotEmpty) {
+            _storyCtrl.text = p.craftStory;
+          }
+        }
         _isLoading = false;
       });
     }
@@ -108,6 +128,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
   // ─── AVATAR PICKER & DB UPLOAD ─────────────────────────────────────────────
 
   Future<void> _pickAndUploadPhoto() async {
+    final lang = LanguageProvider.of(context);
     final picker = ImagePicker();
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
@@ -130,9 +151,9 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const Text(
-                'Change Profile Photo',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
+              Text(
+                lang.t('changeProfilePhoto'),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
               ),
               const SizedBox(height: 16),
               ListTile(
@@ -144,7 +165,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                   ),
                   child: const Icon(Icons.camera_alt_rounded, color: AppColors.terracotta),
                 ),
-                title: const Text('Take Photo with Camera', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: Text(lang.t('takePhotoCamera'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 onTap: () => Navigator.pop(ctx, ImageSource.camera),
               ),
               ListTile(
@@ -156,7 +177,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                   ),
                   child: const Icon(Icons.photo_library_rounded, color: AppColors.terracotta),
                 ),
-                title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: Text(lang.t('chooseFromGallery'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
             ],
@@ -180,8 +201,8 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
         }
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile photo updated in database!'),
+        SnackBar(
+          content: Text(lang.t('profilePhotoUpdated')),
           backgroundColor: AppColors.oliveGreen,
           behavior: SnackBarBehavior.floating,
         ),
@@ -264,11 +285,12 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
   // ─── AI STORY POLISH ────────────────────────────────────────────────────────
 
   Future<void> _enhanceStoryWithAI() async {
+    final lang = LanguageProvider.of(context);
     final raw = _storyCtrl.text.trim();
     if (raw.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please record or type some story details first!'),
+        SnackBar(
+          content: Text(lang.t('recordStoryFirst')),
           backgroundColor: AppColors.terracotta,
           behavior: SnackBarBehavior.floating,
         ),
@@ -321,7 +343,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
+    if (_isLoading && _profile == null) {
       return const Scaffold(
         backgroundColor: AppColors.background,
         body: Center(child: CircularProgressIndicator(color: AppColors.terracotta)),
@@ -329,6 +351,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
     }
 
     final profile = _profile;
+    final lang = LanguageProvider.of(context);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -340,7 +363,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
           onPressed: () => Navigator.maybePop(context),
         ),
         title: Text(
-          'My Profile',
+          lang.t('navProfile'),
           style: TextStyle(
             color: AppColors.brown,
             fontSize: 18,
@@ -350,7 +373,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
         centerTitle: true,
         actions: [
           IconButton(
-            tooltip: 'Edit Profile',
+            tooltip: lang.t('editProfile'),
             icon: Icon(Icons.edit_rounded, color: AppColors.terracotta, size: 21),
             onPressed: () async {
               final result = await Navigator.push(
@@ -362,27 +385,130 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
           ),
         ],
       ),
-      body: RefreshIndicator(
-        color: AppColors.terracotta,
-        onRefresh: _loadProfile,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(0, 0, 0, 120),
-          children: [
-            _buildHeroSection(profile),
-            const SizedBox(height: 24),
-            _buildIdentity(profile),
-            const SizedBox(height: 20),
-            _buildStats(profile),
-            const SizedBox(height: 24),
-            _buildStorySection(profile),
-            const SizedBox(height: 20),
-            _buildAboutSection(profile),
-            const SizedBox(height: 20),
-            _buildSpecialization(profile),
-            const SizedBox(height: 20),
-            _buildActionButtons(),
-          ],
-        ),
+      body: _isLoading
+          ? _buildProfileSkeleton()
+          : RefreshIndicator(
+              color: AppColors.terracotta,
+              onRefresh: _loadProfile,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(0, 0, 0, 120),
+                children: [
+                  _buildHeroSection(profile),
+                  const SizedBox(height: 24),
+                  _buildIdentity(profile),
+                  const SizedBox(height: 20),
+                  _buildStats(profile),
+                  const SizedBox(height: 24),
+                  _buildStorySection(profile),
+                  const SizedBox(height: 20),
+                  _buildAboutSection(profile),
+                  const SizedBox(height: 20),
+                  _buildSpecialization(profile),
+                  const SizedBox(height: 20),
+                  _buildActionButtons(),
+                ],
+              ),
+            ),
+    );
+  }
+
+  // ─── SKELETON LOADING ──────────────────────────────────────────────────────
+
+  Widget _buildProfileSkeleton() {
+    return Shimmer(
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 120),
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: context.hPadding),
+            child: const Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.bottomCenter,
+              children: [
+                SkeletonBox(width: double.infinity, height: 220, radius: 20),
+                Positioned(bottom: -44, child: SkeletonCircle(size: 114)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 56),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: context.hPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Center(child: SkeletonBox(width: 180, height: 26, radius: 6)),
+                const SizedBox(height: 10),
+                const Center(child: SkeletonBox(width: 150, height: 30, radius: 15)),
+                const SizedBox(height: 16),
+                SkeletonCard(
+                  margin: EdgeInsets.zero,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Row(
+                    children: [
+                      _skeletonStat(),
+                      Container(width: 1, height: 32, color: AppColors.brown.withValues(alpha: 0.08)),
+                      _skeletonStat(),
+                      Container(width: 1, height: 32, color: AppColors.brown.withValues(alpha: 0.08)),
+                      _skeletonStat(),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const SkeletonCard(
+                  margin: EdgeInsets.zero,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonBox(width: 150, height: 18, radius: 6),
+                      SizedBox(height: 12),
+                      SkeletonBox(width: double.infinity, height: 12, radius: 4),
+                      SizedBox(height: 8),
+                      SkeletonBox(width: 240, height: 12, radius: 4),
+                      SizedBox(height: 16),
+                      SkeletonBox(width: double.infinity, height: 52, radius: 16),
+                      SizedBox(height: 16),
+                      SkeletonBox(width: double.infinity, height: 110, radius: 14),
+                      SizedBox(height: 14),
+                      SkeletonBox(width: double.infinity, height: 44, radius: 12),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const SkeletonCard(
+                  margin: EdgeInsets.zero,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonBox(width: 110, height: 18, radius: 6),
+                      SizedBox(height: 12),
+                      SkeletonBox(width: double.infinity, height: 12, radius: 4),
+                      SizedBox(height: 8),
+                      SkeletonBox(width: double.infinity, height: 12, radius: 4),
+                      SizedBox(height: 8),
+                      SkeletonBox(width: 180, height: 12, radius: 4),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const SkeletonBox(width: double.infinity, height: 48, radius: 12),
+                const SizedBox(height: 12),
+                const SkeletonBox(width: double.infinity, height: 44, radius: 12),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _skeletonStat() {
+    return const Expanded(
+      child: Column(
+        children: [
+          SkeletonBox(width: 44, height: 18, radius: 4),
+          SizedBox(height: 6),
+          SkeletonBox(width: 56, height: 11, radius: 4),
+        ],
       ),
     );
   }
@@ -409,7 +535,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
         Container(
           width: double.infinity,
           height: 220,
-          margin: const EdgeInsets.symmetric(horizontal: 20),
+          margin: EdgeInsets.symmetric(horizontal: context.hPadding),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
@@ -439,8 +565,8 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
         // Gradient overlay at bottom
         Positioned(
           bottom: 0,
-          left: 20,
-          right: 20,
+          left: context.hPadding,
+          right: context.hPadding,
           height: 80,
           child: Container(
             decoration: BoxDecoration(
@@ -485,7 +611,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                 ),
                 child: CircleAvatar(
                   radius: 52,
-                  backgroundColor: const Color(0xFFFDF8F0),
+                  backgroundColor: AppColors.frenchPorcelain,
                   backgroundImage: hasPhoto
                       ? (avatarUrl.startsWith('http')
                           ? NetworkImage(avatarUrl)
@@ -580,7 +706,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
     final years = profile?.yearsOfExperience ?? 0;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(horizontal: context.hPadding),
       child: Column(
         children: [
           const SizedBox(height: 20),
@@ -591,8 +717,8 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                 child: Text(
                   name,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 26,
+                  style: TextStyle(
+                    fontSize: context.fs(26),
                     fontWeight: FontWeight.bold,
                     color: AppColors.brown,
                     letterSpacing: -0.3,
@@ -601,7 +727,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
               ),
               if (isVerified) ...[
                 const SizedBox(width: 6),
-                const Icon(Icons.verified_rounded, size: 22, color: AppColors.oliveGreen),
+                const Icon(Icons.verified_rounded, size: 22, color: AppColors.verifiedBlue),
               ],
             ],
           ),
@@ -653,7 +779,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                 Icon(Icons.auto_awesome_rounded, size: 14, color: AppColors.mustardGold.withValues(alpha: 0.8)),
                 const SizedBox(width: 5),
                 Text(
-                  '$years+ years of master craftsmanship',
+                  '$years+ ${LanguageProvider.of(context).t('yearsOfCraftsmanship')}',
                   style: TextStyle(
                     fontSize: 12.5,
                     color: AppColors.brown.withValues(alpha: 0.55),
@@ -675,7 +801,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                 if (result == true || mounted) _loadProfile();
               },
               icon: const Icon(Icons.edit_outlined, size: 16),
-              label: const Text('Edit Profile', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              label: Text(LanguageProvider.of(context).t('editProfile'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.terracotta,
                 side: const BorderSide(color: AppColors.terracotta, width: 1.5),
@@ -693,11 +819,11 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
 
   Widget _buildStats(ArtisanProfile? profile) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(horizontal: context.hPadding),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.penna,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.brown.withValues(alpha: 0.06)),
           boxShadow: [
@@ -710,18 +836,18 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
         ),
         child: Row(
           children: [
-            _buildStatItem('${profile?.productsCount ?? 0}', 'Products', AppColors.terracotta),
+            _buildStatItem('${profile?.productsCount ?? 0}', LanguageProvider.of(context).t('navProducts'), AppColors.terracotta),
             _buildDivider(),
             _buildStatItem(
               profile != null && profile.totalReviews > 0 ? '${profile.totalReviews}' : '-',
-              'Reviews',
-              AppColors.mustardGold,
+              LanguageProvider.of(context).t('reviews'),
+              AppColors.umbra,
             ),
             _buildDivider(),
             _buildStatItem(
               profile != null && profile.averageRating > 0 ? profile.averageRating.toStringAsFixed(1) : '-',
-              'Rating',
-              AppColors.oliveGreen,
+              LanguageProvider.of(context).t('rating'),
+              AppColors.umbra,
             ),
           ],
         ),
@@ -755,21 +881,20 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
 
   Widget _buildStorySection(ArtisanProfile? profile) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(horizontal: context.hPadding),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.hudson,
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: AppColors.brown.withValues(alpha: 0.05),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 14,
               offset: const Offset(0, 3),
             ),
           ],
-          border: Border.all(color: AppColors.terracotta.withValues(alpha: 0.12)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -785,10 +910,10 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                   child: const Icon(Icons.auto_stories_rounded, color: AppColors.terracotta, size: 18),
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'My Craft Story',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
+                    LanguageProvider.of(context).t('myCraftStory'),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
                   ),
                 ),
                 if (_storyCtrl.text.trim().isNotEmpty)
@@ -802,7 +927,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                           )
                         : const Icon(Icons.auto_awesome, size: 14, color: AppColors.mustardGold),
                     label: Text(
-                      _isPolishingStory ? 'Polishing...' : 'AI Polish ✨',
+                      _isPolishingStory ? LanguageProvider.of(context).t('polishing') : LanguageProvider.of(context).t('aiPolish'),
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.mustardGold),
                     ),
                     style: TextButton.styleFrom(
@@ -814,7 +939,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
             ),
             const SizedBox(height: 6),
             Text(
-              'Tell buyers about your journey, inspiration, and what makes your craft special.',
+              LanguageProvider.of(context).t('tellBuyersJourneyDesc'),
               style: TextStyle(fontSize: 12.5, color: AppColors.brown.withValues(alpha: 0.65), height: 1.4),
             ),
             const SizedBox(height: 16),
@@ -869,10 +994,10 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                         children: [
                           Text(
                             _isTranscribing
-                                ? 'Transcribing your voice with HastKala AI...'
+                                ? LanguageProvider.of(context).t('transcribingVoice')
                                 : _isRecording
-                                    ? 'Recording (${_recordingSeconds}s) • Tap to Stop'
-                                    : 'Speak Your Story (बोलकर बताएं)',
+                                    ? '${LanguageProvider.of(context).t('recordingVoice')} (${_recordingSeconds}s) • ${LanguageProvider.of(context).t('tapToStop')}'
+                                    : LanguageProvider.of(context).t('speakYourStory'),
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
@@ -882,10 +1007,10 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                           const SizedBox(height: 2),
                           Text(
                             _isTranscribing
-                                ? 'Converting speech to text...'
+                                ? LanguageProvider.of(context).t('convertingSpeechToText')
                                 : _isRecording
-                                    ? 'Listening to your voice in Hindi, English...'
-                                    : 'Tap mic & speak in any language to auto-fill story',
+                                    ? '${LanguageProvider.of(context).t('listeningIn')} ${LanguageProvider.of(context).currentLanguage.nativeName}...'
+                                    : LanguageProvider.of(context).t('tapMicToSpeakStory'),
                             style: TextStyle(fontSize: 11.5, color: AppColors.brown.withValues(alpha: 0.65)),
                           ),
                         ],
@@ -909,7 +1034,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
             // Story Text Area
             Container(
               decoration: BoxDecoration(
-                color: const Color(0xFFFDFBF7),
+                color: AppColors.frenchPorcelain,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: AppColors.brown.withValues(alpha: 0.15)),
               ),
@@ -919,8 +1044,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                 minLines: 4,
                 style: const TextStyle(fontSize: 14.5, color: AppColors.charcoal, height: 1.6),
                 decoration: InputDecoration(
-                  hintText:
-                      'Your craft story will appear here after speaking, or you can type directly...\n\n(e.g. "I learned pottery from my grandfather in Khurja...")',
+                  hintText: LanguageProvider.of(context).t('craftStoryPlaceholder'),
                   hintStyle: TextStyle(fontSize: 13, color: AppColors.brown.withValues(alpha: 0.35), height: 1.5),
                   contentPadding: const EdgeInsets.all(14),
                   border: InputBorder.none,
@@ -943,7 +1067,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                       )
                     : const Icon(Icons.check_circle_outline_rounded, size: 18),
                 label: Text(
-                  _isSavingStory ? 'Saving...' : 'Save Story~',
+                  _isSavingStory ? LanguageProvider.of(context).t('saving') : LanguageProvider.of(context).t('saveStory'),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 style: ElevatedButton.styleFrom(
@@ -982,21 +1106,20 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
     if (aboutText.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(horizontal: context.hPadding),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.countryRubble,
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: AppColors.brown.withValues(alpha: 0.05),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 14,
               offset: const Offset(0, 3),
             ),
           ],
-          border: Border.all(color: AppColors.terracotta.withValues(alpha: 0.12)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1012,9 +1135,9 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                   child: const Icon(Icons.info_outline_rounded, color: AppColors.terracotta, size: 18),
                 ),
                 const SizedBox(width: 10),
-                const Text(
-                  'About Me',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
+                Text(
+                  LanguageProvider.of(context).t('aboutMe'),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
                 ),
               ],
             ),
@@ -1040,13 +1163,13 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
     if (craft.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(horizontal: context.hPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Specialization',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
+            LanguageProvider.of(context).t('specialization'),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -1075,9 +1198,78 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
 
   Widget _buildActionButtons() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(horizontal: context.hPadding),
       child: Column(
         children: [
+          // Dual Language & Voice Settings
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderLight),
+            ),
+            child: ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.terracotta.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.translate_rounded, color: AppColors.terracotta, size: 20),
+              ),
+              title: Text(
+                LanguageProvider.of(context).t('dualLanguageSettings'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              subtitle: Text(
+                '${LanguageProvider.of(context).currentLanguage.nativeName} (App) • ${LanguageProvider.of(context).currentAiVoiceLanguage.nativeName} (AI Voice)',
+                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.textSecondary),
+              onTap: () => DualLanguageSelectorSheet.show(context),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Export Catalogue
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderLight),
+            ),
+            child: ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.oliveGreen.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.file_download_outlined, color: AppColors.oliveGreen, size: 20),
+              ),
+              title: Text(
+                LanguageProvider.of(context).t('exportCatalogue'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              subtitle: const Text(
+                'Excel, CSV & PDF digital catalogue exports',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.textSecondary),
+              onTap: () {
+                final data = DataService();
+                final store = data.stores.isNotEmpty ? data.stores.first : null;
+                final products = store != null ? data.getProductsByStore(store.id) : <MarketplaceProduct>[];
+                CatalogueExportModal.show(
+                  context,
+                  products: products,
+                  storeName: store?.name ?? 'RACK_Seller',
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 14),
+
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
@@ -1089,7 +1281,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                 if (result == true || mounted) _loadProfile();
               },
               icon: const Icon(Icons.edit_outlined, size: 18),
-              label: const Text('Edit Full Profile Details', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: Text(LanguageProvider.of(context).t('editFullProfileDetails'), style: const TextStyle(fontWeight: FontWeight.bold)),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.terracotta,
                 side: const BorderSide(color: AppColors.terracotta, width: 1.5),
@@ -1104,7 +1296,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
             child: TextButton.icon(
               onPressed: _signOut,
               icon: const Icon(Icons.logout_rounded, size: 18, color: AppColors.error),
-              label: const Text('Sign Out of Account', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.error)),
+              label: Text(LanguageProvider.of(context).t('signOutAccount'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.error)),
               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
             ),
           ),
@@ -1119,17 +1311,17 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Sign Out', style: TextStyle(color: AppColors.brown, fontWeight: FontWeight.bold)),
-        content: const Text('Are you sure you want to sign out from your artisan account?'),
+        title: Text(LanguageProvider.of(context).t('signOut'), style: const TextStyle(color: AppColors.brown, fontWeight: FontWeight.bold)),
+        content: Text(LanguageProvider.of(context).t('signOutConfirmation')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+            child: Text(LanguageProvider.of(context).t('cancel'), style: const TextStyle(color: Colors.grey)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white, elevation: 0),
-            child: const Text('Sign Out'),
+            child: Text(LanguageProvider.of(context).t('signOut')),
           ),
         ],
       ),

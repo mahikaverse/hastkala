@@ -7,7 +7,7 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/product_model.dart';
 import '../../../core/widgets/adaptive_product_image.dart';
-import '../../../core/widgets/hastkala_bottom_nav.dart';
+import '../../../core/widgets/rackai_bottom_nav.dart';
 import '../../products/presentation/product_details_screen.dart';
 
 class BuyerHomeScreen extends StatefulWidget {
@@ -52,7 +52,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                         height: 36,
                         fit: BoxFit.contain,
                         errorBuilder: (context, error, stackTrace) {
-                          return Text('HastKala', style: AppTextStyles.headlineLarge.copyWith(color: AppColors.brown, fontWeight: FontWeight.w800));
+                          return Text('RackAI', style: AppTextStyles.headlineLarge.copyWith(color: AppColors.brown, fontWeight: FontWeight.w800));
                         },
                       ),
                     ),
@@ -76,7 +76,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                   children: [
                     _buildGreeting(),
                     _buildSearchSection(),
-                    _buildAskHastKala(),
+                    _buildAskRackAI(),
                     _buildHeroBanner(),
                     _buildExploreByCraft(),
                     _buildCuratedForYou(),
@@ -146,7 +146,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: AppColors.warmBeige,
+              color: AppColors.hudson,
               borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
             ),
             child: Icon(Icons.tune, color: AppColors.terracotta, size: 20),
@@ -156,7 +156,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
     );
   }
 
-  Widget _buildAskHastKala() {
+  Widget _buildAskRackAI() {
     final lang = LanguageProvider.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppDimensions.lg, AppDimensions.md, AppDimensions.lg, 0),
@@ -167,7 +167,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: AppDimensions.md, vertical: AppDimensions.sm),
               decoration: BoxDecoration(
-                color: AppColors.brown,
+                color: AppColors.umbra,
                 borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
               ),
               child: Row(
@@ -223,7 +223,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: AppColors.warmBeige,
+                      color: AppColors.hudson,
                       borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
                       image: DecorationImage(
                         image: NetworkImage(_bannerImages[index]),
@@ -238,8 +238,8 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
                           colors: [
-                            AppColors.brown.withValues(alpha: 0.85),
-                            AppColors.brown.withValues(alpha: 0.3),
+                            AppColors.umbra.withValues(alpha: 0.85),
+                            AppColors.umbra.withValues(alpha: 0.3),
                           ],
                         ),
                       ),
@@ -299,7 +299,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                 height: 6,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 decoration: BoxDecoration(
-                  color: i == _bannerIndex ? AppColors.terracotta : AppColors.border,
+                  color: i == _bannerIndex ? AppColors.umbra : AppColors.border,
                   borderRadius: BorderRadius.circular(3),
                 ),
               );
@@ -360,7 +360,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                         height: 64,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.warmBeige, width: 3),
+                          border: Border.all(color: AppColors.hudson, width: 3),
                         ),
                         child: ClipOval(
                           child: Image.network(
@@ -371,7 +371,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                             cacheWidth: 150,
                             cacheHeight: 150,
                             errorBuilder: (_, __, ___) => Container(
-                              color: AppColors.warmBeige,
+                              color: AppColors.hudson,
                               child: Icon(Icons.image_outlined, color: AppColors.textSecondary),
                             ),
                           ),
@@ -430,7 +430,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
               separatorBuilder: (_, _) => const SizedBox(width: AppDimensions.md),
               itemBuilder: (context, index) {
                 final product = MockProducts.all[index];
-                return _curatedCard(product);
+                return _curatedCard(product, index);
               },
             ),
           ),
@@ -439,7 +439,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
     );
   }
 
-  Widget _curatedCard(Product product) {
+  Widget _curatedCard(Product product, int index) {
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -452,7 +452,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
       child: Container(
         width: 160,
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.cardColors[index % 3],
           borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 8, offset: const Offset(0, 2))],
         ),
@@ -469,7 +469,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                 placeholder: Container(
                   width: 160,
                   height: 120,
-                  color: AppColors.warmBeige,
+                  color: AppColors.hudson,
                   child: const Icon(Icons.image_outlined, color: AppColors.textSecondary),
                 ),
               ),
@@ -481,7 +481,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                 children: [
                   Text(product.name, style: AppTextStyles.labelMedium.copyWith(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
-                  Text('\u20B9${product.price}', style: AppTextStyles.titleSmall.copyWith(color: AppColors.terracotta, fontSize: 14)),
+                  Text('\u20B9${product.price}', style: AppTextStyles.titleSmall.copyWith(color: AppColors.umbra, fontSize: 14)),
                   const SizedBox(height: 2),
                   Row(
                     children: [
@@ -514,7 +514,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
           Container(
             width: double.infinity,
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.countryRubble,
               borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
               boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 8, offset: const Offset(0, 2))],
             ),
@@ -533,7 +533,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                     errorBuilder: (_, __, ___) => Container(
                       width: double.infinity,
                       height: 160,
-                      color: AppColors.warmBeige,
+                      color: AppColors.frenchPorcelain,
                       child: Icon(Icons.image_outlined, color: AppColors.textSecondary),
                     ),
                   ),
@@ -561,7 +561,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg, vertical: AppDimensions.sm),
                           decoration: BoxDecoration(
-                            color: AppColors.brown,
+                            color: AppColors.umbra,
                             borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
                           ),
                           child: Row(
@@ -586,7 +586,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
   }
 
   Widget _buildBottomNav() {
-    return HastKalaBottomNavigation(
+    return RackAIBottomNavigation(
       currentIndex: 0,
       onTap: (i) {
         final routes = [
@@ -600,7 +600,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
           Navigator.pushNamed(context, routes[i]!);
         }
       },
-      items: HastKalaNavItems.buyer(context),
+      items: RackAINavItems.buyer(context),
     );
   }
 }

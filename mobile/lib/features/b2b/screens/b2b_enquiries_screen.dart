@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/helpers/responsive.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/localization/language_provider.dart';
 import '../models/b2b_models.dart';
 import '../services/b2b_service.dart';
@@ -26,7 +28,7 @@ class _B2BEnquiriesScreenState extends State<B2BEnquiriesScreen> {
 
   Future<void> _loadEnquiries() async {
     setState(() => _isLoading = true);
-    final userId = Supabase.instance.client.auth.currentUser?.id ?? '';
+    final userId = AuthService().currentUser?.id ?? '';
     final enquiries = await _service.getEnquiries(buyerId: userId);
     setState(() {
       _enquiries = enquiries;
@@ -43,17 +45,17 @@ class _B2BEnquiriesScreenState extends State<B2BEnquiriesScreen> {
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F0),
+      backgroundColor: AppColors.frenchPorcelain,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              padding: EdgeInsets.fromLTRB(context.hPadding, 16, context.hPadding, 0),
               child: Text(
                 lang.t('b2bMyEnquiries'),
                 style: TextStyle(
-                  fontSize: 22,
+                  fontSize: context.fs(22),
                   fontWeight: FontWeight.bold,
                   color: AppColors.brown,
                 ),
@@ -62,7 +64,7 @@ class _B2BEnquiriesScreenState extends State<B2BEnquiriesScreen> {
 
             // Filter chips
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: EdgeInsets.fromLTRB(context.hPadding, 12, context.hPadding, 0),
               child: SizedBox(
                 height: 36,
                 child: ListView(
@@ -80,7 +82,7 @@ class _B2BEnquiriesScreenState extends State<B2BEnquiriesScreen> {
 
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: AppColors.terracotta))
+                  ? _buildSkeletonList()
                   : _filteredEnquiries.isEmpty
                       ? Center(
                           child: Column(
@@ -103,15 +105,28 @@ class _B2BEnquiriesScreenState extends State<B2BEnquiriesScreen> {
                           onRefresh: _loadEnquiries,
                           color: AppColors.terracotta,
                           child: ListView.builder(
-                            padding: const EdgeInsets.all(16),
+                            padding: EdgeInsets.all(context.hPadding),
                             itemCount: _filteredEnquiries.length,
                             itemBuilder: (context, index) {
-                              return _buildEnquiryCard(_filteredEnquiries[index]);
+                              return _buildEnquiryCard(_filteredEnquiries[index], index: index);
                             },
                           ),
                         ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSkeletonList() {
+    return SkeletonListView(
+      count: 4,
+      padding: EdgeInsets.all(context.hPadding),
+      item: (_) => const Padding(
+        padding: EdgeInsets.only(bottom: 12),
+        child: SkeletonCard(
+          child: SkeletonListTile(),
         ),
       ),
     );
@@ -126,10 +141,10 @@ class _B2BEnquiriesScreenState extends State<B2BEnquiriesScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: selected ? AppColors.terracotta : Colors.white,
+            color: selected ? AppColors.umbra : AppColors.hudson,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? AppColors.terracotta : AppColors.brown.withValues(alpha: 0.15),
+              color: selected ? AppColors.umbra : Colors.transparent,
             ),
           ),
           child: Text(
@@ -137,7 +152,7 @@ class _B2BEnquiriesScreenState extends State<B2BEnquiriesScreen> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: selected ? Colors.white : AppColors.brown.withValues(alpha: 0.7),
+              color: selected ? AppColors.frenchPorcelain : AppColors.umbra,
             ),
           ),
         ),
@@ -145,13 +160,13 @@ class _B2BEnquiriesScreenState extends State<B2BEnquiriesScreen> {
     );
   }
 
-  Widget _buildEnquiryCard(B2BEnquiry enquiry) {
+  Widget _buildEnquiryCard(B2BEnquiry enquiry, {int index = 0}) {
     final lang = LanguageProvider.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.cardColors[index % AppColors.cardColors.length],
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.brown.withValues(alpha: 0.08)),
       ),

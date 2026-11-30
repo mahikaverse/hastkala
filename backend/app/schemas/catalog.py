@@ -5,6 +5,7 @@ from pydantic import BaseModel, field_validator
 
 class TranscriptRequest(BaseModel):
     transcript: str
+    language: Optional[str] = None
 
     @field_validator("transcript")
     @classmethod

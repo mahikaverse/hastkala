@@ -4,9 +4,10 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/localization/language_provider.dart';
 import '../../../core/models/product_model.dart';
 import '../../../core/widgets/adaptive_product_image.dart';
-import '../../../core/widgets/hastkala_bottom_nav.dart';
+import '../../../core/widgets/rackai_bottom_nav.dart';
 
 class ManageProductsScreen extends StatefulWidget {
   const ManageProductsScreen({super.key});
@@ -95,7 +96,7 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           ),
           Expanded(
-            child: Text('My Products', style: AppTextStyles.titleLarge.copyWith(color: AppColors.charcoal)),
+            child: Text(LanguageProvider.of(context).t('navProducts'), style: AppTextStyles.titleLarge.copyWith(color: AppColors.charcoal)),
           ),
           IconButton(
             onPressed: () {},
@@ -110,7 +111,7 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppDimensions.xl, 0, AppDimensions.xl, AppDimensions.lg),
       child: Text(
-        'Manage your craft. Grow your market.',
+        LanguageProvider.of(context).t('tagline'),
         style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
       ),
     );
@@ -119,6 +120,7 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
   // ─── SUMMARY ───────────────────────────────────────────────────────────────
 
   Widget _buildSummary() {
+    final lang = LanguageProvider.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppDimensions.xl, 0, AppDimensions.xl, AppDimensions.xl),
       child: Container(
@@ -132,13 +134,13 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            _summaryItem(Icons.inventory_2_outlined, '${MockArtisanProducts.totalProducts}', 'Products', AppColors.brown),
+            _summaryItem(Icons.inventory_2_outlined, '${MockArtisanProducts.totalProducts}', lang.t('navProducts'), AppColors.brown),
             _summaryDivider(),
-            _summaryItem(Icons.check_circle_outline, '${MockArtisanProducts.publishedCount}', 'Published', AppColors.oliveGreen),
+            _summaryItem(Icons.check_circle_outline, '${MockArtisanProducts.publishedCount}', lang.t('published'), AppColors.oliveGreen),
             _summaryDivider(),
-            _summaryItem(Icons.edit_note, '${MockArtisanProducts.draftCount}', 'Drafts', AppColors.mustardGold),
+            _summaryItem(Icons.edit_note, '${MockArtisanProducts.draftCount}', lang.t('draft'), AppColors.mustardGold),
             _summaryDivider(),
-            _summaryItem(Icons.rate_review_outlined, '${MockArtisanProducts.reviewCount}', 'Review', AppColors.terracotta),
+            _summaryItem(Icons.rate_review_outlined, '${MockArtisanProducts.reviewCount}', lang.t('review'), AppColors.terracotta),
           ],
         ),
       ),
@@ -203,12 +205,12 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Add Product with AI',
+                      LanguageProvider.of(context).t('addProductWithAi'),
                       style: AppTextStyles.titleMedium.copyWith(color: Colors.white),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Photo + Voice \u2192 AI Listing',
+                      LanguageProvider.of(context).t('photoVoiceAiListing'),
                       style: AppTextStyles.bodySmall.copyWith(color: Colors.white.withValues(alpha: 0.8)),
                     ),
                   ],
@@ -230,7 +232,7 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
       child: TextField(
         onChanged: (v) => setState(() => _searchQuery = v),
         decoration: InputDecoration(
-          hintText: 'Search your products...',
+          hintText: LanguageProvider.of(context).t('searchYourProducts'),
           hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary.withValues(alpha: 0.6)),
           prefixIcon: Icon(Icons.search, color: AppColors.textSecondary, size: 20),
           suffixIcon: _searchQuery.isNotEmpty
@@ -306,7 +308,7 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(AppDimensions.lg),
         decoration: BoxDecoration(
-          color: AppColors.warmBeige.withValues(alpha: 0.5),
+          color: AppColors.hudson,
           borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
         ),
         child: Column(
@@ -337,7 +339,7 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
               onTap: () => Navigator.pushNamed(context, AppRoutes.marketLinkage),
               child: Row(
                 children: [
-                  Text('Explore Opportunity', style: AppTextStyles.labelMedium.copyWith(color: AppColors.terracotta)),
+                  Text(LanguageProvider.of(context).t('exploreOpportunity'), style: AppTextStyles.labelMedium.copyWith(color: AppColors.terracotta)),
                   const SizedBox(width: 4),
                   Icon(Icons.chevron_right, size: 16, color: AppColors.terracotta),
                 ],
@@ -364,13 +366,13 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
             style: AppTextStyles.labelMedium.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: AppDimensions.md),
-          ...products.map((ap) => _buildProductCard(ap)),
+          ...products.asMap().entries.map((entry) => _buildProductCard(entry.value, index: entry.key)),
         ],
       ),
     );
   }
 
-  Widget _buildProductCard(ArtisanProduct ap) {
+  Widget _buildProductCard(ArtisanProduct ap, {int index = 0}) {
     final statusColor = ap.status == 'Published'
         ? AppColors.oliveGreen
         : ap.status == 'Draft'
@@ -380,7 +382,7 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: AppDimensions.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.cardColors[index % AppColors.cardColors.length],
         borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
         border: Border.all(color: AppColors.borderLight),
       ),
@@ -553,7 +555,7 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
           Text('No products here yet', style: AppTextStyles.titleMedium.copyWith(color: AppColors.charcoal)),
           const SizedBox(height: AppDimensions.sm),
           Text(
-            'Add your first craft and let HastKala AI create the listing for you.',
+            'Add your first craft and let RackAI AI create the listing for you.',
             style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
             textAlign: TextAlign.center,
           ),
@@ -620,7 +622,7 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
       width: w,
       height: h,
       decoration: BoxDecoration(
-        color: AppColors.warmBeige.withValues(alpha: 0.5),
+        color: AppColors.hudson,
         borderRadius: BorderRadius.circular(4),
       ),
     );
@@ -722,7 +724,7 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
   // ─── BOTTOM NAV ────────────────────────────────────────────────────────────
 
   Widget _buildBottomNav(BuildContext context) {
-    return HastKalaBottomNavigation(
+    return RackAIBottomNavigation(
       currentIndex: 1,
       onTap: (i) {
         final routes = [
@@ -736,7 +738,7 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
           Navigator.pushReplacementNamed(context, routes[i]!);
         }
       },
-      items: HastKalaNavItems.artisanLegacy(context),
+      items: RackAINavItems.artisanLegacy(context),
     );
   }
 }

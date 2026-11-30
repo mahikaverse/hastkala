@@ -3,7 +3,12 @@ uvicorn[standard]
 python-dotenv
 python-multipart
 pydantic-settings
-supabase
+pydantic[email]
+sqlalchemy>=2.0
+psycopg[binary]>=3.1
+alembic
+argon2-cffi
+PyJWT
 rembg[cpu]
 Pillow
 opencv-python-headless
@@ -11,3 +16,5 @@ numpy
 faster-whisper
 groq
 httpx
+pytest
+pytest-asyncio

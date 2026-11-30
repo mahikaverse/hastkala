@@ -12,7 +12,8 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/services/api_config.dart';
 import '../../../core/services/deepgram_stream_service.dart';
 import '../../../core/services/tts_service.dart';
-import '../../../core/widgets/wizard_exit_dialog.dart';
+import '../../../core/widgets/catalogue_step_header.dart';
+import '../../../core/widgets/pulsing_mic_button.dart';
 import '../../../core/widgets/voice_mute_button.dart';
 import '../models/product_draft.dart';
 import '../../../../core/localization/language_provider.dart';
@@ -48,11 +49,16 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
   late String _selectedLanguage;
   late String _selectedLocaleId;
 
-  // Extracted Form Controllers
+  // Extracted Form Controllers (Dynamic per Product Type)
   late final TextEditingController _quantityCtrl;
   late final TextEditingController _capacityCtrl;
   late final TextEditingController _makingTimeCtrl;
   late final TextEditingController _makingProcessCtrl;
+  late final TextEditingController _restockingTimeCtrl;
+  late final TextEditingController _minOrderQtyCtrl;
+  late final TextEditingController _leadTimeCtrl;
+  bool _reorderAvailable = true;
+  bool _bulkAvailable = true;
 
   // Manual input toggle
   bool _showManualInput = false;
@@ -84,13 +90,22 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
 
     final d = widget.draft;
     _selectedLocaleId = d.voiceLanguage;
-    _selectedLanguage = _selectedLocaleId == 'en_IN' ? 'English' : 'Hindi';
+    final matchedLang = LanguageProvider.supportedLanguages.firstWhere(
+      (l) => l.speechLocale == _selectedLocaleId,
+      orElse: () => LanguageProvider.supportedLanguages.first,
+    );
+    _selectedLanguage = matchedLang.name;
     _quantityCtrl = TextEditingController(text: d.quantity?.toString() ?? '');
     _capacityCtrl = TextEditingController(text: d.productionCapacity ?? '');
     _makingTimeCtrl = TextEditingController(text: d.makingTime ?? '');
     _makingProcessCtrl = TextEditingController(text: d.makingProcess ?? '');
+    _restockingTimeCtrl = TextEditingController(text: d.restockingTime ?? '');
+    _minOrderQtyCtrl = TextEditingController(text: d.minOrderQuantity?.toString() ?? '');
+    _leadTimeCtrl = TextEditingController(text: d.leadTime ?? '');
+    _reorderAvailable = d.reorderAvailable ?? true;
+    _bulkAvailable = d.bulkAvailable ?? true;
 
-    if (d.quantity != null || d.makingTime != null) {
+    if (d.quantity != null || d.makingTime != null || d.minOrderQuantity != null) {
       _showExtractedForm = true;
     }
 
@@ -99,13 +114,23 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
     }
   }
 
+  String _getTtsGuidanceText(LanguageProvider lang) {
+    if (widget.draft.isReadyMade) {
+      return lang.getTtsGuidance('step2TtsGuidanceReadyMade');
+    } else if (widget.draft.isImported) {
+      return lang.getTtsGuidance('step2TtsGuidanceImported');
+    } else {
+      return lang.getTtsGuidance('step2TtsGuidance');
+    }
+  }
+
   void _autoPlayGuidance() {
     if (!mounted || _ttsAutoPlayed) return;
     _ttsAutoPlayed = true;
     final lang = LanguageProvider.of(context);
-    final langCode = _selectedLocaleId.split('_').first;
-    final text = langCode == 'hi' ? lang.t('step2TtsGuidanceHi') : lang.t('step2TtsGuidanceEn');
-    _ttsService.speak(text, language: langCode);
+    final voiceCode = lang.aiVoiceLangCode;
+    final text = _getTtsGuidanceText(lang);
+    _ttsService.speak(text, language: voiceCode);
   }
 
   @override
@@ -119,6 +144,9 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
     _capacityCtrl.dispose();
     _makingTimeCtrl.dispose();
     _makingProcessCtrl.dispose();
+    _restockingTimeCtrl.dispose();
+    _minOrderQtyCtrl.dispose();
+    _leadTimeCtrl.dispose();
     _manualInputCtrl.dispose();
     _sttService.dispose();
     super.dispose();
@@ -126,9 +154,9 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
 
   Future<void> _speakGuidance() async {
     final lang = LanguageProvider.of(context);
-    final langCode = _selectedLocaleId.split('_').first;
-    final text = langCode == 'hi' ? lang.t('step2TtsGuidanceHi') : lang.t('step2TtsGuidanceEn');
-    await _ttsService.speak(text, language: langCode);
+    final voiceCode = lang.aiVoiceLangCode;
+    final text = _getTtsGuidanceText(lang);
+    await _ttsService.speak(text, language: voiceCode);
   }
 
   Future<void> _pauseGuidance() async {
@@ -389,12 +417,33 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
     return any;
   }
 
-  void _saveAndProceedToStep3() {
+  void _saveValuesToDraft() {
     final d = widget.draft;
     d.quantity = int.tryParse(_quantityCtrl.text.trim()) ?? d.quantity;
-    d.productionCapacity = _capacityCtrl.text.trim().isNotEmpty ? _capacityCtrl.text.trim() : d.productionCapacity;
-    d.makingTime = _makingTimeCtrl.text.trim().isNotEmpty ? _makingTimeCtrl.text.trim() : d.makingTime;
-    d.makingProcess = _makingProcessCtrl.text.trim().isNotEmpty ? _makingProcessCtrl.text.trim() : d.makingProcess;
+
+    if (d.isHandmade) {
+      d.productionCapacity = _capacityCtrl.text.trim().isNotEmpty ? _capacityCtrl.text.trim() : d.productionCapacity;
+      d.makingTime = _makingTimeCtrl.text.trim().isNotEmpty ? _makingTimeCtrl.text.trim() : d.makingTime;
+      d.makingProcess = _makingProcessCtrl.text.trim().isNotEmpty ? _makingProcessCtrl.text.trim() : d.makingProcess;
+      d.restockingTime = _restockingTimeCtrl.text.trim().isNotEmpty ? _restockingTimeCtrl.text.trim() : d.restockingTime;
+    } else if (d.isReadyMade) {
+      d.minOrderQuantity = int.tryParse(_minOrderQtyCtrl.text.trim()) ?? d.minOrderQuantity;
+      d.restockingTime = _restockingTimeCtrl.text.trim().isNotEmpty ? _restockingTimeCtrl.text.trim() : d.restockingTime;
+      d.reorderAvailable = _reorderAvailable;
+    } else if (d.isImported) {
+      d.minOrderQuantity = int.tryParse(_minOrderQtyCtrl.text.trim()) ?? d.minOrderQuantity;
+      d.leadTime = _leadTimeCtrl.text.trim().isNotEmpty ? _leadTimeCtrl.text.trim() : d.leadTime;
+      d.bulkAvailable = _bulkAvailable;
+    }
+  }
+
+  void _handleBack() {
+    _saveValuesToDraft();
+    Navigator.pop(context);
+  }
+
+  void _saveAndProceedToStep3() {
+    _saveValuesToDraft();
 
     Navigator.push(
       context,
@@ -406,10 +455,6 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
 
   void _showLanguageSheet() {
     final lang = LanguageProvider.of(context);
-    final languages = [
-      {'name': 'Hindi', 'locale': 'hi_IN'},
-      {'name': 'English', 'locale': 'en_IN'},
-    ];
 
     showModalBottomSheet(
       context: context,
@@ -424,19 +469,25 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
               const SizedBox(height: AppDimensions.md),
               Text(lang.t('selectVoiceLanguage'), style: AppTextStyles.titleMedium),
               const SizedBox(height: AppDimensions.sm),
-              ...languages.map((langItem) {
-                final isSelected = _selectedLocaleId == langItem['locale'];
+              ...LanguageProvider.supportedLanguages.map((l) {
+                final isSelected = _selectedLocaleId == l.speechLocale;
                 return ListTile(
-                  title: Text(langItem['name']!, style: AppTextStyles.bodyMedium.copyWith(color: isSelected ? AppColors.terracotta : AppColors.charcoal)),
+                  title: Text(
+                    '${l.nativeName} (${l.name})',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: isSelected ? AppColors.terracotta : AppColors.charcoal,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
                   trailing: isSelected ? const Icon(Icons.check, color: AppColors.terracotta) : null,
                   onTap: () async {
                     await _stopSpeaking();
                     _ttsAutoPlayTimer?.cancel();
                     if (!ctx.mounted) return;
                     setState(() {
-                      _selectedLanguage = langItem['name']!.split(' ').first;
-                      _selectedLocaleId = langItem['locale']!;
-                      widget.draft.voiceLanguage = langItem['locale']!;
+                      _selectedLanguage = l.name;
+                      _selectedLocaleId = l.speechLocale;
+                      widget.draft.voiceLanguage = l.speechLocale;
                     });
                     Navigator.pop(ctx);
                   },
@@ -457,45 +508,42 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
 
   @override
   Widget build(BuildContext context) {
-    final lang = LanguageProvider.of(context);
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.brown,
-        foregroundColor: AppColors.cream,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () async {
-            final leave = await showWizardExitDialog(context);
-            if (leave && mounted) Navigator.of(context).pop();
-          },
-        ),
-        title: Column(
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: (details) {
+          if (details.primaryVelocity != null) {
+            if (details.primaryVelocity! > 250) {
+              _handleBack();
+            } else if (details.primaryVelocity! < -250) {
+              _saveAndProceedToStep3();
+            }
+          }
+        },
+        child: Column(
           children: [
-            Text(lang.t('step2Title'), style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
-            const SizedBox(height: 2),
-            Text(lang.t('step2SubtitleHindi'), style: AppTextStyles.bodySmall.copyWith(color: AppColors.cream.withValues(alpha: 0.8), fontSize: 11)),
+            CatalogueStepHeader(
+              currentStep: 2,
+              productType: widget.draft.productType,
+              onBack: _handleBack,
+              onStepTapped: (step) {
+                if (step == 1) {
+                  _handleBack();
+                } else if (step == 3) {
+                  _saveAndProceedToStep3();
+                }
+              },
+              onReplayGuidance: _speakGuidance,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppDimensions.lg),
+                child: _showExtractedForm ? _buildExtractedFormView() : _buildVoiceInputView(),
+              ),
+            ),
           ],
         ),
-        centerTitle: true,
-        actions: [
-          VoiceMuteButton(
-            color: AppColors.cream,
-            onReplay: _speakGuidance,
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Column(
-        children: [
-          _buildStepProgressHeader(),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppDimensions.lg),
-              child: _showExtractedForm ? _buildExtractedFormView() : _buildVoiceInputView(),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -555,7 +603,7 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
             width: 24,
             height: 24,
             decoration: BoxDecoration(
-              color: isCurrent ? AppColors.terracotta : (isActive ? AppColors.oliveGreen : AppColors.borderLight),
+              color: isCurrent ? AppColors.terracotta : (isActive ? AppColors.success : AppColors.borderLight),
               shape: BoxShape.circle,
             ),
             child: Center(
@@ -584,7 +632,7 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
     return Container(
       width: 30,
       height: 2,
-      color: isDone ? AppColors.oliveGreen : AppColors.borderLight,
+      color: isDone ? AppColors.success : AppColors.borderLight,
       margin: const EdgeInsets.only(bottom: 14),
     );
   }
@@ -665,12 +713,29 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
 
     final replayLabel = lang.t('again');
 
-    final guidingQuestions = [
-      lang.t('step2GuidingQ1'),
-      lang.t('step2GuidingQ2'),
-      lang.t('step2GuidingQ3'),
-      lang.t('step2GuidingQ4'),
-    ];
+    final List<String> guidingQuestions;
+    if (widget.draft.isReadyMade) {
+      guidingQuestions = [
+        'How many pieces do you currently have in ready stock?',
+        'What is the minimum order quantity (MOQ)?',
+        'How long does the supplier take to restock new units?',
+        'Can customers easily place repeat re-orders?',
+      ];
+    } else if (widget.draft.isImported) {
+      guidingQuestions = [
+        'How much inventory is currently in the warehouse?',
+        'What is the minimum order quantity for wholesale/trade?',
+        'What is the import lead time for new shipments?',
+        'Is bulk order and container supply available?',
+      ];
+    } else {
+      guidingQuestions = [
+        lang.t('step2GuidingQ1'),
+        lang.t('step2GuidingQ2'),
+        lang.t('step2GuidingQ3'),
+        lang.t('step2GuidingQ4'),
+      ];
+    }
 
     return Container(
       width: double.infinity,
@@ -800,29 +865,10 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
 
   Widget _buildMicButton() {
     final lang = LanguageProvider.of(context);
-    return Column(
-      children: [
-        GestureDetector(
-          onTap: _startRecording,
-          child: Container(
-            width: 90,
-            height: 90,
-            decoration: BoxDecoration(
-              color: AppColors.terracotta.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.terracotta.withValues(alpha: 0.4), width: 3),
-              boxShadow: [
-                BoxShadow(color: AppColors.terracotta.withValues(alpha: 0.15), blurRadius: 16, offset: const Offset(0, 4)),
-              ],
-            ),
-            child: const Icon(Icons.mic, color: AppColors.terracotta, size: 44),
-          ),
-        ),
-        const SizedBox(height: AppDimensions.md),
-        Text(lang.t('tapToSpeakQuantity'), style: AppTextStyles.titleMedium.copyWith(color: AppColors.terracotta, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 4),
-        Text(lang.t('stockCapacity'), style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary)),
-      ],
+    return PulsingMicButton(
+      isRecording: false,
+      onTap: _startRecording,
+      idleLabel: lang.t('tapToSpeakQuantity'),
     );
   }
 
@@ -830,16 +876,11 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
     final lang = LanguageProvider.of(context);
     return Column(
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(width: 10, height: 10, decoration: const BoxDecoration(color: AppColors.error, shape: BoxShape.circle)),
-            const SizedBox(width: AppDimensions.sm),
-            Text(
-              '${lang.t('liveListening')}  $_timerText',
-              style: AppTextStyles.titleSmall.copyWith(color: AppColors.error, fontWeight: FontWeight.bold, letterSpacing: 0.8),
-            ),
-          ],
+        PulsingMicButton(
+          isRecording: true,
+          onTap: _stopRecording,
+          timerText: _timerText,
+          listeningLabel: lang.t('liveListening'),
         ),
         const SizedBox(height: AppDimensions.md),
         _buildWaveform(),
@@ -853,9 +894,9 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
-            border: Border.all(color: AppColors.terracotta, width: 1.5),
+            border: Border.all(color: const Color(0xFF2563EB), width: 1.5),
             boxShadow: [
-              BoxShadow(color: AppColors.terracotta.withValues(alpha: 0.1), blurRadius: 16, offset: const Offset(0, 4)),
+              BoxShadow(color: const Color(0xFF2563EB).withValues(alpha: 0.1), blurRadius: 16, offset: const Offset(0, 4)),
             ],
           ),
           child: Column(
@@ -863,9 +904,9 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
             children: [
               Row(
                 children: [
-                  const Icon(Icons.record_voice_over_rounded, size: 16, color: AppColors.terracotta),
+                  const Icon(Icons.record_voice_over_rounded, size: 16, color: Color(0xFF2563EB)),
                   const SizedBox(width: 6),
-                  Text(lang.t('liveCaptions'), style: AppTextStyles.labelSmall.copyWith(color: AppColors.terracotta, fontWeight: FontWeight.bold)),
+                  Text(lang.t('liveCaptions'), style: AppTextStyles.labelSmall.copyWith(color: const Color(0xFF2563EB), fontWeight: FontWeight.bold)),
                 ],
               ),
               const SizedBox(height: AppDimensions.sm),
@@ -890,7 +931,7 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
           child: ElevatedButton(
             onPressed: _stopRecording,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.terracotta,
+              backgroundColor: const Color(0xFF2563EB),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusFull)),
               elevation: 4,
@@ -1052,15 +1093,15 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
         Container(
           padding: const EdgeInsets.all(AppDimensions.md),
           decoration: BoxDecoration(
-            color: (_extractionFailed ? AppColors.error : AppColors.oliveGreen).withValues(alpha: 0.1),
+            color: (_extractionFailed ? AppColors.error : AppColors.success).withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-            border: Border.all(color: (_extractionFailed ? AppColors.error : AppColors.oliveGreen).withValues(alpha: 0.3)),
+            border: Border.all(color: (_extractionFailed ? AppColors.error : AppColors.success).withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
               Icon(
                 _extractionFailed ? Icons.error_outline : Icons.check_circle,
-                color: _extractionFailed ? AppColors.error : AppColors.oliveGreen,
+                color: _extractionFailed ? AppColors.error : AppColors.success,
                 size: 20,
               ),
               const SizedBox(width: AppDimensions.sm),
@@ -1068,7 +1109,7 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
                 child: Text(
                   _extractionFailed ? lang.t('couldNotReachAI') : lang.t('quantityExtracted'),
                   style: AppTextStyles.bodySmall.copyWith(
-                    color: _extractionFailed ? AppColors.error : AppColors.oliveGreen,
+                    color: _extractionFailed ? AppColors.error : AppColors.success,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -1080,20 +1121,69 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
                 ),
               TextButton(
                 onPressed: () => setState(() => _showExtractedForm = false),
-                child: Text(lang.t('speakAgain'), style: const TextStyle(color: AppColors.terracotta, fontSize: 12)),
+                child: Text(lang.t('speakAgain'), style: const TextStyle(color: AppColors.success, fontSize: 12)),
               ),
             ],
           ),
         ),
         const SizedBox(height: AppDimensions.lg),
 
-        _buildFormField(lang.t('readyStockQty'), _quantityCtrl, Icons.inventory_2_outlined, lang.t('hintReadyStock'), keyboardType: TextInputType.number),
-        const SizedBox(height: AppDimensions.md),
-        _buildFormField(lang.t('productionCapacity'), _capacityCtrl, Icons.precision_manufacturing_outlined, lang.t('hintCapacity')),
-        const SizedBox(height: AppDimensions.md),
-        _buildFormField(lang.t('makingTime'), _makingTimeCtrl, Icons.timer_outlined, lang.t('hintMakingTime')),
-        const SizedBox(height: AppDimensions.md),
-        _buildFormField(lang.t('makingProcess'), _makingProcessCtrl, Icons.handyman_outlined, lang.t('hintMakingProcess'), maxLines: 6, minLines: 2),
+        if (widget.draft.isHandmade) ...[
+          _buildFormField(lang.t('readyStockQty'), _quantityCtrl, Icons.inventory_2_outlined, lang.t('hintReadyStock'), keyboardType: TextInputType.number),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('productionCapacity'), _capacityCtrl, Icons.precision_manufacturing_outlined, lang.t('hintCapacity')),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('restockingTime'), _restockingTimeCtrl, Icons.timer_outlined, 'e.g. 7 days to restock/produce'),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('makingProcess'), _makingProcessCtrl, Icons.handyman_outlined, lang.t('hintMakingProcess'), maxLines: 5, minLines: 2),
+        ] else if (widget.draft.isReadyMade) ...[
+          _buildFormField(lang.t('readyStockQty'), _quantityCtrl, Icons.inventory_2_outlined, 'Available pieces ready to dispatch', keyboardType: TextInputType.number),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('minOrderQuantity'), _minOrderQtyCtrl, Icons.shopping_basket_outlined, 'e.g. 5 pieces', keyboardType: TextInputType.number),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('restockingTime'), _restockingTimeCtrl, Icons.update_outlined, 'e.g. 3-5 business days from vendor'),
+          const SizedBox(height: AppDimensions.md),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppDimensions.md, vertical: AppDimensions.xs),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+              border: Border.all(color: AppColors.borderLight),
+            ),
+            child: SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              activeColor: AppColors.terracotta,
+              title: Text(lang.t('reorderAvailable'), style: AppTextStyles.bodyMedium),
+              value: _reorderAvailable,
+              onChanged: (val) => setState(() => _reorderAvailable = val),
+            ),
+          ),
+        ] else ...[
+          // Imported / Trading
+          _buildFormField(lang.t('warehouseStock'), _quantityCtrl, Icons.warehouse_outlined, 'Current units in warehouse', keyboardType: TextInputType.number),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('minOrderQuantity'), _minOrderQtyCtrl, Icons.format_list_numbered_outlined, 'Minimum wholesale batch (MOQ)', keyboardType: TextInputType.number),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('leadTime'), _leadTimeCtrl, Icons.flight_takeoff_outlined, 'e.g. 15-20 days import lead time'),
+          const SizedBox(height: AppDimensions.md),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppDimensions.md, vertical: AppDimensions.xs),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+              border: Border.all(color: AppColors.borderLight),
+            ),
+            child: SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              activeColor: AppColors.terracotta,
+              title: Text(lang.t('bulkAvailable'), style: AppTextStyles.bodyMedium),
+              value: _bulkAvailable,
+              onChanged: (val) => setState(() => _bulkAvailable = val),
+            ),
+          ),
+        ],
         const SizedBox(height: AppDimensions.xxl),
 
         // Save & Next Button

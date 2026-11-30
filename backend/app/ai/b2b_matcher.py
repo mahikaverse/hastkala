@@ -4,10 +4,11 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.core.config import settings
-from app.core.supabase import get_supabase
+from app.core.database import SessionLocal
+from app.models import Artisan
 from app.schemas.b2b import B2BMatchedArtisan, B2BMatchResponse, B2BRequirementMatchRequest
 
-logger = logging.getLogger("hastkala.ai.b2b_matcher")
+logger = logging.getLogger("rackai.ai.b2b_matcher")
 
 FALLBACK_ARTISANS = [
     {
@@ -92,21 +93,50 @@ FALLBACK_ARTISANS = [
 
 
 def fetch_all_artisans() -> List[Dict[str, Any]]:
-    """Fetch active artisans from Supabase, or use fallback list if empty/offline."""
+    """Fetch active artisans from PostgreSQL, or use fallback list if empty/offline."""
     try:
-        supabase = get_supabase()
-        res = (
-            supabase.table("artisans")
-            .select(
-                "id, name, avatar_url, craft_specialization, location, state, years_of_experience, bio, average_rating, total_reviews, is_verified"
+        db = SessionLocal()
+        try:
+            rows = (
+                db.query(Artisan)
+                .with_entities(
+                    Artisan.id,
+                    Artisan.name,
+                    Artisan.avatar_url,
+                    Artisan.craft_specialization,
+                    Artisan.location,
+                    Artisan.state,
+                    Artisan.years_of_experience,
+                    Artisan.bio,
+                    Artisan.average_rating,
+                    Artisan.total_reviews,
+                    Artisan.is_verified,
+                )
+                .all()
             )
-            .execute()
-        )
-        if res.data and len(res.data) > 0:
-            logger.info(f"Loaded {len(res.data)} artisans from Supabase.")
-            return res.data
+            if rows:
+                data = [
+                    {
+                        "id": r.id,
+                        "name": r.name,
+                        "avatar_url": r.avatar_url or "",
+                        "craft_specialization": r.craft_specialization or "",
+                        "location": r.location or "",
+                        "state": r.state or "",
+                        "years_of_experience": r.years_of_experience or 0,
+                        "bio": r.bio or "",
+                        "average_rating": float(r.average_rating or 0),
+                        "total_reviews": r.total_reviews or 0,
+                        "is_verified": bool(r.is_verified),
+                    }
+                    for r in rows
+                ]
+                logger.info(f"Loaded {len(data)} artisans from PostgreSQL.")
+                return data
+        finally:
+            db.close()
     except Exception as e:
-        logger.warning(f"Failed to fetch artisans from Supabase: {e}. Using fallback data.")
+        logger.warning(f"Failed to fetch artisans from PostgreSQL: {e}. Using fallback data.")
 
     return FALLBACK_ARTISANS
 
@@ -283,7 +313,7 @@ def _local_fallback_match(
 
     summary = f"Requirement for {req.quantity or 'bulk'} units of '{req.title}'"
     analysis = (
-        f"HastKala AI analyzed your requirement for '{req.title}' (quantity: {req.quantity or 'flexible'}, "
+        f"RackAI AI analyzed your requirement for '{req.title}' (quantity: {req.quantity or 'flexible'}, "
         f"deadline: {req.deadline or 'standard'}). Evaluated and ranked {len(ranked)} registered Indian artisans on craft specialization, "
         f"production scale, and regional fulfillment."
     )
@@ -296,19 +326,19 @@ def _local_fallback_match(
         estimated_production_time="2 to 4 weeks depending on batch volume",
         matches=ranked,
         total_matches=len(ranked),
-        model_used="HastKala AI Engine",
+        model_used="RackAI AI Engine",
     )
 
 
 def match_requirement_with_groq(req: B2BRequirementMatchRequest) -> B2BMatchResponse:
-    """Main AI Matcher: Uses HastKala AI (via cloud LLM) to intelligently analyze
+    """Main AI Matcher: Uses RackAI AI (via cloud LLM) to intelligently analyze
 
     the buyer's requirement and match with registered artisans on a real basis.
     """
     artisans = fetch_all_artisans()
 
     if not settings.GROQ_API_KEY:
-        logger.warning("GROQ_API_KEY not configured. Falling back to HastKala AI rule engine.")
+        logger.warning("GROQ_API_KEY not configured. Falling back to RackAI AI rule engine.")
         return _local_fallback_match(req, artisans)
 
     try:
@@ -348,7 +378,7 @@ def match_requirement_with_groq(req: B2BRequirementMatchRequest) -> B2BMatchResp
     req_context = "\n".join(req_details)
 
     system_prompt = (
-        "You are HastKala AI, the proprietary intelligent Indian Handicraft & B2B Sourcing Matchmaker. "
+        "You are RackAI AI, the proprietary intelligent Indian Handicraft & B2B Sourcing Matchmaker. "
         "A business buyer has posted a custom handicraft requirement. "
         "Your job is to deeply analyze the requirement and evaluate every registered artisan in the database to determine: "
         "1. Who can best fulfill this requirement. "
@@ -359,7 +389,7 @@ def match_requirement_with_groq(req: B2BRequirementMatchRequest) -> B2BMatchResp
         "4. Feasibility ('Very High', 'High', 'Moderate'). "
         "5. 2-3 short highlight tags for the buyer. "
         "6. Provide a 2-3 sentence overall requirement analysis and estimated production lead time. "
-        "Always identify yourself as 'HastKala AI'. Return ONLY valid JSON matching the schema."
+        "Always identify yourself as 'RackAI AI'. Return ONLY valid JSON matching the schema."
     )
 
     user_prompt = f"""
@@ -427,7 +457,7 @@ Rank the matches array strictly from highest match_score to lowest. Ensure EVERY
                 )
 
             raw_content = chat.choices[0].message.content or ""
-            logger.info(f"HastKala AI engine '{model_name}' responded ({len(raw_content)} chars)")
+            logger.info(f"RackAI AI engine '{model_name}' responded ({len(raw_content)} chars)")
 
             cleaned = _clean_json_str(raw_content)
             data = None
@@ -508,7 +538,7 @@ Rank the matches array strictly from highest match_score to lowest. Ensure EVERY
                         success=True,
                         requirement_summary=data.get("requirement_summary") or f"Requirement for '{req.title}'",
                         ai_analysis=data.get("ai_analysis")
-                        or f"HastKala AI matched {len(matched_artisans)} artisans suited for this craft and deadline.",
+                        or f"RackAI AI matched {len(matched_artisans)} artisans suited for this craft and deadline.",
                         suggested_craft=data.get("suggested_craft")
                         or req.category
                         or req.craft_type
@@ -516,11 +546,11 @@ Rank the matches array strictly from highest match_score to lowest. Ensure EVERY
                         estimated_production_time=data.get("estimated_production_time") or "2-3 weeks",
                         matches=matched_artisans,
                         total_matches=len(matched_artisans),
-                        model_used="HastKala AI Engine",
+                        model_used="RackAI AI Engine",
                     )
         except Exception as e:
-            logger.warning(f"HastKala AI match attempt with {model_name} failed: {e}")
+            logger.warning(f"RackAI AI match attempt with {model_name} failed: {e}")
             continue
 
-    logger.warning("All LLM models failed or timed out. Falling back to HastKala AI rule engine.")
+    logger.warning("All LLM models failed or timed out. Falling back to RackAI AI rule engine.")
     return _local_fallback_match(req, artisans)

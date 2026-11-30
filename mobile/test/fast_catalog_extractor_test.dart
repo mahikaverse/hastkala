@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hastkala/core/services/fast_catalog_extractor.dart';
+import 'package:rackai/core/services/fast_catalog_extractor.dart';
 
 void main() {
   group('FastCatalogExtractor Tests', () {
@@ -47,6 +47,61 @@ void main() {
       expect(result['price'], 4500);
       expect(result['category'], 'Textiles & Handloom');
       expect(result['location'], 'Banaras');
+    });
+
+    test('Extracts Marathi craft transcript', () {
+      const transcript =
+          'हे माती पासून बनवलेले भांडे आहे. निळा रंग आहे. किंमत 650 रुपये आहे.';
+
+      final result = FastCatalogExtractor.extract(transcript);
+
+      expect(result['material'], 'Clay');
+      expect(result['color'], 'Blue');
+      expect(result['price'], 650);
+    });
+
+    test('Extracts Gujarati craft transcript', () {
+      const transcript =
+          'આ રેશમ ની સાડી છે. લાલ રંગ છે. કિંમત 3200 રૂપિયા.';
+
+      final result = FastCatalogExtractor.extract(transcript);
+
+      expect(result['material'], 'Silk');
+      expect(result['color'], 'Red');
+      expect(result['price'], 3200);
+    });
+
+    test('Extracts Telugu craft transcript', () {
+      const transcript =
+          'ఇది పట్టు చీర. నీలం రంగు. ధర 2500 రూపాయలు.';
+
+      final result = FastCatalogExtractor.extract(transcript);
+
+      expect(result['material'], 'Silk');
+      expect(result['color'], 'Blue');
+      expect(result['price'], 2500);
+    });
+
+    test('Extracts Tamil craft transcript', () {
+      const transcript =
+          'இது மூங்கில் கூடை. பச்சை நிறம். விலை 750 ரூபாய்.';
+
+      final result = FastCatalogExtractor.extract(transcript);
+
+      expect(result['material'], 'Bamboo');
+      expect(result['color'], 'Green');
+      expect(result['price'], 750);
+    });
+
+    test('Extracts Punjabi craft transcript', () {
+      const transcript =
+          'ਇਹ ਲੱਕੜ ਦਾ ਬਣਿਆ ਹੋਇਆ ਹੈ। ਪੀਲਾ ਰੰਗ ਹੈ। ਕੀਮਤ 1500 ਰੁਪਏ ਹੈ।';
+
+      final result = FastCatalogExtractor.extract(transcript);
+
+      expect(result['material'], 'Wood');
+      expect(result['color'], 'Yellow');
+      expect(result['price'], 1500);
     });
   });
 }

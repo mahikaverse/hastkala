@@ -1,8 +1,46 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app.ai.catalog_extractor import extract_product_details, check_ollama_health
+from app.ai.catalog_extractor import extract_product_details, check_ollama_health, LANGUAGE_NAMES, _get_lang_instruction
 from app.main import app
+
+
+class TestMultilingualLanguageInstructions:
+    def test_all_seven_languages_supported(self):
+        expected_langs = ["en", "hi", "mr", "gu", "te", "ta", "pa"]
+        for lang in expected_langs:
+            assert lang in LANGUAGE_NAMES
+
+    def test_get_lang_instruction_marathi(self):
+        instruction = _get_lang_instruction("mr")
+        assert "Marathi" in instruction
+        assert "मराठी" in instruction
+
+    def test_get_lang_instruction_gujarati(self):
+        instruction = _get_lang_instruction("gu")
+        assert "Gujarati" in instruction
+        assert "ગુજરાતી" in instruction
+
+    def test_get_lang_instruction_telugu(self):
+        instruction = _get_lang_instruction("te")
+        assert "Telugu" in instruction
+        assert "తెలుగు" in instruction
+
+    def test_get_lang_instruction_tamil(self):
+        instruction = _get_lang_instruction("ta")
+        assert "Tamil" in instruction
+        assert "தமிழ்" in instruction
+
+    def test_get_lang_instruction_punjabi(self):
+        instruction = _get_lang_instruction("pa")
+        assert "Punjabi" in instruction
+        assert "ਪੰਜਾਬੀ" in instruction
+
+    def test_get_lang_instruction_english_or_none(self):
+        instruction = _get_lang_instruction("en")
+        assert "Extract facts naturally" in instruction
+        instruction_none = _get_lang_instruction(None)
+        assert "Extract facts naturally" in instruction_none
 
 
 @pytest.fixture(scope="module")

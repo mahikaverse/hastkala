@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/helpers/responsive.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/services/auth_service.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../services/b2b_service.dart';
 import 'b2b_saved_artisans_screen.dart';
 import 'b2b_orders_screen.dart';
@@ -21,31 +22,26 @@ class _B2BProfileScreenState extends State<B2BProfileScreen> {
   final AuthService _auth = AuthService();
   Map<String, int> _stats = {};
   bool _isLoggingOut = false;
+  bool _isLoading = true;
 
-  User? get _user => Supabase.instance.client.auth.currentUser;
+  AppUser? get _user => AuthService().currentUser;
 
   String get _displayName {
-    final metaName = _user?.userMetadata?['name'] as String?;
+    final metaName = _user?.userMetadata['name'] as String?;
     if (metaName != null && metaName.isNotEmpty) return metaName;
-    return _user?.email?.split('@').first ?? 'B2B Buyer';
+    return _user?.email.split('@').first ?? 'B2B Buyer';
   }
 
   String get _businessName {
-    final bizName = _user?.userMetadata?['business_name'] as String?;
+    final bizName = _user?.userMetadata['business_name'] as String?;
     if (bizName != null && bizName.isNotEmpty) return bizName;
     return _displayName;
   }
 
-  String get _businessType {
-    final role = _user?.userMetadata?['role'] as String?;
-    if (role == 'b2b_seller' || role == 'b2bSeller') return 'B2B Buyer';
-    return 'B2B Buyer';
-  }
-
   String? get _location {
-    final loc = _user?.userMetadata?['location'] as String?;
+    final loc = _user?.userMetadata['location'] as String?;
     if (loc != null && loc.isNotEmpty) return loc;
-    final state = _user?.userMetadata?['state'] as String?;
+    final state = _user?.userMetadata['state'] as String?;
     if (state != null && state.isNotEmpty) return state;
     return null;
   }
@@ -53,7 +49,7 @@ class _B2BProfileScreenState extends State<B2BProfileScreen> {
   String? get _phone {
     final phone = _user?.phone;
     if (phone != null && phone.isNotEmpty) return phone;
-    final metaPhone = _user?.userMetadata?['phone'] as String?;
+    final metaPhone = _user?.userMetadata['phone'] as String?;
     if (metaPhone != null && metaPhone.isNotEmpty) return metaPhone;
     return null;
   }
@@ -62,6 +58,9 @@ class _B2BProfileScreenState extends State<B2BProfileScreen> {
   void initState() {
     super.initState();
     _loadStats();
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _isLoading = false);
+    });
   }
 
   Future<void> _loadStats() async {
@@ -71,6 +70,7 @@ class _B2BProfileScreenState extends State<B2BProfileScreen> {
     if (mounted) {
       setState(() {
         _stats = stats;
+        _isLoading = false;
       });
     }
   }
@@ -106,14 +106,56 @@ class _B2BProfileScreenState extends State<B2BProfileScreen> {
     }
   }
 
+  Widget _buildSkeleton() {
+    return Padding(
+      padding: EdgeInsets.all(context.hPadding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Center(child: SkeletonBox(width: 140, height: 24, radius: 6)),
+          const SizedBox(height: 24),
+          const SkeletonCard(
+            padding: EdgeInsets.all(16),
+            child: SkeletonListTile(avatarSize: 64),
+          ),
+          const SizedBox(height: 16),
+          const SkeletonCard(
+            padding: EdgeInsets.all(16),
+            child: Column(
+              children: [
+                SkeletonBox(width: double.infinity, height: 20, radius: 4),
+                SizedBox(height: 12),
+                SkeletonBox(width: double.infinity, height: 20, radius: 4),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: List.generate(
+              4,
+              (i) => Expanded(
+                child: Container(
+                  margin: EdgeInsets.only(right: i < 3 ? 12 : 0),
+                  child: const SkeletonBox(width: double.infinity, height: 60, radius: 12),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F0),
+      backgroundColor: AppColors.frenchPorcelain,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+        child: _isLoading
+            ? _buildSkeleton()
+            : SingleChildScrollView(
+                padding: EdgeInsets.all(context.hPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -215,19 +257,19 @@ class _B2BProfileScreenState extends State<B2BProfileScreen> {
                     children: [
                       SizedBox(
                         width: effectiveWidth,
-                        child: _buildStatCard(lang.t('b2bReq'), _stats['requirements'] ?? 0, AppColors.terracotta),
+                        child: _buildStatCard(lang.t('b2bReq'), _stats['requirements'] ?? 0, AppColors.umbra, AppColors.penna),
                       ),
                       SizedBox(
                         width: effectiveWidth,
-                        child: _buildStatCard(lang.t('b2bEnq'), _stats['enquiries'] ?? 0, AppColors.oliveGreen),
+                        child: _buildStatCard(lang.t('b2bEnq'), _stats['enquiries'] ?? 0, AppColors.umbra, AppColors.hudson),
                       ),
                       SizedBox(
                         width: effectiveWidth,
-                        child: _buildStatCard(lang.t('b2bOrders'), _stats['orders'] ?? 0, AppColors.mustardGold),
+                        child: _buildStatCard(lang.t('b2bOrders'), _stats['orders'] ?? 0, AppColors.umbra, AppColors.countryRubble),
                       ),
                       SizedBox(
                         width: effectiveWidth,
-                        child: _buildStatCard(lang.t('b2bSaved'), _stats['saved'] ?? 0, AppColors.brown),
+                        child: _buildStatCard(lang.t('b2bSaved'), _stats['saved'] ?? 0, AppColors.umbra, AppColors.farmersMarket),
                       ),
                     ],
                   );
@@ -303,7 +345,7 @@ class _B2BProfileScreenState extends State<B2BProfileScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.hudson,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.brown.withValues(alpha: 0.08)),
       ),
@@ -345,26 +387,26 @@ class _B2BProfileScreenState extends State<B2BProfileScreen> {
     );
   }
 
-  Widget _buildStatCard(String label, int value, Color color) {
+  Widget _buildStatCard(String label, int value, Color textColor, Color cardBg) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: cardBg,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         children: [
           Text(
-            '$value',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color),
+            '',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: textColor),
           ),
           const SizedBox(height: 2),
           Text(
             label,
             style: TextStyle(
               fontSize: 10,
-              fontWeight: FontWeight.w500,
-              color: color.withValues(alpha: 0.7),
+              fontWeight: FontWeight.w600,
+              color: textColor.withValues(alpha: 0.8),
             ),
             textAlign: TextAlign.center,
             maxLines: 1,

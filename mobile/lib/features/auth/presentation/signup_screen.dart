@@ -7,7 +7,8 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/user_role.dart';
 import '../../../core/services/auth_service.dart';
-import '../../../core/widgets/hast_kala_background.dart';
+import '../../../core/widgets/rack_ai_background.dart';
+import 'otp_verification_screen.dart';
 
 class SignupScreen extends StatefulWidget {
   final UserRole role;
@@ -109,8 +110,20 @@ class _SignupScreenState extends State<SignupScreen> {
 
     if (result.isSuccess) {
       final role = result.role ?? _role;
-      final targetRoute = AuthService().getHomeRouteForRole(role);
-      Navigator.pushNamedAndRemoveUntil(context, targetRoute, (route) => false);
+      // Email OTP required — do not auto-login
+      Navigator.pushNamed(
+        context,
+        AppRoutes.otpVerify,
+        arguments: {
+          'email': _emailController.text.trim(),
+          'flow': OtpFlow.emailVerification,
+          'role': role,
+          'password': _passwordController.text,
+        },
+      );
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     } else {
       setState(() {
         _isLoading = false;
@@ -126,7 +139,7 @@ class _SignupScreenState extends State<SignupScreen> {
     final lang = LanguageProvider.of(context);
 
     return Scaffold(
-      body: HastKalaBackground(
+      body: RackAIBackground(
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
           behavior: HitTestBehavior.translucent,
@@ -153,7 +166,7 @@ class _SignupScreenState extends State<SignupScreen> {
                             'assets/horizontal-logo.png',
                             height: 44,
                             errorBuilder: (_, __, ___) => Text(
-                              'HastKala',
+                              'RackAI',
                               style: AppTextStyles.headlineLarge.copyWith(
                                 color: AppColors.terracotta,
                               ),

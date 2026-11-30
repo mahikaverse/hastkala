@@ -15,7 +15,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
     return AppScaffold(
-      appBar: HastKalaAppBar(title: lang.t('appName')),
+      appBar: RackAIAppBar(title: lang.t('appName')),
       body: Center(
         child: Text(lang.t('homeScreen')),
       ),

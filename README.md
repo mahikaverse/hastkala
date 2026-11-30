@@ -1,14 +1,14 @@
-# HastKala
+# RackAI
 
 **Empowering India's artisans. Connecting craft to commerce.**
 
-HastKala is a mobile marketplace that connects traditional Indian artisans directly with buyers and bulk B2B buyers — preserving heritage crafts while building sustainable livelihoods.
+RackAI is a mobile marketplace that connects traditional Indian artisans directly with buyers and bulk B2B buyers — preserving heritage crafts while building sustainable livelihoods.
 
 ---
 
-## What is HastKala?
+## What is RackAI?
 
-India's artisan communities have carried centuries of craft traditions — block printing from Rajasthan, bamboo work from the Northeast, Banarasi silk weaving, terracotta pottery, and hundreds more. HastKala bridges the gap between these skilled creators and the world that values their work.
+India's artisan communities have carried centuries of craft traditions — block printing from Rajasthan, bamboo work from the Northeast, Banarasi silk weaving, terracotta pottery, and hundreds more. RackAI bridges the gap between these skilled creators and the world that values their work.
 
 - **Artisans** get a digital storefront to showcase their craft, tell their story, and receive orders
 - **Buyers** discover authentic handcrafted products from verified artisans across India
@@ -43,10 +43,10 @@ India's artisan communities have carried centuries of craft traditions — block
 |-------|-----------|
 | Mobile | Flutter (Dart) |
 | Backend | FastAPI (Python) |
-| Database | Supabase (PostgreSQL) |
+| Database | PostgreSQL (SQLAlchemy 2.0 + Alembic) |
 | AI | Groq LLM for matching & pricing |
-| Auth | Supabase Auth |
-| Storage | Supabase Storage |
+| Auth | JWT (Argon2 password hashing) |
+| Storage | Local filesystem uploads |
 
 ---
 
@@ -61,7 +61,7 @@ hastkala/
 │       ├── features/    # Screen modules (auth, b2b, catalog, etc.)
 │       └── app/         # Router, theme, entry point
 ├── backend/         # FastAPI backend
-│   ├── .env             # Backend env — Supabase/keys live here (not committed)
+│   ├── .env             # Backend env — DB/JWT/keys live here (not committed)
 │   └── app/
 │       ├── api/         # API endpoints
 │       └── services/    # Business logic
@@ -74,7 +74,7 @@ hastkala/
 ### Prerequisites
 - Flutter 3.x
 - Python 3.11+
-- Supabase project (free tier works)
+- PostgreSQL 14+ (local DB)
 
 ### Mobile App
 ```bash
@@ -102,16 +102,15 @@ There are exactly two `.env` files:
 | File | Purpose |
 |------|---------|
 | `mobile/.env` | Frontend — `API_MODE` (local/prod), `BACKEND_URL` (Render), `BACKEND_IP` |
-| `backend/.env` | Backend — Supabase + API keys |
+| `backend/.env` | Backend — PostgreSQL + JWT + API keys |
 
 `backend/.env` is always loaded from `backend/`, so uvicorn works from any folder.
 
 Create a `.env` file in the `backend/` directory:
 
 ```
-SUPABASE_URL=your_supabase_url
-SUPABASE_PUBLISHABLE_KEY=your_publishable_key
-SUPABASE_SECRET_KEY=your_secret_key
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/hastkala
+JWT_SECRET_KEY=change-me
 ```
 
 ---
@@ -124,7 +123,7 @@ Terracotta · Block Printing · Handloom & Silk · Bamboo & Cane · Woodcarving 
 
 ## Our Mission
 
-HastKala exists to ensure that every artisan — regardless of location or technology access — can reach a global audience while preserving the authenticity and soul of Indian handcraft.
+RackAI exists to ensure that every artisan — regardless of location or technology access — can reach a global audience while preserving the authenticity and soul of Indian handcraft.
 
 **Every product tells a story. Every purchase sustains a tradition.**
 

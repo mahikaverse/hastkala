@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/router.dart';
-import '../../../core/localization/language_provider.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/localization/language_provider.dart';
 import '../models/product_draft.dart';
 
 class ArtisanAddProductScreen extends StatefulWidget {
@@ -17,124 +17,35 @@ class ArtisanAddProductScreen extends StatefulWidget {
 class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
   bool _isProcessing = false;
   String? _statusMessage;
+  bool _hasOpenedCamera = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _openCamera());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_hasOpenedCamera) {
+        _hasOpenedCamera = true;
+        _openCamera();
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: _isProcessing
-                  ? _buildProcessingState()
-                  : _buildWaitingForPhoto(),
-            ),
-          ],
+    return PopScope(
+      canPop: true,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && mounted && Navigator.canPop(context)) {
+          Navigator.pop(context);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: _isProcessing
+              ? _buildProcessingState()
+              : const SizedBox.shrink(),
         ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    final lang = LanguageProvider.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.lg,
-        vertical: AppDimensions.md,
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          ),
-          Expanded(
-            child: Text(
-              lang.t('addYourCraft'),
-              style: AppTextStyles.titleLarge.copyWith(color: AppColors.charcoal),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWaitingForPhoto() {
-    final lang = LanguageProvider.of(context);
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 100,
-            height: 100,
-            decoration: BoxDecoration(
-              color: AppColors.terracotta.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.terracotta.withValues(alpha: 0.3),
-                width: 2,
-              ),
-            ),
-            child: Icon(
-              Icons.camera_alt_rounded,
-              color: AppColors.terracotta,
-              size: 44,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.xl),
-          Text(
-            lang.t('openingCamera'),
-            style: AppTextStyles.titleMedium.copyWith(color: AppColors.charcoal),
-          ),
-          const SizedBox(height: AppDimensions.sm),
-          Text(
-            lang.t('takePhotoOfCraft'),
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: AppDimensions.xxl),
-          SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation(AppColors.terracotta),
-            ),
-          ),
-          const SizedBox(height: AppDimensions.xxl),
-          GestureDetector(
-            onTap: _openCamera,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.xl,
-                vertical: AppDimensions.md,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.terracotta,
-                borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.camera_alt, color: AppColors.cream, size: 18),
-                  const SizedBox(width: AppDimensions.sm),
-                  Text(
-                    lang.t('openCamera'),
-                    style: AppTextStyles.buttonMedium.copyWith(color: AppColors.cream),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -151,7 +62,7 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: AppColors.warmBeige.withValues(alpha: 0.5),
+                color: AppColors.countryRubble.withValues(alpha: 0.35),
                 shape: BoxShape.circle,
               ),
               child: const SizedBox(
@@ -159,14 +70,14 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
                 height: 40,
                 child: CircularProgressIndicator(
                   strokeWidth: 3,
-                  valueColor: AlwaysStoppedAnimation(AppColors.terracotta),
+                  valueColor: AlwaysStoppedAnimation(AppColors.umbra),
                 ),
               ),
             ),
             const SizedBox(height: AppDimensions.xl),
             Text(
               _statusMessage ?? lang.t('processing'),
-              style: AppTextStyles.titleMedium.copyWith(color: AppColors.charcoal),
+              style: AppTextStyles.titleMedium.copyWith(color: AppColors.umbra),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppDimensions.sm),
@@ -183,6 +94,8 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
 
   void _openCamera() async {
     final result = await Navigator.pushNamed(context, AppRoutes.customCamera);
+    if (!mounted) return;
+
     if (result != null) {
       if (result is Map<String, dynamic>) {
         final String? imagePath = result['imagePath'] as String?;
@@ -196,10 +109,17 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
             detectedHeight: height,
             heightStr: heightStr,
           );
+          return;
         }
       } else if (result is String) {
         _navigateToImageStudio(result);
+        return;
       }
+    }
+
+    // Camera was closed, cancelled or back pressed -> return directly to previous screen
+    if (mounted && Navigator.canPop(context)) {
+      Navigator.pop(context);
     }
   }
 
@@ -224,8 +144,17 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
 
     if (!mounted) return;
 
-    if (result != null && result is Map<String, dynamic>) {
-      final String? returnedPath = result['imagePath'] as String?;
+    if (result == null) {
+      // User pressed back from AI image studio -> return to previous screen
+      if (mounted && Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
+      return;
+    }
+
+    if (result is Map<String, dynamic>) {
+      final String? returnedPath = (result['primaryImagePath'] ?? result['imagePath']) as String?;
+      final List<String>? allPaths = (result['allImagePaths'] as List<dynamic>?)?.map((e) => e.toString()).toList();
       final bool useEnhanced = result['useEnhanced'] == true;
 
       if (returnedPath != null) {
@@ -236,8 +165,12 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
 
         final draft = ProductDraft(
           imagePath: returnedPath,
+          additionalImages: allPaths != null && allPaths.length > 1
+              ? allPaths.sublist(1)
+              : const [],
           useEnhanced: useEnhanced,
           size: finalSize,
+          voiceLanguage: lang.currentAiVoiceLanguage.speechLocale,
         );
 
         setState(() {
@@ -256,17 +189,13 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
             });
           }
         });
-      } else {
-        setState(() {
-          _isProcessing = false;
-          _statusMessage = null;
-        });
+        return;
       }
-    } else {
-      setState(() {
-        _isProcessing = false;
-        _statusMessage = null;
-      });
+    }
+
+    // If result was not valid, return cleanly
+    if (mounted && Navigator.canPop(context)) {
+      Navigator.pop(context);
     }
   }
 }

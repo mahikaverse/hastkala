@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_dimensions.dart';
 
-/// The HastKala logo widget.
+/// The RackAI logo widget.
 ///
 /// Displays the brand logo as an image that can be used
 /// in app bars, headers, and authentication screens.

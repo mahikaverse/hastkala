@@ -164,7 +164,7 @@ class _AIProductStudioScreenState extends State<AIProductStudioScreen> {
                 ),
               ),
               const SizedBox(width: AppDimensions.sm),
-              Text('HastKala AI is analyzing your craft...', style: AppTextStyles.titleSmall.copyWith(color: AppColors.mustardGold)),
+              Text('RackAI AI is analyzing your craft...', style: AppTextStyles.titleSmall.copyWith(color: AppColors.mustardGold)),
             ],
           ),
           const SizedBox(height: AppDimensions.lg),

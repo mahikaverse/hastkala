@@ -1,4 +1,4 @@
-# hastkala
+# rackai
 
 A new Flutter project.
 

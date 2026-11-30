@@ -10,6 +10,7 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/services/api_config.dart';
 import '../../../core/services/tts_service.dart';
+import '../../../core/widgets/catalogue_step_header.dart';
 import '../../../core/widgets/voice_mute_button.dart';
 import '../models/product_draft.dart';
 
@@ -49,9 +50,9 @@ class _AIPriceAssistantScreenState extends State<AIPriceAssistantScreen> {
   void _playGuidance() {
     if (!mounted) return;
     final lang = LanguageProvider.of(context);
-    final langCode = lang.langCode;
-    final text = langCode == 'hi' ? lang.t('priceAssistantTtsGuidanceHi') : lang.t('priceAssistantTtsGuidanceEn');
-    _ttsService.speak(text, language: langCode);
+    final voiceLang = lang.aiVoiceLangCode;
+    final text = lang.getTtsGuidance('priceAssistantTtsGuidance');
+    _ttsService.speak(text, language: voiceLang);
   }
 
   @override
@@ -344,6 +345,30 @@ class _AIPriceAssistantScreenState extends State<AIPriceAssistantScreen> {
         ),
         centerTitle: true,
         actions: [
+          InkWell(
+            onTap: () => CatalogueStepHeader.showAiVoiceLanguageSelector(context),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.cream.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
+                border: Border.all(color: AppColors.cream.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.record_voice_over_rounded, color: AppColors.cream, size: 14),
+                  const SizedBox(width: 4),
+                  Text(
+                    lang.currentAiVoiceLanguage.nativeName,
+                    style: const TextStyle(color: AppColors.cream, fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
           VoiceMuteButton(
             color: AppColors.cream,
             onReplay: _playGuidance,

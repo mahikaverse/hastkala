@@ -18,12 +18,16 @@ import '../features/artisan_store/presentation/screens/seller_edit_product_scree
 import '../features/artisan_store/presentation/screens/marketplace_hub_screen.dart';
 import '../features/artisan_store/presentation/screens/marketplace_listing_screen.dart';
 import '../features/artisan_store/presentation/screens/product_selection_screen.dart';
+import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
+import '../features/auth/presentation/otp_verification_screen.dart';
+import '../features/auth/presentation/reset_password_screen.dart';
 import '../features/auth/presentation/signup_screen.dart';
 import '../features/buyer/presentation/buyer_home_screen.dart';
 import '../features/cart/presentation/cart_screen.dart';
 import '../features/catalog/presentation/ai_pricing_screen.dart';
 import '../features/catalog/presentation/ai_image_studio_screen.dart';
+import '../features/catalog/presentation/ai_product_background_studio_screen.dart';
 import '../features/catalog/presentation/ai_product_studio_screen.dart';
 import '../features/products/screens/custom_camera_screen.dart';
 import '../features/catalog/presentation/catalog_screen.dart';
@@ -59,6 +63,9 @@ abstract final class AppRoutes {
   static const String onboarding = '/onboarding';
   static const String roleSelection = '/role-selection';
   static const String signup = '/signup';
+  static const String otpVerify = '/otp-verify';
+  static const String forgotPassword = '/forgot-password';
+  static const String resetPassword = '/reset-password';
   static const String sellerAuth = '/seller-auth';
   static const String buyerAuth = '/buyer-auth';
   static const String home = '/home';
@@ -73,6 +80,7 @@ abstract final class AppRoutes {
   static const String artisanProfile = '/artisan-profile';
   static const String artisanAddProduct = '/artisan-add-product';
   static const String aiImageStudio = '/ai-image-studio';
+  static const String productBackgroundStudio = '/product-background-studio';
   static const String customCamera = '/custom-camera';
   static const String aiProductStudio = '/ai-product-studio';
   static const String smartCatalog = '/smart-catalog';
@@ -131,6 +139,32 @@ class AppRouter {
           settings: settings,
           builder: (context) => SignupScreen(role: role ?? UserRole.seller),
         );
+      case AppRoutes.otpVerify:
+        final args = settings.arguments as Map<String, dynamic>?;
+        final email = (args?['email'] as String?) ?? '';
+        final flow = (args?['flow'] as OtpFlow?) ?? OtpFlow.emailVerification;
+        final role = args?['role'] as UserRole?;
+        final password = args?['password'] as String?;
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => OtpVerificationScreen(
+            email: email,
+            flow: flow,
+            role: role,
+            password: password,
+          ),
+        );
+      case AppRoutes.forgotPassword:
+        return _buildRoute(const ForgotPasswordScreen(), settings: settings);
+      case AppRoutes.resetPassword:
+        final args = settings.arguments as Map<String, dynamic>?;
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => ResetPasswordScreen(
+            email: (args?['email'] as String?) ?? '',
+            otp: (args?['otp'] as String?) ?? '',
+          ),
+        );
       case AppRoutes.sellerAuth:
         return MaterialPageRoute(
           settings: settings,
@@ -172,6 +206,29 @@ class AppRouter {
         return MaterialPageRoute(
           settings: settings,
           builder: (context) => AIImageStudioScreen(imagePath: imagePath),
+        );
+      case AppRoutes.productBackgroundStudio:
+        final args = settings.arguments;
+        String initialPath = '';
+        List<String>? additionalImages;
+        String? transparentBase64;
+        String? productCategory;
+        if (args is String) {
+          initialPath = args;
+        } else if (args is Map<String, dynamic>) {
+          initialPath = (args['initialImagePath'] ?? args['imagePath'] ?? '') as String;
+          additionalImages = args['initialAdditionalImages'] as List<String>?;
+          transparentBase64 = (args['initialTransparentBase64'] ?? args['transparentBase64']) as String?;
+          productCategory = (args['productCategory'] ?? args['category']) as String?;
+        }
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => AIProductBackgroundStudioScreen(
+            initialImagePath: initialPath,
+            initialAdditionalImages: additionalImages,
+            initialTransparentBase64: transparentBase64,
+            productCategory: productCategory,
+          ),
         );
       case AppRoutes.customCamera:
         return MaterialPageRoute(
@@ -327,6 +384,7 @@ class AppRouter {
   static PageRouteBuilder _buildRoute(Widget page, {required RouteSettings settings}) {
     return PageRouteBuilder(
       settings: settings,
+      transitionDuration: const Duration(milliseconds: 600),
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         return FadeTransition(opacity: animation, child: child);
@@ -342,7 +400,7 @@ class _NotFoundScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      appBar: HastKalaAppBar(title: 'Not Found', showBackButton: true),
+      appBar: RackAIAppBar(title: 'Not Found', showBackButton: true),
       body: Center(child: Text('Page not found: $routeName')),
     );
   }

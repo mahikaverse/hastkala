@@ -39,7 +39,7 @@ class AdaptiveProductImage extends StatelessWidget {
     // Never show a blank box: custom placeholder if provided, else Unsplash.
     if (placeholder != null) return placeholder!;
     return Image.network(
-      unsplashFallbackUrl(seed: imageUrl ?? 'hastkala', category: category),
+      unsplashFallbackUrl(seed: imageUrl ?? 'rackai', category: category),
       fit: fit,
       width: width,
       height: height,

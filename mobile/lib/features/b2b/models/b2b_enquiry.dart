@@ -55,11 +55,11 @@ class B2BEnquiry {
   Color get statusColor {
     switch (status) {
       case EnquiryStatus.pending:
-        return const Color(0xFFC88927);
+        return const Color(0xFF8F917C);
       case EnquiryStatus.replied:
         return const Color(0xFF4A6FA5);
       case EnquiryStatus.accepted:
-        return const Color(0xFF4F6530);
+        return const Color(0xFF8F917C);
       case EnquiryStatus.rejected:
         return const Color(0xFFB3261E);
       case EnquiryStatus.closed:

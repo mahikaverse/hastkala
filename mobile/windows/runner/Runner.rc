@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "hastkala" "\0"
+            VALUE "FileDescription", "RackAI" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "hastkala" "\0"
+            VALUE "InternalName", "RackAI" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "hastkala.exe" "\0"
-            VALUE "ProductName", "hastkala" "\0"
+            VALUE "OriginalFilename", "rackai.exe" "\0"
+            VALUE "ProductName", "RackAI" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

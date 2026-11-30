@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/localization/language_provider.dart';
 import '../models/b2b_models.dart';
@@ -25,7 +25,7 @@ class _B2BOrdersScreenState extends State<B2BOrdersScreen> {
 
   Future<void> _loadOrders() async {
     setState(() => _isLoading = true);
-    final userId = Supabase.instance.client.auth.currentUser?.id ?? '';
+    final userId = AuthService().currentUser?.id ?? '';
     final orders = await _service.getOrders(buyerId: userId);
     setState(() {
       _orders = orders;
@@ -37,9 +37,9 @@ class _B2BOrdersScreenState extends State<B2BOrdersScreen> {
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F0),
+      backgroundColor: AppColors.frenchPorcelain,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFDF8F0),
+        backgroundColor: AppColors.frenchPorcelain,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios, color: AppColors.brown),
@@ -89,12 +89,12 @@ class _B2BOrdersScreenState extends State<B2BOrdersScreen> {
     );
   }
 
-  Widget _buildOrderCard(B2BOrder order) {
+  Widget _buildOrderCard(B2BOrder order, {int index = 0}) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.cardColors[index % AppColors.cardColors.length],
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.brown.withValues(alpha: 0.08)),
       ),

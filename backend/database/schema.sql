@@ -1,5 +1,5 @@
 -- ============================================
--- HastKala Complete Database Schema
+-- RackAI Complete Database Schema
 -- Supabase PostgreSQL
 -- ============================================
 

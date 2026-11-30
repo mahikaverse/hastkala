@@ -123,7 +123,7 @@ class _AIPricingScreenState extends State<AIPricingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Why HastKala recommends this', style: AppTextStyles.titleMedium),
+        Text('Why RackAI recommends this', style: AppTextStyles.titleMedium),
         const SizedBox(height: AppDimensions.md),
         ...factors.map((f) => Padding(
           padding: const EdgeInsets.only(bottom: AppDimensions.sm),

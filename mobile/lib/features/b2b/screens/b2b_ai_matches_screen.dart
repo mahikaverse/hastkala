@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/localization/language_provider.dart';
 import '../models/b2b_models.dart';
@@ -42,7 +42,7 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
   }
 
   Future<void> _loadSentEnquiries() async {
-    final userId = Supabase.instance.client.auth.currentUser?.id ?? '';
+    final userId = AuthService().currentUser?.id ?? '';
     if (userId.isEmpty || widget.requirement.id.isEmpty) return;
     final enquiries = await _service.getEnquiries(
       buyerId: userId,
@@ -105,9 +105,9 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
     return PopScope(
       canPop: true,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFDF8F0),
+        backgroundColor: AppColors.frenchPorcelain,
         appBar: AppBar(
-          backgroundColor: const Color(0xFFFDF8F0),
+          backgroundColor: AppColors.frenchPorcelain,
           elevation: 0,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back, color: AppColors.brown),
@@ -146,7 +146,7 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
                       Icon(Icons.auto_awesome, color: Colors.white, size: 11),
                       SizedBox(width: 3),
                       Text(
-                        lang.t('b2bHastkalaAi'),
+                        lang.t('b2bRackAIAi'),
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 10,
@@ -218,10 +218,10 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
                           child: _buildEmptyMatches(lang),
                         )
                       else
-                        ..._filteredMatches.map(
-                          (m) => Padding(
+                        ..._filteredMatches.asMap().entries.map(
+                          (entry) => Padding(
                             padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
-                            child: _buildArtisanCard(m),
+                            child: _buildArtisanCard(entry.value, index: entry.key),
                           ),
                         ),
                       const SizedBox(height: 30),
@@ -251,7 +251,7 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
           ),
           const SizedBox(height: 22),
           Text(
-            lang.t('b2bHastkalaAiAnalyzing'),
+            lang.t('b2bRackAIAiAnalyzing'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -462,7 +462,7 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
                 child: Text(
                   result.modelUsed != null && !result.modelUsed!.toLowerCase().contains('groq')
                       ? result.modelUsed!
-                      : 'HastKala AI Engine',
+                      : 'RackAI AI Engine',
                   style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
@@ -638,7 +638,7 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
     );
   }
 
-  Widget _buildArtisanCard(B2BMatchedArtisan m) {
+  Widget _buildArtisanCard(B2BMatchedArtisan m, {int index = 0}) {
     final lang = LanguageProvider.of(context);
     final scoreColor = m.matchScore >= 90
         ? AppColors.oliveGreen
@@ -651,7 +651,7 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.cardColors[index % AppColors.cardColors.length],
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: m.matchScore >= 90
@@ -741,7 +741,7 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
                           const Icon(
                             Icons.verified,
                             size: 16,
-                            color: Colors.blue,
+                            color: AppColors.verifiedBlue,
                           ),
                         ],
                       ],
@@ -864,7 +864,7 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(13),
             decoration: BoxDecoration(
-              color: const Color(0xFFFBF4EB),
+              color: AppColors.frenchPorcelain,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: AppColors.terracotta.withValues(alpha: 0.12),
@@ -963,8 +963,8 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
                           ),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.terracotta,
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.umbra,
+                          foregroundColor: AppColors.frenchPorcelain,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
                           shape: RoundedRectangleBorder(

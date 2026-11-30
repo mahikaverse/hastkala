@@ -63,19 +63,19 @@ class B2BOrder {
   Color get statusColor {
     switch (status) {
       case B2BOrderStatus.enquiry:
-        return const Color(0xFFC88927);
+        return const Color(0xFF8F917C);
       case B2BOrderStatus.quote:
         return const Color(0xFF4A6FA5);
       case B2BOrderStatus.confirmed:
-        return const Color(0xFF4F6530);
+        return const Color(0xFF8F917C);
       case B2BOrderStatus.production:
-        return const Color(0xFFB84E2F);
+        return const Color(0xFF1F1F1F);
       case B2BOrderStatus.ready:
-        return const Color(0xFF4F6530);
+        return const Color(0xFF8F917C);
       case B2BOrderStatus.shipped:
         return const Color(0xFF4A6FA5);
       case B2BOrderStatus.delivered:
-        return const Color(0xFF4F6530);
+        return const Color(0xFF8F917C);
       case B2BOrderStatus.cancelled:
         return Colors.grey;
     }

@@ -1,19 +1,22 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
-import '../../../app/theme/app_dimensions.dart';
-import '../../../core/localization/language_provider.dart';
 import '../../../core/services/app_intro_audio_service.dart';
-import '../../../core/widgets/hast_kala_background.dart';
+import '../../onboarding/presentation/onboarding_screen.dart';
 
-/// Splash screen for the HastKala application.
+/// Splash & loading screen for Rack AI.
 ///
-/// Displays the brand logo with a tagline and subtle
-/// decorative motifs. Checks persistent auth session and navigates.
+/// Features:
+/// - Background image: `assets/default-bg.png`
+/// - Logo zoom animation: starts tiny (0.05) and scales up forward to full size (1.0)
+/// - Bold brand name: Rack AI
+/// - Loading indicator at the bottom
+/// - 4 seconds duration followed by a smooth transition to the onboarding screen
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -22,9 +25,15 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final AnimationController _controller;
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  // Zoom & entrance animation: scales logo from tiny to big
+  late final AnimationController _zoomController;
   late final Animation<double> _scaleAnimation;
+  late final Animation<double> _fadeAnimation;
+
+  // Loading animation controller
+  late final AnimationController _loaderController;
+
   Timer? _navigationTimer;
   bool _navigated = false;
 
@@ -32,44 +41,68 @@ class _SplashScreenState extends State<SplashScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.dark,
-      systemNavigationBarColor: AppColors.cream,
+      systemNavigationBarColor: Colors.transparent,
       systemNavigationBarIconBrightness: Brightness.dark,
     ));
 
-    _controller = AnimationController(
+    // Logo zoom animation: tiny to big (coming forward)
+    _zoomController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 5),
+      duration: const Duration(milliseconds: 1400),
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.12, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    _scaleAnimation = Tween<double>(begin: 0.05, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _zoomController,
+        curve: Curves.easeOutBack,
+      ),
     );
 
-    _controller.forward();
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _zoomController,
+        curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
+      ),
+    );
 
+    _zoomController.forward();
+
+    // Loader dots wave & pulse controller
+    _loaderController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat();
+
+    // Start intro music safely
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      AppIntroAudioService().startIntroMusic();
+      try {
+        AppIntroAudioService().startIntroMusic();
+      } catch (_) {}
     });
 
-    _navigationTimer = Timer(const Duration(seconds: 5), () {
-      _checkAuthAndNavigate();
+    // 4 seconds duration then smooth transition
+    _navigationTimer = Timer(const Duration(seconds: 4), () {
+      _navigateToOnboarding();
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final audio = AppIntroAudioService();
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
-      audio.pause();
-    } else if (state == AppLifecycleState.resumed) {
-      audio.resume();
-    }
+    try {
+      final audio = AppIntroAudioService();
+      if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+        audio.pause();
+      } else if (state == AppLifecycleState.resumed) {
+        audio.resume();
+      }
+    } catch (_) {}
   }
 
-  void _checkAuthAndNavigate() {
+  void _navigateToOnboarding() {
     if (!mounted || _navigated) return;
     _navigated = true;
     Navigator.of(context).pushReplacementNamed(AppRoutes.onboarding);
@@ -79,96 +112,171 @@ class _SplashScreenState extends State<SplashScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _navigationTimer?.cancel();
-    _controller.dispose();
+    _zoomController.dispose();
+    _loaderController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return HastKalaBackground(
-      child: Stack(
+    return Scaffold(
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          // Centered content
+          // 1. Full Background Image: assets/default-bg.png
+          Positioned.fill(
+            child: Image.asset(
+              'assets/default-bg.png',
+              fit: BoxFit.cover,
+            ),
+          ),
+
+          // 2. Centered Logo: Tiny to Big (Scale & Fade Entrance)
           Center(
-            child: ScaleTransition(
-              scale: _scaleAnimation,
-              child: const Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _BrandLogo(),
-                  SizedBox(height: AppDimensions.xxl),
-                  _Tagline(),
-                ],
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: ScaleTransition(
+                key: const Key('logo_scale_transition'),
+                scale: _scaleAnimation,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // Brand Logo Container
+                    _buildLogoCard(),
+
+                    const SizedBox(height: 20),
+
+                    // Brand Title: Rack AI
+                    _buildBrandTitle(),
+                  ],
+                ),
               ),
             ),
           ),
 
-          // Loading indicator at bottom
-          const Positioned(
-            bottom: AppDimensions.xxxl,
+          // 3. Loading Indicator at the bottom ("niche loding ka")
+          Positioned(
+            bottom: 48,
             left: 0,
             right: 0,
-            child: Center(child: _LoadingIndicator()),
+            child: Center(
+              child: _buildBottomLoader(),
+            ),
           ),
         ],
       ),
     );
   }
-}
 
-/// The main brand logo displayed as an image.
-class _BrandLogo extends StatelessWidget {
-  const _BrandLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/logo.png',
-      width: 180,
-      height: 180,
-      fit: BoxFit.contain,
-    );
-  }
-}
-
-/// Tagline displayed below the brand logo.
-class _Tagline extends StatelessWidget {
-  const _Tagline();
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = LanguageProvider.of(context);
-    return Text(
-      lang.t('splashTagline'),
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-        color: AppColors.textSecondary,
-        letterSpacing: 0.5,
-        height: 1.5,
-      ),
-    );
-  }
-}
-
-/// Subtle loading indicator using the brand palette.
-class _LoadingIndicator extends StatelessWidget {
-  const _LoadingIndicator();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 24,
-      height: 24,
-      child: CircularProgressIndicator(
-        strokeWidth: 2.0,
-        valueColor: AlwaysStoppedAnimation<Color>(
-          AppColors.terracotta.withValues(alpha: 0.6),
+  Widget _buildLogoCard() {
+    return Container(
+      width: 124,
+      height: 124,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: AppColors.borderLight,
+          width: 1.5,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.umbra.withValues(alpha: 0.12),
+            blurRadius: 28,
+            spreadRadius: 2,
+            offset: const Offset(0, 10),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.8),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Image.asset(
+        'assets/app-logo.png',
+        fit: BoxFit.contain,
       ),
     );
   }
+
+  Widget _buildBrandTitle() {
+    return const Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(
+          'Rack ',
+          style: TextStyle(
+            fontSize: 34,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+            color: AppColors.umbra,
+            fontFamily: 'Montserrat',
+          ),
+        ),
+        Text(
+          'AI',
+          style: TextStyle(
+            fontSize: 34,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+            color: AppColors.umbra,
+            fontFamily: 'Montserrat',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBottomLoader() {
+    return AnimatedBuilder(
+      animation: _loaderController,
+      builder: (context, _) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(3, (index) {
+                final delay = index * 0.25;
+                final phase = (_loaderController.value + delay) % 1.0;
+                final sineVal = math.sin(phase * 2 * math.pi);
+                final dy = sineVal * 4.0;
+                final alpha =
+                    (0.35 + 0.65 * ((sineVal + 1.0) / 2.0)).clamp(0.2, 1.0);
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                  child: Transform.translate(
+                    offset: Offset(0, dy),
+                    child: Container(
+                      width: 8.0,
+                      height: 8.0,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.umbra.withValues(alpha: alpha),
+                        boxShadow: [
+                          BoxShadow(
+                            color:
+                                AppColors.umbra.withValues(alpha: alpha * 0.25),
+                            blurRadius: 4,
+                            spreadRadius: 1,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
-
-

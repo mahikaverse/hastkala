@@ -7,9 +7,8 @@ import cv2
 import numpy as np
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from PIL import Image, ImageEnhance, ExifTags
-from rembg import remove
 
-logger = logging.getLogger("hastkala.ai")
+logger = logging.getLogger("rackai.ai")
 logging.basicConfig(level=logging.INFO)
 
 router = APIRouter(prefix="/api/ai", tags=["AI"])
@@ -19,6 +18,12 @@ MAX_SIZE = 15 * 1024 * 1024  # 15MB — phone cameras can produce large files
 MAX_PROCESS_DIM = 1500        # Max dimension for rembg processing
 
 _rem_bg_session = None
+
+
+def _rembg_remove(img_bytes: bytes, session=None) -> bytes:
+    from rembg import remove as _remove
+
+    return _remove(img_bytes, session=session)
 
 
 def get_remove_session():
@@ -93,7 +98,7 @@ def remove_background_from_pil(img: Image.Image) -> Image.Image:
     img_bytes = pil_to_bytes(img, fmt="PNG")
     logger.info(f"[BG REMOVE] Image bytes to rembg: {len(img_bytes)}")
 
-    output_bytes = remove(img_bytes, session=session)
+    output_bytes = _rembg_remove(img_bytes, session=session)
     logger.info(f"[BG REMOVE] Output bytes from rembg: {len(output_bytes)}")
 
     if not output_bytes:

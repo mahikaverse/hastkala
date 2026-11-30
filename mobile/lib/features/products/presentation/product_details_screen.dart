@@ -379,7 +379,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       child: Container(
         padding: const EdgeInsets.all(AppDimensions.lg),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.hudson,
           borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
         ),
@@ -419,7 +419,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                         children: [
                           Text(_product.artisan, style: AppTextStyles.titleMedium),
                           const SizedBox(width: 4),
-                          Icon(Icons.verified, size: 16, color: AppColors.oliveGreen),
+                          Icon(Icons.verified, size: 16, color: AppColors.verifiedBlue),
                         ],
                       ),
                       Text(_product.location, style: AppTextStyles.bodySmall),
@@ -515,7 +515,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           Container(
             padding: const EdgeInsets.all(AppDimensions.lg),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.penna,
               borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
               boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
             ),
@@ -589,7 +589,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       child: Container(
         padding: const EdgeInsets.all(AppDimensions.lg),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.countryRubble,
           borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
         ),
@@ -953,7 +953,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _trustBadge(Icons.verified_outlined, lang.t('buyerVerifiedArtisan')),
+            _trustBadge(
+              Icons.verified_outlined,
+              '',
+              color: AppColors.verifiedBlue,
+            ),
             _trustBadge(Icons.lock_outline, lang.t('buyerSecurePayment')),
             _trustBadge(Icons.handyman_outlined, lang.t('buyerHandcraftedProduct')),
             _trustBadge(Icons.favorite_outline, lang.t('buyerSupportCommunities')),
@@ -963,13 +967,19 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     );
   }
 
-  Widget _trustBadge(IconData icon, String label) {
+  Widget _trustBadge(IconData icon, String label, {Color color = AppColors.brown}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 20, color: AppColors.brown),
-        const SizedBox(height: 4),
-        Text(label, style: AppTextStyles.labelSmall.copyWith(fontSize: 9, height: 1.3), textAlign: TextAlign.center),
+        Icon(icon, size: 20, color: color),
+        if (label.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: AppTextStyles.labelSmall.copyWith(fontSize: 9, height: 1.3),
+            textAlign: TextAlign.center,
+          ),
+        ],
       ],
     );
   }

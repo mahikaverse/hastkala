@@ -3,8 +3,10 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
+import '../../../../core/localization/language_provider.dart';
 import '../../../../core/models/models.dart';
 import '../../../../core/services/data_service.dart';
+import '../../../../core/utils/app_notification.dart';
 import '../../../../core/widgets/adaptive_product_image.dart';
 
 class SellerProductDetailScreen extends StatefulWidget {
@@ -18,6 +20,7 @@ class SellerProductDetailScreen extends StatefulWidget {
 class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
   final DataService _data = DataService();
   final ImagePicker _picker = ImagePicker();
+  int _currentImageIndex = 0;
 
   MarketplaceProduct? get _product => _data.getProduct(widget.productId);
 
@@ -45,16 +48,16 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              Text('Change Product Image', style: AppTextStyles.titleSmall.copyWith(fontWeight: FontWeight.bold)),
+              Text(LanguageProvider.of(context).t('changeProductImage'), style: AppTextStyles.titleSmall.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
               ListTile(
                 leading: const Icon(Icons.camera_alt_rounded, color: AppColors.terracotta),
-                title: const Text('Take Photo'),
+                title: Text(LanguageProvider.of(context).t('takePhoto')),
                 onTap: () => Navigator.pop(ctx, ImageSource.camera),
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_rounded, color: AppColors.terracotta),
-                title: const Text('Choose from Gallery'),
+                title: Text(LanguageProvider.of(context).t('chooseFromGallery')),
                 onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
               const SizedBox(height: 8),
@@ -105,28 +108,27 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusMD)),
-        title: const Text('Delete Product'),
-        content: const Text('This action cannot be undone. Are you sure?'),
+        title: Text(LanguageProvider.of(context).t('deleteProduct')),
+        content: Text(LanguageProvider.of(context).t('deleteProductConfirmation')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(LanguageProvider.of(context).t('cancel'))),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+            child: Text(LanguageProvider.of(context).t('delete'), style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
     if (confirmed == true && mounted) {
       _data.deleteProduct(widget.productId);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Product deleted'), backgroundColor: AppColors.error),
-      );
+      AppNotification.showSuccess(context, 'Product deleted successfully');
       Navigator.pop(context);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final lang = LanguageProvider.of(context);
     final product = _product;
     if (product == null) {
       return Scaffold(
@@ -134,9 +136,9 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
         appBar: AppBar(
           backgroundColor: AppColors.brown,
           foregroundColor: AppColors.cream,
-          title: Text('Product Details', style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
+          title: Text(lang.t('productDetails'), style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
         ),
-        body: const Center(child: Text('Product not found.')),
+        body: Center(child: Text(lang.t('productNotFound'))),
       );
     }
 
@@ -145,13 +147,13 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.brown,
         foregroundColor: AppColors.cream,
-        title: Text('Product Details', style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
+        title: Text(lang.t('productDetails'), style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
         centerTitle: true,
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_rounded, size: 20),
             onPressed: _navigateToEdit,
-            tooltip: 'Edit Product',
+            tooltip: lang.t('editProduct'),
           ),
         ],
       ),
@@ -214,7 +216,7 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
   }
 
   Widget _buildImageSection(MarketplaceProduct product) {
-    final hasImage = product.imageUrls.isNotEmpty && !product.imageUrls.first.startsWith('assets/');
+    final images = product.imageUrls.isNotEmpty ? product.imageUrls : <String>[];
     return GestureDetector(
       onTap: _changeImage,
       child: Stack(
@@ -223,10 +225,51 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
             width: double.infinity,
             height: 280,
             color: AppColors.warmBeige.withValues(alpha: 0.3),
-            child: hasImage
-                ? AdaptiveProductImage(imageUrl: product.imageUrls.first, fit: BoxFit.cover)
+            child: images.isNotEmpty
+                ? PageView.builder(
+                    itemCount: images.length,
+                    onPageChanged: (idx) => setState(() => _currentImageIndex = idx),
+                    itemBuilder: (_, index) => AdaptiveProductImage(imageUrl: images[index], fit: BoxFit.cover),
+                  )
                 : const Center(child: Icon(Icons.image_outlined, size: 64, color: AppColors.textSecondary)),
           ),
+          if (images.length > 1) ...[
+            Positioned(
+              top: 12,
+              right: 12,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  '${_currentImageIndex + 1} / ${images.length}',
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 12,
+              left: 0,
+              right: 0,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(images.length, (idx) {
+                  final isCurrent = idx == _currentImageIndex;
+                  return Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: isCurrent ? 16 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: isCurrent ? AppColors.terracotta : Colors.white.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ],
           Positioned(
             bottom: 12,
             right: 12,
@@ -248,7 +291,10 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
                 color: Colors.black.withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Text('Tap image to change', style: TextStyle(color: Colors.white, fontSize: 12)),
+              child: Text(
+                images.length > 1 ? 'Swipe to view • Tap to change' : 'Tap image to change',
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+              ),
             ),
           ),
         ],
@@ -383,7 +429,7 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _navigateToEdit,
                     icon: const Icon(Icons.edit_rounded, size: 18),
-                    label: const Text('Edit Product'),
+                    label: Text(LanguageProvider.of(context).t('editProduct')),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.terracotta,
                       foregroundColor: Colors.white,

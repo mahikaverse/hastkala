@@ -15,7 +15,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.core.config import settings
 
-logger = logging.getLogger("hastkala.ai.stream_stt")
+logger = logging.getLogger("rackai.ai.stream_stt")
 
 router = APIRouter(tags=["AI WebSocket"])
 

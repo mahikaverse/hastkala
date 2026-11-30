@@ -6,7 +6,7 @@ import '../../app/theme/app_dimensions.dart';
 /// A consistent scaffold layout used across the application.
 ///
 /// Provides a standard AppBar and optional bottom navigation bar,
-/// with the HastKala design system applied.
+/// with the RackAI design system applied.
 class AppScaffold extends StatelessWidget {
   const AppScaffold({
     super.key,
@@ -41,11 +41,11 @@ class AppScaffold extends StatelessWidget {
   }
 }
 
-/// A pre-built AppBar for the HastKala application.
+/// A pre-built AppBar for the RackAI application.
 ///
 /// Provides a consistent title and optional action buttons.
-class HastKalaAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const HastKalaAppBar({
+class RackAIAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const RackAIAppBar({
     super.key,
     required this.title,
     this.actions,

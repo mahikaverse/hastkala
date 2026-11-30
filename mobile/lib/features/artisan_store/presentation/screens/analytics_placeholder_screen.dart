@@ -2,9 +2,26 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
+import '../../../../core/helpers/responsive.dart';
+import '../../../../core/widgets/skeleton.dart';
 
-class AnalyticsPlaceholderScreen extends StatelessWidget {
+class AnalyticsPlaceholderScreen extends StatefulWidget {
   const AnalyticsPlaceholderScreen({super.key});
+
+  @override
+  State<AnalyticsPlaceholderScreen> createState() => _AnalyticsPlaceholderScreenState();
+}
+
+class _AnalyticsPlaceholderScreenState extends State<AnalyticsPlaceholderScreen> {
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _isLoading = false);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,36 +33,40 @@ class AnalyticsPlaceholderScreen extends StatelessWidget {
         title: Text('Analytics', style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
         centerTitle: true,
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppDimensions.xxl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: AppColors.terracotta.withValues(alpha: 0.08),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.analytics_outlined, size: 48, color: AppColors.terracotta),
+      body: _isLoading ? _buildSkeleton(context) : _buildContent(context),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: context.hPadding, vertical: AppDimensions.xxl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: AppColors.terracotta.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
               ),
-              const SizedBox(height: AppDimensions.xl),
-              Text(
-                'Your analytics will appear here.',
-                style: AppTextStyles.titleMedium.copyWith(color: AppColors.charcoal, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppDimensions.sm),
-              Text(
-                'Once your store gets activity, you\'ll see product views, orders and sales insights.',
-                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppDimensions.xxl),
-              _buildComingSoonCard(),
-            ],
-          ),
+              child: const Icon(Icons.analytics_outlined, size: 48, color: AppColors.terracotta),
+            ),
+            const SizedBox(height: AppDimensions.xl),
+            Text(
+              'Your analytics will appear here.',
+              style: AppTextStyles.titleMedium.copyWith(color: AppColors.charcoal, fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppDimensions.sm),
+            Text(
+              'Once your store gets activity, you\'ll see product views, orders and sales insights.',
+              style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppDimensions.xxl),
+            _buildComingSoonCard(),
+          ],
         ),
       ),
     );
@@ -81,7 +102,14 @@ class AnalyticsPlaceholderScreen extends StatelessWidget {
               children: [
                 Icon(item.icon, size: 20, color: AppColors.textSecondary.withValues(alpha: 0.5)),
                 const SizedBox(width: 12),
-                Expanded(child: Text(item.label, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary))),
+                Expanded(
+                  child: Text(
+                    item.label,
+                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 Text(item.value, style: AppTextStyles.bodyLarge.copyWith(
                   color: AppColors.textSecondary.withValues(alpha: 0.5),
                   fontWeight: FontWeight.bold,
@@ -90,6 +118,50 @@ class AnalyticsPlaceholderScreen extends StatelessWidget {
             ),
           )),
         ],
+      ),
+    );
+  }
+
+  // ─── SKELETON LOADING ──────────────────────────────────────────────────────
+
+  Widget _buildSkeleton(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: context.hPadding, vertical: AppDimensions.xxl),
+        child: Shimmer(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SkeletonCircle(size: 96),
+              SizedBox(height: AppDimensions.xl),
+              SkeletonBox(width: 220, height: 20, radius: 6),
+              SizedBox(height: AppDimensions.sm),
+              SkeletonBox(width: 240, height: 14, radius: 6),
+              SizedBox(height: AppDimensions.xxl),
+              SkeletonCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SkeletonBox(width: 120, height: 16, radius: 6),
+                    const SizedBox(height: AppDimensions.md),
+                    ...List.generate(4, (_) => Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: Row(
+                        children: [
+                          SkeletonCircle(size: 20),
+                          SizedBox(width: 12),
+                          Expanded(child: SkeletonBox(height: 14, radius: 4)),
+                          SizedBox(width: 12),
+                          SkeletonBox(width: 40, height: 16, radius: 4),
+                        ],
+                      ),
+                    )),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

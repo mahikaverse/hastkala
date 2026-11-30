@@ -5,8 +5,10 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/models/user_role.dart';
 import '../../../core/services/auth_service.dart';
-import '../../../core/widgets/hast_kala_background.dart';
+import '../../../core/widgets/dual_language_selector_sheet.dart';
+import '../../../core/widgets/rack_ai_background.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -60,6 +62,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (result.isSuccess) {
       final role = result.role ?? AuthService().userRole;
+      if (role == UserRole.buyer) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = LanguageProvider.of(context).t('buyerComingSoonNotice');
+        });
+        return;
+      }
       final targetRoute = AuthService().getHomeRouteForRole(role);
       Navigator.pushNamedAndRemoveUntil(context, targetRoute, (route) => false);
     } else {
@@ -76,7 +85,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final lang = LanguageProvider.of(context);
 
     return Scaffold(
-      body: HastKalaBackground(
+      body: RackAIBackground(
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
           behavior: HitTestBehavior.translucent,
@@ -93,7 +102,38 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: AppDimensions.xl),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          GestureDetector(
+                            onTap: () => DualLanguageSelectorSheet.show(context),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.language_rounded, size: 16, color: AppColors.brown),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    lang.currentLanguage.nativeName,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.brown,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppDimensions.md),
 
                       // Brand
                       Center(
@@ -101,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           'assets/horizontal-logo.png',
                           height: 52,
                           errorBuilder: (_, __, ___) => Text(
-                            'HastKala',
+                            'RackAI',
                             style: AppTextStyles.displaySmall.copyWith(
                               color: AppColors.terracotta,
                             ),
@@ -193,7 +233,24 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: AppDimensions.xxxl),
+                            const SizedBox(height: AppDimensions.md),
+
+                            // Forgot password
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: GestureDetector(
+                                onTap: () => Navigator.pushNamed(
+                                    context, AppRoutes.forgotPassword),
+                                child: Text(
+                                  'Forgot password?',
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.terracotta,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: AppDimensions.xl),
 
                             // Login button
                             _AuthButton(

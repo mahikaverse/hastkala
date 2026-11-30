@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from app.ai.price_assistant import suggest_price
 from app.schemas.pricing import PriceSuggestionRequest, PriceSuggestionResponse
 
-logger = logging.getLogger("hastkala.api.pricing")
+logger = logging.getLogger("rackai.api.pricing")
 
 router = APIRouter(prefix="/api/ai", tags=["AI Pricing"])
 

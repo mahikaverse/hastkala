@@ -39,10 +39,17 @@ class AppBottomNav extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border, width: 1.4)),
         boxShadow: [
           BoxShadow(
-            color: Color(0x0D000000),
-            blurRadius: 8,
+            color: Color(0x38000000),
+            blurRadius: 26,
+            spreadRadius: 1,
+            offset: Offset(0, -8),
+          ),
+          BoxShadow(
+            color: Color(0x1A000000),
+            blurRadius: 6,
             offset: Offset(0, -2),
           ),
         ],
@@ -56,11 +63,11 @@ class AppBottomNav extends StatelessWidget {
           elevation: 0,
           selectedItemColor: AppColors.terracotta,
           unselectedItemColor: AppColors.textSecondary,
-          selectedFontSize: 10,
-          unselectedFontSize: 9,
+          selectedFontSize: 10.5,
+          unselectedFontSize: 9.5,
           selectedLabelStyle: AppTextStyles.labelSmall.copyWith(
             color: AppColors.terracotta,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
           ),
           unselectedLabelStyle: AppTextStyles.labelSmall.copyWith(
             color: AppColors.textSecondary,
@@ -69,8 +76,8 @@ class AppBottomNav extends StatelessWidget {
           items: items
               .map(
                 (item) => BottomNavigationBarItem(
-                  icon: Icon(item.icon, size: 22),
-                  activeIcon: Icon(item.activeIcon, size: 22),
+                  icon: Icon(item.icon, size: 27),
+                  activeIcon: Icon(item.activeIcon, size: 27),
                   label: item.label,
                 ),
               )

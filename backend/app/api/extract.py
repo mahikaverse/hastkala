@@ -12,7 +12,7 @@ from app.ai.catalog_extractor import (
 )
 from app.schemas.catalog import ExtractionResponse, TranscriptRequest
 
-logger = logging.getLogger("hastkala.ai.extract")
+logger = logging.getLogger("rackai.ai.extract")
 
 router = APIRouter(prefix="/api/ai", tags=["AI"])
 
@@ -26,9 +26,9 @@ class StepExtractionResponse(BaseModel):
 @router.post("/extract-product-details", response_model=ExtractionResponse)
 async def extract_details(req: TranscriptRequest):
     """Extract complete product catalog details."""
-    logger.info(f"Full extract request: {len(req.transcript)} chars")
+    logger.info(f"Full extract request: {len(req.transcript)} chars, lang={req.language}")
     try:
-        data = extract_product_details(req.transcript)
+        data = extract_product_details(req.transcript, language=req.language)
         return ExtractionResponse(success=True, data=data)
     except Exception as e:
         logger.error(f"Extraction error: {e}")
@@ -39,11 +39,12 @@ async def extract_details(req: TranscriptRequest):
 async def extract_step1(request: Request):
     """Step 1: Extract product name, category, material, craft, color, size, weight.
 
-    Accepts either JSON {"transcript": "..."} or multipart form with a
+    Accepts either JSON {"transcript": "...", "language": "..."} or multipart form with a
     "transcript" field plus an optional "image" file (product photo), so the
     form can be completed from speech alone, or from speech + photo.
     """
     transcript = ""
+    language = None
     image_bytes = None
     image_mime = None
 
@@ -51,6 +52,7 @@ async def extract_step1(request: Request):
     if content_type.startswith("multipart/form-data"):
         form = await request.form()
         transcript = str(form.get("transcript") or "").strip()
+        language = str(form.get("language") or "").strip() or None
         image = form.get("image")
         if image is not None and hasattr(image, "read"):
             image_bytes = await image.read()
@@ -61,11 +63,12 @@ async def extract_step1(request: Request):
         try:
             body = await request.json()
             transcript = str(body.get("transcript") or "").strip()
+            language = str(body.get("language") or "").strip() or None
         except Exception:
             transcript = ""
 
     logger.info(
-        f"Extract Step 1 request: {len(transcript)} chars, "
+        f"Extract Step 1 request: {len(transcript)} chars, lang={language}, "
         f"image={'yes' if image_bytes else 'no'}"
     )
     if not transcript and not image_bytes:
@@ -75,7 +78,7 @@ async def extract_step1(request: Request):
 
     try:
         data = extract_step1_product_details(
-            transcript, image_bytes=image_bytes, image_mime=image_mime
+            transcript, image_bytes=image_bytes, image_mime=image_mime, language=language
         )
         return StepExtractionResponse(success=True, data=data)
     except Exception as e:
@@ -86,9 +89,9 @@ async def extract_step1(request: Request):
 @router.post("/extract-step2", response_model=StepExtractionResponse)
 async def extract_step2(req: TranscriptRequest):
     """Step 2: Extract quantity, capacity, making time, making process."""
-    logger.info(f"Extract Step 2 request: {len(req.transcript)} chars")
+    logger.info(f"Extract Step 2 request: {len(req.transcript)} chars, lang={req.language}")
     try:
-        data = extract_step2_quantity_details(req.transcript)
+        data = extract_step2_quantity_details(req.transcript, language=req.language)
         return StepExtractionResponse(success=True, data=data)
     except Exception as e:
         logger.error(f"Step 2 extraction error: {e}")
@@ -98,9 +101,9 @@ async def extract_step2(req: TranscriptRequest):
 @router.post("/extract-step3", response_model=StepExtractionResponse)
 async def extract_step3(req: TranscriptRequest):
     """Step 3: Extract craft origin story, location, artisan heritage."""
-    logger.info(f"Extract Step 3 request: {len(req.transcript)} chars")
+    logger.info(f"Extract Step 3 request: {len(req.transcript)} chars, lang={req.language}")
     try:
-        data = extract_step3_story_details(req.transcript)
+        data = extract_step3_story_details(req.transcript, language=req.language)
         return StepExtractionResponse(success=True, data=data)
     except Exception as e:
         logger.error(f"Step 3 extraction error: {e}")

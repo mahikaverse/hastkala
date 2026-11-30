@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// HastKala Design System - Text Styles
+/// RackAI Design System - Text Styles
 ///
 /// Typography scale based on a harmonious progression.
 /// Uses the default system font stack for clean, native rendering.
@@ -12,7 +12,7 @@ abstract final class AppTextStyles {
     fontSize: 40,
     fontWeight: FontWeight.w700,
     height: 1.2,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
     letterSpacing: -0.5,
   );
 
@@ -20,7 +20,7 @@ abstract final class AppTextStyles {
     fontSize: 32,
     fontWeight: FontWeight.w700,
     height: 1.25,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
     letterSpacing: -0.3,
   );
 
@@ -28,7 +28,7 @@ abstract final class AppTextStyles {
     fontSize: 28,
     fontWeight: FontWeight.w600,
     height: 1.3,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
     letterSpacing: -0.2,
   );
 
@@ -37,21 +37,21 @@ abstract final class AppTextStyles {
     fontSize: 24,
     fontWeight: FontWeight.w600,
     height: 1.3,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
   );
 
   static const TextStyle headlineMedium = TextStyle(
     fontSize: 20,
     fontWeight: FontWeight.w600,
     height: 1.35,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
   );
 
   static const TextStyle headlineSmall = TextStyle(
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.4,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
   );
 
   // Title - Card titles, list item titles
@@ -59,21 +59,21 @@ abstract final class AppTextStyles {
     fontSize: 18,
     fontWeight: FontWeight.w500,
     height: 1.4,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
   );
 
   static const TextStyle titleMedium = TextStyle(
     fontSize: 16,
     fontWeight: FontWeight.w500,
     height: 1.4,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
   );
 
   static const TextStyle titleSmall = TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w500,
     height: 1.4,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
   );
 
   // Body - Main content text
@@ -81,14 +81,14 @@ abstract final class AppTextStyles {
     fontSize: 16,
     fontWeight: FontWeight.w400,
     height: 1.5,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
   );
 
   static const TextStyle bodyMedium = TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.5,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
   );
 
   static const TextStyle bodySmall = TextStyle(
@@ -104,7 +104,7 @@ abstract final class AppTextStyles {
     fontWeight: FontWeight.w600,
     height: 1.4,
     letterSpacing: 0.2,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
   );
 
   static const TextStyle labelMedium = TextStyle(
@@ -112,7 +112,7 @@ abstract final class AppTextStyles {
     fontWeight: FontWeight.w600,
     height: 1.4,
     letterSpacing: 0.2,
-    color: AppColors.charcoal,
+    color: AppColors.umbra,
   );
 
   static const TextStyle labelSmall = TextStyle(

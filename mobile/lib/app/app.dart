@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../core/helpers/responsive.dart';
 import '../core/localization/language_provider.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
 
-class HastKalaApp extends StatefulWidget {
-  const HastKalaApp({super.key});
+class RackAIApp extends StatefulWidget {
+  const RackAIApp({super.key});
 
   @override
-  State<HastKalaApp> createState() => _HastKalaAppState();
+  State<RackAIApp> createState() => _RackAIAppState();
 }
 
-class _HastKalaAppState extends State<HastKalaApp> {
+class _RackAIAppState extends State<RackAIApp> {
   final _langProvider = LanguageProvider();
 
   @override
@@ -25,11 +26,12 @@ class _HastKalaAppState extends State<HastKalaApp> {
     return LanguageScope(
       provider: _langProvider,
       child: MaterialApp(
-        title: 'HastKala',
+        title: 'RackAI',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         initialRoute: AppRoutes.splash,
         onGenerateRoute: AppRouter.generateRoute,
+        builder: (context, child) => ResponsiveShell(child: child ?? const SizedBox.shrink()),
       ),
     );
   }

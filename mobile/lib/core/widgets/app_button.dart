@@ -65,9 +65,9 @@ class AppButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: effectiveOnPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: backgroundColor ?? AppColors.terracotta,
+          backgroundColor: backgroundColor ?? AppColors.umbra,
           foregroundColor: foregroundColor ?? AppColors.textOnPrimary,
-          disabledBackgroundColor: AppColors.warmBeige,
+          disabledBackgroundColor: AppColors.hudson,
           disabledForegroundColor: AppColors.textSecondary,
           padding: const EdgeInsets.symmetric(
             horizontal: AppDimensions.paddingXL,
@@ -96,7 +96,7 @@ class AppButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: effectiveOnPressed,
         style: OutlinedButton.styleFrom(
-          foregroundColor: foregroundColor ?? AppColors.terracotta,
+          foregroundColor: foregroundColor ?? AppColors.umbra,
           disabledForegroundColor: AppColors.textSecondary,
           padding: const EdgeInsets.symmetric(
             horizontal: AppDimensions.paddingXL,
@@ -106,13 +106,13 @@ class AppButton extends StatelessWidget {
           ),
           side: BorderSide(
             color: _isEffectiveEnabled
-                ? (foregroundColor ?? AppColors.terracotta)
+                ? (foregroundColor ?? AppColors.umbra)
                 : AppColors.border,
             width: AppDimensions.borderWidth,
           ),
         ),
         child: _buildChild(
-          color: foregroundColor ?? AppColors.terracotta,
+          color: foregroundColor ?? AppColors.umbra,
           style: AppTextStyles.buttonMedium,
         ),
       ),
@@ -130,7 +130,7 @@ class AppButton extends StatelessWidget {
       child: TextButton(
         onPressed: effectiveOnPressed,
         style: TextButton.styleFrom(
-          foregroundColor: foregroundColor ?? AppColors.terracotta,
+          foregroundColor: foregroundColor ?? AppColors.umbra,
           disabledForegroundColor: AppColors.textSecondary,
           padding: const EdgeInsets.symmetric(
             horizontal: AppDimensions.paddingLG,
@@ -141,7 +141,7 @@ class AppButton extends StatelessWidget {
           ),
         ),
         child: _buildChild(
-          color: foregroundColor ?? AppColors.terracotta,
+          color: foregroundColor ?? AppColors.umbra,
           style: AppTextStyles.buttonMedium,
         ),
       ),

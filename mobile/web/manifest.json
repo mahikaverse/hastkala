@@ -1,6 +1,6 @@
 {
-    "name": "hastkala",
-    "short_name": "hastkala",
+    "name": "RackAI",
+    "short_name": "RackAI",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

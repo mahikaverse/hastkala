@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Hastkala</string>
+	<string>RackAI</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>hastkala</string>
+	<string>RackAI</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -60,9 +60,9 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>HastKala needs camera access to capture craft photos for AI enhancement and listings.</string>
+	<string>RackAI needs camera access to capture craft photos for AI enhancement and listings.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>HastKala needs microphone access to record voice notes and use AI voice assistant features.</string>
+	<string>RackAI needs microphone access to record voice notes and use AI voice assistant features.</string>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/helpers/responsive.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../services/b2b_service.dart';
 
 class B2BSavedArtisansScreen extends StatefulWidget {
@@ -24,7 +26,7 @@ class _B2BSavedArtisansScreenState extends State<B2BSavedArtisansScreen> {
 
   Future<void> _loadSaved() async {
     setState(() => _isLoading = true);
-    final userId = Supabase.instance.client.auth.currentUser?.id ?? '';
+    final userId = AuthService().currentUser?.id ?? '';
     final saved = await _service.getSavedArtisans(userId);
     setState(() {
       _savedArtisans = saved;
@@ -32,13 +34,42 @@ class _B2BSavedArtisansScreenState extends State<B2BSavedArtisansScreen> {
     });
   }
 
+  // ─── SKELETON LOADING ──────────────────────────────────────────────────────
+
+  Widget _buildSkeleton() {
+    return ListView.builder(
+      padding: EdgeInsets.all(context.hPadding),
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: 6,
+      itemBuilder: (context, index) => const SkeletonCard(
+        child: Row(
+          children: [
+            SkeletonCircle(size: 48),
+            SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonBox(width: 130, height: 14, radius: 4),
+                  SizedBox(height: 8),
+                  SkeletonBox(width: 90, height: 11, radius: 4),
+                ],
+              ),
+            ),
+            SkeletonBox(width: 24, height: 24, radius: 6),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F0),
+      backgroundColor: AppColors.frenchPorcelain,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFDF8F0),
+        backgroundColor: AppColors.frenchPorcelain,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios, color: AppColors.brown),
@@ -54,7 +85,7 @@ class _B2BSavedArtisansScreenState extends State<B2BSavedArtisansScreen> {
         ),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.terracotta))
+          ? _buildSkeleton()
           : _savedArtisans.isEmpty
               ? Center(
                   child: Column(
@@ -74,7 +105,7 @@ class _B2BSavedArtisansScreenState extends State<B2BSavedArtisansScreen> {
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.all(context.hPadding),
                   itemCount: _savedArtisans.length,
                   itemBuilder: (context, index) {
                     final saved = _savedArtisans[index];
@@ -82,7 +113,7 @@ class _B2BSavedArtisansScreenState extends State<B2BSavedArtisansScreen> {
                       margin: const EdgeInsets.only(bottom: 12),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.cardColors[index % AppColors.cardColors.length],
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: AppColors.brown.withValues(alpha: 0.08),
@@ -128,7 +159,7 @@ class _B2BSavedArtisansScreenState extends State<B2BSavedArtisansScreen> {
                               color: AppColors.terracotta,
                             ),
                             onPressed: () async {
-                              final userId = Supabase.instance.client.auth.currentUser?.id ?? '';
+                              final userId = AuthService().currentUser?.id ?? '';
                               await _service.unsaveArtisan(userId, saved['id'] ?? '');
                               _loadSaved();
                             },

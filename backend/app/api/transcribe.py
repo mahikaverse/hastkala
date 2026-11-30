@@ -5,7 +5,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.ai.speech_to_text import ALLOWED_AUDIO_TYPES, MAX_AUDIO_SIZE, transcribe_audio
 
-logger = logging.getLogger("hastkala.ai.transcribe")
+logger = logging.getLogger("rackai.ai.transcribe")
 
 router = APIRouter(prefix="/api/ai", tags=["AI"])
 

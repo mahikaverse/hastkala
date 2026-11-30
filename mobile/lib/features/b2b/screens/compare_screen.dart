@@ -34,9 +34,9 @@ class _CompareScreenState extends State<CompareScreen> {
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F0),
+      backgroundColor: AppColors.frenchPorcelain,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFDF8F0),
+        backgroundColor: AppColors.frenchPorcelain,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios, color: AppColors.brown),
@@ -96,7 +96,7 @@ class _CompareScreenState extends State<CompareScreen> {
                         margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.cardColors[index % AppColors.cardColors.length],
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: AppColors.brown.withValues(alpha: 0.08),

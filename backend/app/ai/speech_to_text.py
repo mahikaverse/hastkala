@@ -7,7 +7,7 @@ import httpx
 
 from app.core.config import settings
 
-logger = logging.getLogger("hastkala.ai.stt")
+logger = logging.getLogger("rackai.ai.stt")
 
 _model = None
 _MODEL_SIZE = os.getenv("WHISPER_MODEL", "base")
@@ -148,9 +148,9 @@ def _get_local_model():
     return _model
 
 
-def _transcribe_local(audio_bytes: bytes, filename: str) -> dict:
+def _transcribe_local(audio_bytes: bytes, filename: str, language: str = None) -> dict:
     """Fallback STT using local faster-whisper model."""
-    logger.info(f"[STT] Falling back to local faster-whisper ({len(audio_bytes)} bytes)")
+    logger.info(f"[STT] Falling back to local faster-whisper ({len(audio_bytes)} bytes, lang={language})")
     model = _get_local_model()
     suffix = Path(filename).suffix or ".wav"
     tmp_path = None
@@ -164,7 +164,7 @@ def _transcribe_local(audio_bytes: bytes, filename: str) -> dict:
             tmp_path,
             beam_size=1,
             best_of=1,
-            language=None,
+            language=language if language and language in {"en", "hi", "mr", "gu", "te", "ta", "pa"} else None,
             vad_filter=True,
         )
 
@@ -219,12 +219,12 @@ def transcribe_audio(
 
     # 2. FALLBACK: Local faster-whisper
     try:
-        return _transcribe_local(audio_bytes, filename)
+        return _transcribe_local(audio_bytes, filename, language=language)
     except Exception as e:
         logger.error(f"[STT] Local transcription also failed: {e}")
         return {
             "success": False,
-            "language": None,
+            "language": language or "unknown",
             "transcript": "",
             "error": str(e),
         }

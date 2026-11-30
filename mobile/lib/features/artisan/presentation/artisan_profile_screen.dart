@@ -7,10 +7,11 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/localization/language_provider.dart';
 import '../../../core/models/artisan_profile.dart';
 import '../../../core/services/artisan_profile_service.dart';
 import '../../../core/services/auth_service.dart';
-import '../../../core/widgets/hastkala_bottom_nav.dart';
+import '../../../core/widgets/rackai_bottom_nav.dart';
 
 class ArtisanProfileScreen extends StatefulWidget {
   const ArtisanProfileScreen({super.key});
@@ -34,15 +35,19 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _profile = _profileService.cachedProfile;
+    if (_profile != null && _profile!.craftStory.isNotEmpty) {
+      _storyController.text = _profile!.craftStory;
+    }
     _loadProfile();
   }
 
   Future<void> _loadProfile() async {
     final p = await _profileService.getProfile();
-    if (mounted) {
+    if (mounted && p != null) {
       setState(() {
         _profile = p;
-        if (p != null && p.craftStory.isNotEmpty) {
+        if (p.craftStory.isNotEmpty) {
           _storyController.text = p.craftStory;
         }
       });
@@ -103,7 +108,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
             tooltip: 'Go back',
           ),
           Expanded(
-            child: Text('Profile', style: AppTextStyles.titleLarge.copyWith(color: AppColors.charcoal)),
+            child: Text(LanguageProvider.of(context).t('navProfile'), style: AppTextStyles.titleLarge.copyWith(color: AppColors.charcoal)),
           ),
           IconButton(
             onPressed: () {},
@@ -167,7 +172,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                 ),
                 child: CircleAvatar(
                   radius: avatarRadius,
-                  backgroundColor: const Color(0xFFFDF8F0),
+                  backgroundColor: AppColors.frenchPorcelain,
                   backgroundImage: hasPhoto
                       ? (avatarUrl.startsWith('http')
                           ? NetworkImage(avatarUrl)
@@ -246,7 +251,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                 const Icon(
                   Icons.verified_rounded,
                   size: 20,
-                  color: AppColors.oliveGreen,
+                  color: AppColors.verifiedBlue,
                 ),
               ],
             ],
@@ -481,11 +486,11 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Your Craft Story', style: AppTextStyles.titleMedium),
+              Text(LanguageProvider.of(context).t('myCraftStory'), style: AppTextStyles.titleMedium),
               GestureDetector(
                 onTap: () => setState(() => _isEditingStory = !_isEditingStory),
                 child: Text(
-                  _isEditingStory ? 'Done' : 'Edit Story',
+                  _isEditingStory ? LanguageProvider.of(context).t('done') : LanguageProvider.of(context).t('editStory'),
                   style: AppTextStyles.labelMedium.copyWith(color: AppColors.terracotta),
                 ),
               ),
@@ -532,7 +537,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('My Craft', style: AppTextStyles.titleMedium),
+          Text(LanguageProvider.of(context).t('myCraft'), style: AppTextStyles.titleMedium),
           const SizedBox(height: AppDimensions.md),
           Wrap(
             spacing: AppDimensions.sm,
@@ -560,7 +565,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                     children: [
                       Icon(Icons.add, size: 14, color: AppColors.terracotta),
                       const SizedBox(width: 4),
-                      Text('Add Craft', style: AppTextStyles.labelMedium.copyWith(color: AppColors.terracotta)),
+                      Text(LanguageProvider.of(context).t('addCraft'), style: AppTextStyles.labelMedium.copyWith(color: AppColors.terracotta)),
                     ],
                   ),
                 ),
@@ -586,7 +591,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Business Information', style: AppTextStyles.titleMedium),
+          Text(LanguageProvider.of(context).t('businessInfo'), style: AppTextStyles.titleMedium),
           const SizedBox(height: AppDimensions.md),
           Container(
             decoration: BoxDecoration(
@@ -627,7 +632,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(AppDimensions.lg),
         decoration: BoxDecoration(
-          color: AppColors.warmBeige.withValues(alpha: 0.5),
+          color: AppColors.countryRubble,
           borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
         ),
         child: Column(
@@ -637,11 +642,11 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
               children: [
                 Icon(Icons.auto_awesome, size: 16, color: AppColors.mustardGold),
                 const SizedBox(width: AppDimensions.sm),
-                Text('AI BUSINESS INSIGHTS', style: AppTextStyles.labelSmall.copyWith(color: AppColors.brown, letterSpacing: 0.8)),
+                Text(LanguageProvider.of(context).t('aiBusinessInsights').toUpperCase(), style: AppTextStyles.labelSmall.copyWith(color: AppColors.brown, letterSpacing: 0.8)),
               ],
             ),
             const SizedBox(height: AppDimensions.md),
-            Text('Your craft is getting noticed', style: AppTextStyles.titleMedium),
+            Text(LanguageProvider.of(context).t('craftGettingNoticed'), style: AppTextStyles.titleMedium),
             const SizedBox(height: AppDimensions.sm),
             Text(
               'Your products received 18% more views this week.',
@@ -894,7 +899,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                 const Divider(height: 1, indent: 56),
                 _settingsRow(Icons.help_outline, 'Help & Support', '', () {}),
                 const Divider(height: 1, indent: 56),
-                _settingsRow(Icons.info_outline, 'About HastKala', '', () {}),
+                _settingsRow(Icons.info_outline, 'About RackAI', '', () {}),
               ],
             ),
           ),
@@ -944,7 +949,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   // ─── BOTTOM NAV ────────────────────────────────────────────────────────────
 
   Widget _buildBottomNav(BuildContext context) {
-    return HastKalaBottomNavigation(
+    return RackAIBottomNavigation(
       currentIndex: 4,
       onTap: (i) {
         final routes = [
@@ -958,7 +963,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
           Navigator.pushReplacementNamed(context, routes[i]!);
         }
       },
-      items: HastKalaNavItems.artisanLegacy(context),
+      items: RackAINavItems.artisanLegacy(context),
     );
   }
 
@@ -969,7 +974,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusLG)),
-        title: Text('Log out of HastKala?', style: AppTextStyles.titleMedium),
+        title: Text('Log out of RackAI?', style: AppTextStyles.titleMedium),
         content: Text('Are you sure you want to log out?', style: AppTextStyles.bodyMedium),
         actions: [
           TextButton(
@@ -992,17 +997,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   }
 
   void _showLanguageSheet() {
-    final languages = {
-      'English': 'English',
-      'हिन्दी': 'Hindi',
-      'मराठी': 'Marathi',
-      'বাংলা': 'Bengali',
-      'தமிழ்': 'Tamil',
-      'తెలుగు': 'Telugu',
-      'ગુજરાતી': 'Gujarati',
-      'ಕನ್ನಡ': 'Kannada',
-      'ਪੰਜਾਬੀ': 'Punjabi',
-    };
+    final lang = LanguageProvider.of(context);
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -1016,16 +1011,17 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
               const SizedBox(height: AppDimensions.md),
               Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(2))),
               const SizedBox(height: AppDimensions.lg),
-              Text('Choose Language', style: AppTextStyles.titleMedium),
+              Text(lang.t('language'), style: AppTextStyles.titleMedium),
               const SizedBox(height: AppDimensions.md),
-              ...languages.entries.map((e) {
-                final isSelected = _selectedLanguage == e.value;
+              ...LanguageProvider.supportedLanguages.map((l) {
+                final isSelected = lang.langCode == l.code;
                 return ListTile(
-                  title: Text(e.key, style: AppTextStyles.bodyMedium.copyWith(color: isSelected ? AppColors.terracotta : AppColors.charcoal)),
-                  subtitle: Text(e.value, style: AppTextStyles.bodySmall),
+                  title: Text(l.nativeName, style: AppTextStyles.bodyMedium.copyWith(color: isSelected ? AppColors.terracotta : AppColors.charcoal, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+                  subtitle: Text('${l.nativeName} (${l.name})', style: AppTextStyles.bodySmall),
                   trailing: isSelected ? const Icon(Icons.check, color: AppColors.terracotta) : null,
                   onTap: () {
-                    setState(() => _selectedLanguage = e.value);
+                    lang.setLanguage(l.code);
+                    setState(() => _selectedLanguage = l.name);
                     Navigator.pop(ctx);
                   },
                   contentPadding: const EdgeInsets.symmetric(horizontal: AppDimensions.xl),

@@ -6,7 +6,7 @@ from typing import List, Optional
 from app.core.config import settings
 from app.schemas.pricing import ComparableProduct, PriceSuggestionRequest, PriceSuggestionResponse
 
-logger = logging.getLogger("hastkala.ai.pricing")
+logger = logging.getLogger("rackai.ai.pricing")
 
 
 def _sanitize_price(val) -> Optional[int]:

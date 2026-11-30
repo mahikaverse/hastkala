@@ -5,8 +5,11 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
+import '../../../../core/helpers/responsive.dart';
+import '../../../../core/localization/language_provider.dart';
 import '../../../../core/models/models.dart';
 import '../../../../core/services/artisan_profile_service.dart';
+import '../../../../core/widgets/skeleton.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -99,19 +102,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Change Profile Photo',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.brown),
+              Text(
+                LanguageProvider.of(context).t('changeProfilePhoto'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.brown),
               ),
               const SizedBox(height: 16),
               ListTile(
                 leading: const Icon(Icons.camera_alt_rounded, color: AppColors.terracotta),
-                title: const Text('Take Photo'),
+                title: Text(LanguageProvider.of(context).t('takePhoto')),
                 onTap: () => Navigator.pop(ctx, ImageSource.camera),
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_rounded, color: AppColors.terracotta),
-                title: const Text('Choose from Gallery'),
+                title: Text(LanguageProvider.of(context).t('chooseFromGallery')),
                 onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
             ],
@@ -135,7 +138,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         }
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile photo updated!'), backgroundColor: AppColors.oliveGreen),
+        SnackBar(content: Text(LanguageProvider.of(context).t('profilePhotoUpdated')), backgroundColor: AppColors.oliveGreen),
       );
     }
   }
@@ -173,8 +176,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile saved to database successfully!'),
+        SnackBar(
+          content: Text(LanguageProvider.of(context).t('profilePhotoUpdated')),
           backgroundColor: AppColors.oliveGreen,
           behavior: SnackBarBehavior.floating,
         ),
@@ -190,7 +193,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.brown,
         foregroundColor: AppColors.cream,
-        title: Text('Edit Profile', style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
+        title: Text(LanguageProvider.of(context).t('editProfile'), style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
         centerTitle: true,
         actions: [
           TextButton(
@@ -201,16 +204,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.cream),
                   )
-                : const Text('Save', style: TextStyle(color: AppColors.cream, fontWeight: FontWeight.bold)),
+                : Text(LanguageProvider.of(context).t('save'), style: const TextStyle(color: AppColors.cream, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.terracotta))
+          ? _buildFormSkeleton()
           : Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(AppDimensions.lg),
+                padding: EdgeInsets.fromLTRB(context.hPadding, AppDimensions.lg, context.hPadding, AppDimensions.lg),
                 children: [
                   _buildAvatarSection(),
                   const SizedBox(height: AppDimensions.xl),
@@ -262,13 +265,54 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               height: 22,
                               child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
-                          : const Text('Save Changes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                          : Text(LanguageProvider.of(context).t('saveChanges'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     ),
                   ),
                   const SizedBox(height: AppDimensions.xxl),
                 ],
               ),
             ),
+    );
+  }
+
+  // ─── SKELETON LOADING ──────────────────────────────────────────────────────
+
+  Widget _buildFormSkeleton() {
+    return Shimmer(
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(context.hPadding, AppDimensions.lg, context.hPadding, AppDimensions.lg),
+        children: [
+          const Center(child: SkeletonCircle(size: 92)),
+          const SizedBox(height: AppDimensions.xl),
+          _buildSectionSkeleton(140, 5),
+          const SizedBox(height: AppDimensions.xl),
+          _buildSectionSkeleton(90, 1),
+          const SizedBox(height: AppDimensions.xl),
+          _buildSectionSkeleton(120, 1, fieldHeight: 140),
+          const SizedBox(height: AppDimensions.xl),
+          _buildSectionSkeleton(130, 2),
+          const SizedBox(height: AppDimensions.xxl),
+          const SkeletonBox(width: double.infinity, height: 52, radius: AppDimensions.radiusFull),
+          const SizedBox(height: AppDimensions.xxl),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionSkeleton(double titleWidth, int fieldCount, {double fieldHeight = 52}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SkeletonBox(width: titleWidth, height: 16, radius: 6),
+        const SizedBox(height: AppDimensions.md),
+        ...List.generate(
+          fieldCount,
+          (_) => Padding(
+            padding: const EdgeInsets.only(bottom: AppDimensions.md),
+            child: SkeletonBox(width: double.infinity, height: fieldHeight, radius: AppDimensions.radiusSM),
+          ),
+        ),
+      ],
     );
   }
 

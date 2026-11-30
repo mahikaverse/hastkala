@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/localization/language_provider.dart';
 import '../models/b2b_models.dart';
@@ -45,7 +45,7 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
 
   String get _currentUserId {
     try {
-      return Supabase.instance.client.auth.currentUser?.id ?? '';
+      return AuthService().currentUser?.id ?? '';
     } catch (_) {
       return '';
     }
@@ -114,9 +114,9 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
     return PopScope(
       canPop: true,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFDF8F0),
+        backgroundColor: AppColors.frenchPorcelain,
         appBar: AppBar(
-          backgroundColor: const Color(0xFFFDF8F0),
+          backgroundColor: AppColors.frenchPorcelain,
           elevation: 0,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back, color: AppColors.brown),

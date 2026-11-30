@@ -12,26 +12,39 @@ class MarketplaceProductCard extends StatelessWidget {
     this.onTap,
     this.onWishlistTap,
     this.isWished = false,
+    this.index,
+    this.backgroundColor,
   });
 
   final MarketplaceProduct product;
   final VoidCallback? onTap;
   final VoidCallback? onWishlistTap;
   final bool isWished;
+  final int? index;
+  final Color? backgroundColor;
+
+  Color _resolveCardColor() {
+    if (backgroundColor != null) return backgroundColor!;
+    if (index != null) {
+      return AppColors.cardColors[index! % AppColors.cardColors.length];
+    }
+    return AppColors.surface;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final cardBg = _resolveCardColor();
     return GestureDetector(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: cardBg,
           borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
@@ -44,7 +57,7 @@ class MarketplaceProductCard extends StatelessWidget {
                   Container(
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      color: AppColors.warmBeige,
+                      color: AppColors.frenchPorcelain,
                       borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(AppDimensions.radiusMD),
                       ),
@@ -69,12 +82,12 @@ class MarketplaceProductCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.terracotta,
+                          color: AppColors.umbra,
                           borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
                         ),
                         child: Text(
                           '${product.discountPercent.round()}% OFF',
-                          style: AppTextStyles.labelSmall.copyWith(color: AppColors.cream, fontSize: 10),
+                          style: AppTextStyles.labelSmall.copyWith(color: AppColors.frenchPorcelain, fontSize: 10),
                         ),
                       ),
                     ),
@@ -95,7 +108,7 @@ class MarketplaceProductCard extends StatelessWidget {
                         child: Icon(
                           isWished ? Icons.favorite : Icons.favorite_border,
                           size: 18,
-                          color: isWished ? AppColors.terracotta : AppColors.textSecondary,
+                          color: isWished ? AppColors.umbra : AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -110,18 +123,18 @@ class MarketplaceProductCard extends StatelessWidget {
                 children: [
                   Text(
                     product.name,
-                    style: AppTextStyles.titleSmall.copyWith(fontSize: 13),
+                    style: AppTextStyles.titleSmall.copyWith(fontSize: 13, color: AppColors.umbra, fontWeight: FontWeight.w600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      const Icon(Icons.star, size: 14, color: AppColors.mustardGold),
+                      const Icon(Icons.star, size: 14, color: AppColors.umbra),
                       const SizedBox(width: 2),
                       Text(
                         product.averageRating.toStringAsFixed(1),
-                        style: AppTextStyles.labelSmall.copyWith(color: AppColors.mustardGold),
+                        style: AppTextStyles.labelSmall.copyWith(color: AppColors.umbra, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -135,7 +148,7 @@ class MarketplaceProductCard extends StatelessWidget {
                     children: [
                       Text(
                         '\u20B9${product.effectivePrice.toStringAsFixed(0)}',
-                        style: AppTextStyles.titleSmall.copyWith(color: AppColors.terracotta),
+                        style: AppTextStyles.titleSmall.copyWith(color: AppColors.umbra, fontWeight: FontWeight.w700),
                       ),
                       if (product.hasDiscount) ...[
                         const SizedBox(width: 4),

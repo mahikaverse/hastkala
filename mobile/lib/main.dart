@@ -12,5 +12,5 @@ void main() async {
   await AuthService().init();
   await DataService().init();
   await ExportHistoryService().init();
-  runApp(const HastKalaApp());
+  runApp(const RackAIApp());
 }

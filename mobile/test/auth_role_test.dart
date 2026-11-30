@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hastkala/app/router.dart';
-import 'package:hastkala/core/models/user_role.dart';
-import 'package:hastkala/core/services/auth_service.dart';
+import 'package:rackai/app/router.dart';
+import 'package:rackai/core/models/user_role.dart';
+import 'package:rackai/core/services/auth_service.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,7 +29,7 @@ void main() {
     test('AuthService routes roles to correct dashboards', () {
       final auth = AuthService();
       expect(auth.getHomeRouteForRole(UserRole.seller), AppRoutes.artisanDashboard);
-      expect(auth.getHomeRouteForRole(UserRole.b2bSeller), AppRoutes.artisanDashboard);
+      expect(auth.getHomeRouteForRole(UserRole.b2bSeller), AppRoutes.b2bHome);
       expect(auth.getHomeRouteForRole(UserRole.buyer), AppRoutes.buyerHome);
     });
   });

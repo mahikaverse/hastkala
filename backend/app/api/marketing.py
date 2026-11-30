@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from app.ai.marketing import generate_marketing_message
 from app.schemas.marketing import MarketingMessageRequest, MarketingMessageResponse
 
-logger = logging.getLogger("hastkala.api.marketing")
+logger = logging.getLogger("rackai.api.marketing")
 
 router = APIRouter(prefix="/api/ai", tags=["AI Marketing"])
 

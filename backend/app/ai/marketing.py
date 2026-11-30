@@ -6,7 +6,7 @@ import httpx
 
 from app.core.config import settings
 
-logger = logging.getLogger("hastkala.ai.marketing")
+logger = logging.getLogger("rackai.ai.marketing")
 
 MARKETING_PROMPT_EN = """You are a creative marketing copywriter for Indian handcrafted products.
 Write a short, attractive marketing message (3-5 sentences max) for this product. Use emojis naturally. Mention price with ₹. End with a call-to-action. Return ONLY the message text.

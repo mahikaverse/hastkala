@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/helpers/craft_image_helper.dart';
 import '../../../core/helpers/artisan_image_helper.dart';
@@ -33,7 +33,7 @@ class _B2BArtisanProfileScreenState extends State<B2BArtisanProfileScreen> {
   }
 
   Future<void> _checkSaved() async {
-    final userId = Supabase.instance.client.auth.currentUser?.id;
+    final userId = AuthService().currentUser?.id;
     if (userId != null) {
       final saved = await _service.isArtisanSaved(userId, widget.artisan.id);
       setState(() => _isSaved = saved);
@@ -84,9 +84,9 @@ class _B2BArtisanProfileScreenState extends State<B2BArtisanProfileScreen> {
     final cleanLoc = _cleanLocation(artisan.location, artisan.state);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F0),
+      backgroundColor: AppColors.frenchPorcelain,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFDF8F0),
+        backgroundColor: AppColors.frenchPorcelain,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios, color: AppColors.brown),
@@ -294,7 +294,7 @@ class _B2BArtisanProfileScreenState extends State<B2BArtisanProfileScreen> {
               ),
               if (artisan.isVerified) ...[
                 const SizedBox(width: 6),
-                const Icon(Icons.verified, color: AppColors.oliveGreen, size: 22),
+                const Icon(Icons.verified, color: AppColors.verifiedBlue, size: 22),
               ],
             ],
           ),
@@ -359,7 +359,7 @@ class _B2BArtisanProfileScreenState extends State<B2BArtisanProfileScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.penna,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.brown.withValues(alpha: 0.06)),
         ),
@@ -431,7 +431,7 @@ class _B2BArtisanProfileScreenState extends State<B2BArtisanProfileScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.hudson,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: AppColors.terracotta.withValues(alpha: 0.15)),
           boxShadow: [
@@ -473,7 +473,7 @@ class _B2BArtisanProfileScreenState extends State<B2BArtisanProfileScreen> {
                         ),
                       ),
                       Text(
-                        'कारीगर की कहानी व परंपरा',
+                        lang.t('b2bArtisanStorySubtitle'),
                         style: TextStyle(
                           fontSize: 11,
                           color: AppColors.terracotta,
@@ -634,7 +634,7 @@ class _B2BArtisanProfileScreenState extends State<B2BArtisanProfileScreen> {
                   child: Container(
                     width: 150,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.cardColors[index % AppColors.cardColors.length],
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: AppColors.brown.withValues(alpha: 0.08),
@@ -725,7 +725,7 @@ class _B2BArtisanProfileScreenState extends State<B2BArtisanProfileScreen> {
   // ── SAVE TOGGLE ───────────────────────────────────────────────────────────
 
   Future<void> _toggleSave() async {
-    final userId = Supabase.instance.client.auth.currentUser?.id;
+    final userId = AuthService().currentUser?.id;
     if (userId == null) return;
     if (_isSaved) {
       await _service.unsaveArtisan(userId, widget.artisan.id);

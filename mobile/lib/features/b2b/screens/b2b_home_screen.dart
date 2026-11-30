@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/helpers/craft_image_helper.dart';
 import '../../../core/helpers/artisan_image_helper.dart';
+import '../../../core/helpers/responsive.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/models/marketplace_product.dart';
 import '../../../core/models/artisan_profile.dart';
 import '../services/b2b_service.dart';
@@ -55,9 +57,9 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
 
   Future<void> _loadRegionalArtisans() async {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
-      final city = user?.userMetadata?['location'] as String?;
-      final state = user?.userMetadata?['state'] as String?;
+      final user = AuthService().currentUser;
+      final city = user?.userMetadata['location'] as String?;
+      final state = user?.userMetadata['state'] as String?;
       List<ArtisanProfile> artisans;
       if (city != null || state != null) {
         artisans = await _service.getArtisansByRegion(city: city, state: state);
@@ -83,14 +85,14 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F0),
+      backgroundColor: AppColors.frenchPorcelain,
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
             // ── Header: Logo + Bell + Avatar ──
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                padding: EdgeInsets.fromLTRB(context.hPadding, 12, context.hPadding, 0),
                 child: Row(
                   children: [
                     Expanded(
@@ -102,9 +104,9 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                             height: 32,
                             fit: BoxFit.contain,
                             errorBuilder: (_, __, ___) => Text(
-                              'HastKala',
+                              'RackAI',
                               style: TextStyle(
-                                fontSize: 22,
+                                fontSize: context.fs(22),
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.brown,
                               ),
@@ -188,7 +190,7 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
             // ── Search bar ──
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                padding: EdgeInsets.fromLTRB(context.hPadding, 16, context.hPadding, 0),
                 child: Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -247,7 +249,7 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
             // ── Hero Banner (image only) ──
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                padding: EdgeInsets.fromLTRB(context.hPadding, 18, context.hPadding, 0),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(18),
                   child: Image.asset(
@@ -258,7 +260,7 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                       height: 180,
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [Color(0xFFE8D8BE), Color(0xFFF8F1E3)],
+                          colors: [AppColors.hudson, AppColors.frenchPorcelain],
                         ),
                       ),
                     ),
@@ -270,11 +272,11 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
             // ── Stats Row ──
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                padding: EdgeInsets.fromLTRB(context.hPadding, 18, context.hPadding, 0),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.countryRubble,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: AppColors.brown.withValues(alpha: 0.08),
@@ -304,7 +306,7 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
             _buildSectionHeader(
               title: lang.t('b2bShopByCategory'),
               lang: lang,
-              padding: const EdgeInsets.fromLTRB(20, 24, 16, 0),
+              padding: EdgeInsets.fromLTRB(context.hPadding, 24, 16, 0),
               onViewAll: () {
                 Navigator.push(
                   context,
@@ -318,7 +320,7 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                 height: 110,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  padding: EdgeInsets.fromLTRB(context.hPadding, 8, context.hPadding, 0),
                   children: [
                     _buildCategoryItem(lang.t('b2bTerracotta'), 'assets/craft/craft_terracotta_pot.jpg', AppColors.terracotta, lang: lang),
                     _buildCategoryItem(lang.t('b2bBambooCane'), 'assets/craft/craft_bamboo_basket.jpg', AppColors.mustardGold, lang: lang),
@@ -335,7 +337,7 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
             // ── Post a Requirement Banner ──
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                padding: EdgeInsets.fromLTRB(context.hPadding, 20, context.hPadding, 0),
                 child: GestureDetector(
                   onTap: () {
                     Navigator.push(
@@ -346,15 +348,11 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF6B3A1F), Color(0xFF8B5E3C)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: AppColors.farmersMarket,
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.brown.withValues(alpha: 0.3),
+                          color: Colors.black.withValues(alpha: 0.08),
                           blurRadius: 10,
                           offset: const Offset(0, 4),
                         ),
@@ -365,12 +363,12 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.15),
+                            color: AppColors.frenchPorcelain.withValues(alpha: 0.25),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
                             Icons.description_outlined,
-                            color: Colors.white,
+                            color: AppColors.frenchPorcelain,
                             size: 22,
                           ),
                         ),
@@ -386,8 +384,8 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                                 children: [
                                    Text(
                                     lang.t('b2bPostRequirementBanner'),
-                                    style: TextStyle(
-                                      color: Colors.white,
+                                    style: const TextStyle(
+                                      color: AppColors.frenchPorcelain,
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -395,13 +393,13 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: AppColors.terracotta,
+                                      color: AppColors.umbra,
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       lang.t('b2bAiMatch'),
-                                      style: TextStyle(
-                                        color: Colors.white,
+                                      style: const TextStyle(
+                                        color: AppColors.frenchPorcelain,
                                         fontSize: 8,
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: 0.5,
@@ -416,7 +414,7 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.8),
+                                  color: AppColors.frenchPorcelain.withValues(alpha: 0.9),
                                   fontSize: 11,
                                   height: 1.3,
                                 ),
@@ -428,7 +426,7 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.umbra,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
@@ -436,14 +434,14 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                             children: [
                               Text(
                                 lang.t('b2bPostNow'),
-                                style: TextStyle(
-                                  color: AppColors.brown,
+                                style: const TextStyle(
+                                  color: AppColors.frenchPorcelain,
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               const SizedBox(width: 2),
-                              Icon(Icons.chevron_right, size: 14, color: AppColors.brown),
+                              const Icon(Icons.chevron_right, size: 14, color: AppColors.frenchPorcelain),
                             ],
                           ),
                         ),
@@ -458,7 +456,7 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
             _buildSectionHeader(
               title: lang.t('b2bFeaturedProducts'),
               lang: lang,
-              padding: const EdgeInsets.fromLTRB(20, 24, 16, 12),
+              padding: EdgeInsets.fromLTRB(context.hPadding, 24, 16, 12),
               onViewAll: () {
                 Navigator.push(
                   context,
@@ -468,13 +466,8 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
             ),
 
             if (_isLoading)
-              const SliverToBoxAdapter(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(40),
-                    child: CircularProgressIndicator(color: AppColors.terracotta),
-                  ),
-                ),
+              SliverToBoxAdapter(
+                child: _buildSkeletonCards(height: 240, cardWidth: 165, imageHeight: 110),
               )
             else
               SliverToBoxAdapter(
@@ -483,21 +476,21 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                   child: _featuredProducts.isNotEmpty
                       ? ListView.separated(
                           scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          padding: EdgeInsets.symmetric(horizontal: context.hPadding),
                           itemCount: _featuredProducts.length.clamp(0, 6),
                           separatorBuilder: (_, __) => const SizedBox(width: 12),
                           itemBuilder: (context, index) {
-                              return _buildProductCard(_featuredProducts[index], lang);
+                              return _buildProductCard(_featuredProducts[index], lang, index: index);
                           },
                         )
                       : ListView(
                           scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          padding: EdgeInsets.symmetric(horizontal: context.hPadding),
                           children: [
-                            _buildDemoProductCard('Folk Painted Terracotta Pots', 750, 50, 'Molela, Rajasthan', lang),
-                            _buildDemoProductCard('Handmade Terracotta Dinner...', 450, 100, 'Khurja, Uttar Pradesh', lang),
-                            _buildDemoProductCard('Bamboo Hanging Lamp', 950, 50, 'Tripura', lang),
-                            _buildDemoProductCard('Handloom Silk Saree', 620, 20, 'Bhagalpur, Bihar', lang),
+                            _buildDemoProductCard('Folk Painted Terracotta Pots', 750, 50, 'Molela, Rajasthan', lang, index: 0),
+                            _buildDemoProductCard('Handmade Terracotta Dinner...', 450, 100, 'Khurja, Uttar Pradesh', lang, index: 1),
+                            _buildDemoProductCard('Bamboo Hanging Lamp', 950, 50, 'Tripura', lang, index: 2),
+                            _buildDemoProductCard('Handloom Silk Saree', 620, 20, 'Bhagalpur, Bihar', lang, index: 3),
                           ],
                         ),
                 ),
@@ -507,7 +500,7 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
             _buildSectionHeader(
               title: lang.t('b2bFeaturedManufacturers'),
               lang: lang,
-              padding: const EdgeInsets.fromLTRB(20, 20, 16, 12),
+              padding: EdgeInsets.fromLTRB(context.hPadding, 20, 16, 12),
               onViewAll: () {
                 Navigator.push(
                   context,
@@ -520,24 +513,24 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
               child: SizedBox(
                 height: 175,
                 child: _isLoading
-                    ? const Center(child: CircularProgressIndicator(color: AppColors.terracotta))
+                    ? _buildSkeletonCards(height: 175, cardWidth: 160, imageHeight: 90, showPrice: false)
                     : _topArtisans.isNotEmpty
                         ? ListView.separated(
                             scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            padding: EdgeInsets.symmetric(horizontal: context.hPadding),
                             itemCount: _topArtisans.length.clamp(0, 4),
                             separatorBuilder: (_, __) => const SizedBox(width: 12),
                             itemBuilder: (context, index) {
-                              return _buildManufacturerCard(_topArtisans[index], lang);
+                              return _buildManufacturerCard(_topArtisans[index], lang, index: index);
                             },
                           )
                         : ListView(
                             scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            padding: EdgeInsets.symmetric(horizontal: context.hPadding),
                             children: [
-                              _buildDemoManufacturerCard('Shakti Self Help Group', 'Women Artisans Collective', true, 'assets/artisans/artisan_meera.jpg', lang),
-                              _buildDemoManufacturerCard('Kashmir Wood Crafts', 'Srinagar, J&K', true, 'assets/artisans/artisan_sita.jpg', lang),
-                              _buildDemoManufacturerCard('Kutch Weavers Association', 'Bhuj, Gujarat', true, 'assets/artisans/artisan_arjun.jpg', lang),
+                              _buildDemoManufacturerCard('Shakti Self Help Group', 'Women Artisans Collective', true, 'assets/artisans/artisan_meera.jpg', lang, index: 0),
+                              _buildDemoManufacturerCard('Kashmir Wood Crafts', 'Srinagar, J&K', true, 'assets/artisans/artisan_sita.jpg', lang, index: 1),
+                              _buildDemoManufacturerCard('Kutch Weavers Association', 'Bhuj, Gujarat', true, 'assets/artisans/artisan_arjun.jpg', lang, index: 2),
                             ],
                           ),
               ),
@@ -548,11 +541,11 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
               _buildSectionHeader(
                 title: lang.t('b2bCraftsFromRegion'),
                 lang: lang,
-                padding: const EdgeInsets.fromLTRB(20, 20, 16, 12),
+                padding: EdgeInsets.fromLTRB(context.hPadding, 20, 16, 12),
                 onViewAll: () {
-                  final user = Supabase.instance.client.auth.currentUser;
-                  final city = user?.userMetadata?['location'] as String?;
-                  final state = user?.userMetadata?['state'] as String?;
+                  final user = AuthService().currentUser;
+                  final city = user?.userMetadata['location'] as String?;
+                  final state = user?.userMetadata['state'] as String?;
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -570,11 +563,11 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                   child: _regionalArtisans.isNotEmpty
                       ? ListView.separated(
                           scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          padding: EdgeInsets.symmetric(horizontal: context.hPadding),
                           itemCount: _regionalArtisans.length.clamp(0, 6),
                           separatorBuilder: (_, __) => const SizedBox(width: 12),
                           itemBuilder: (context, index) {
-                            return _buildRegionalArtisanCard(_regionalArtisans[index], lang);
+                            return _buildRegionalArtisanCard(_regionalArtisans[index], lang, index: index);
                           },
                         )
                       : Center(
@@ -613,6 +606,30 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
   }
 
   // ── Helper Widgets ──
+
+  Widget _buildSkeletonCards({
+    required double height,
+    required double cardWidth,
+    required double imageHeight,
+    bool showPrice = true,
+    int count = 4,
+  }) {
+    return SizedBox(
+      height: height,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: context.hPadding),
+        physics: const NeverScrollableScrollPhysics(),
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemCount: count,
+        itemBuilder: (_, __) => SizedBox(
+          width: cardWidth,
+          height: height,
+          child: SkeletonProductCard(imageHeight: imageHeight, showPrice: showPrice),
+        ),
+      ),
+    );
+  }
 
   Widget _buildSectionHeader({
     required String title,
@@ -769,13 +786,13 @@ Icons.palette_outlined,
     );
   }
 
-  Widget _buildDemoProductCard(String name, int price, int minOrder, String location, LanguageProvider lang) {
+  Widget _buildDemoProductCard(String name, int price, int minOrder, String location, LanguageProvider lang, {int index = 0}) {
     return GestureDetector(
       onTap: () {},
       child: Container(
         width: 165,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.cardColors[index % AppColors.cardColors.length],
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: AppColors.brown.withValues(alpha: 0.08),
@@ -811,7 +828,7 @@ Icons.palette_outlined,
                       fit: BoxFit.cover,
                       width: double.infinity,
                       errorBuilder: (_, __, ___) => Container(
-                        color: const Color(0xFFF7EFE2),
+                        color: AppColors.frenchPorcelain,
                         child: const Center(
                           child: Icon(Icons.palette_outlined, size: 36, color: AppColors.terracotta),
                         ),
@@ -913,7 +930,7 @@ Icons.palette_outlined,
     );
   }
 
-  Widget _buildProductCard(MarketplaceProduct product, LanguageProvider lang) {
+  Widget _buildProductCard(MarketplaceProduct product, LanguageProvider lang, {int index = 0}) {
     final firstImage = product.imageUrls.isNotEmpty ? product.imageUrls.first.trim() : '';
     final hasNetworkImage = firstImage.isNotEmpty &&
         (firstImage.startsWith('http://') || firstImage.startsWith('https://'));
@@ -936,7 +953,7 @@ Icons.palette_outlined,
       child: Container(
         width: 165,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.cardColors[index % AppColors.cardColors.length],
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: AppColors.brown.withValues(alpha: 0.08),
@@ -958,7 +975,7 @@ Icons.palette_outlined,
                   height: 110,
                   width: double.infinity,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFF7EFE2),
+                    color: AppColors.frenchPorcelain,
                     borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
                   ),
                   child: ClipRRect(
@@ -970,17 +987,11 @@ Icons.palette_outlined,
                             width: double.infinity,
                             loadingBuilder: (context, child, loadingProgress) {
                               if (loadingProgress == null) return child;
-                              return Container(
-                                color: const Color(0xFFF7EFE2),
-                                child: Center(
-                                  child: SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.terracotta.withValues(alpha: 0.4),
-                                    ),
-                                  ),
+                              return const Shimmer(
+                                child: SkeletonBox(
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  radius: 0,
                                 ),
                               );
                             },
@@ -989,7 +1000,7 @@ Icons.palette_outlined,
                               fit: BoxFit.cover,
                               width: double.infinity,
                               errorBuilder: (_, __, ___) => Container(
-                                color: const Color(0xFFF7EFE2),
+                                color: AppColors.frenchPorcelain,
                                 child: const Center(
                                   child: Icon(Icons.palette_outlined, size: 36, color: AppColors.terracotta),
                                 ),
@@ -1001,7 +1012,7 @@ Icons.palette_outlined,
                             fit: BoxFit.cover,
                             width: double.infinity,
                             errorBuilder: (_, __, ___) => Container(
-                              color: const Color(0xFFF7EFE2),
+                              color: AppColors.frenchPorcelain,
                               child: const Center(
                                 child: Icon(Icons.palette_outlined, size: 36, color: AppColors.terracotta),
                               ),
@@ -1105,7 +1116,7 @@ Icons.palette_outlined,
     );
   }
 
-  Widget _buildManufacturerCard(ArtisanProfile artisan, LanguageProvider lang) {
+  Widget _buildManufacturerCard(ArtisanProfile artisan, LanguageProvider lang, {int index = 0}) {
     final fallbackAsset = ArtisanImageHelper.getAssetForArtisan(
       name: artisan.name,
       craftType: artisan.craftSpecialization,
@@ -1125,7 +1136,7 @@ Icons.palette_outlined,
       child: Container(
         width: 160,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.cardColors[(index + 1) % AppColors.cardColors.length],
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.brown.withValues(alpha: 0.08)),
           boxShadow: [
@@ -1213,19 +1224,10 @@ Icons.palette_outlined,
                     ),
                     const Spacer(),
                     if (artisan.isVerified)
-                      Row(
-                        children: [
-                          const Icon(Icons.verified, size: 13, color: Colors.blue),
-                          const SizedBox(width: 3),
-                          Text(
-                            lang.t('b2bVerified'),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.blue.withValues(alpha: 0.8),
-                            ),
-                          ),
-                        ],
+                      const Icon(
+                        Icons.verified,
+                        size: 13,
+                        color: AppColors.verifiedBlue,
                       ),
                   ],
                 ),
@@ -1237,13 +1239,13 @@ Icons.palette_outlined,
     );
   }
 
-  Widget _buildDemoManufacturerCard(String name, String subtitle, bool verified, String assetPath, LanguageProvider lang) {
+  Widget _buildDemoManufacturerCard(String name, String subtitle, bool verified, String assetPath, LanguageProvider lang, {int index = 0}) {
     return GestureDetector(
       onTap: () {},
       child: Container(
         width: 160,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.cardColors[(index + 1) % AppColors.cardColors.length],
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.brown.withValues(alpha: 0.08)),
           boxShadow: [
@@ -1309,19 +1311,10 @@ Icons.palette_outlined,
                     ),
                     const Spacer(),
                     if (verified)
-                      Row(
-                        children: [
-                          const Icon(Icons.verified, size: 13, color: Colors.blue),
-                          const SizedBox(width: 3),
-                          Text(
-                            lang.t('b2bVerified'),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.blue.withValues(alpha: 0.8),
-                            ),
-                          ),
-                        ],
+                      const Icon(
+                        Icons.verified,
+                        size: 13,
+                        color: AppColors.verifiedBlue,
                       ),
                   ],
                 ),
@@ -1333,7 +1326,7 @@ Icons.palette_outlined,
     );
   }
 
-  Widget _buildRegionalArtisanCard(ArtisanProfile artisan, LanguageProvider lang) {
+  Widget _buildRegionalArtisanCard(ArtisanProfile artisan, LanguageProvider lang, {int index = 0}) {
     final fallbackAsset = ArtisanImageHelper.getAssetForArtisan(
       name: artisan.name,
       craftType: artisan.craftSpecialization,
@@ -1353,7 +1346,7 @@ Icons.palette_outlined,
       child: Container(
         width: 160,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.cardColors[(index + 2) % AppColors.cardColors.length],
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.brown.withValues(alpha: 0.08)),
           boxShadow: [

@@ -1,29 +1,23 @@
 import base64
-import json
 import logging
-import os
 import time
 import uuid
-from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 
-import httpx
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from fastapi import Depends
 
 from app.core.config import settings
+from app.core.database import get_db
+from app.core.storage import save_upload
+from app.models import Product, Store
 
-logger = logging.getLogger("hastkala.api.products")
+logger = logging.getLogger("rackai.api.products")
 
 router = APIRouter(prefix="/api/products", tags=["Products"])
-
-DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
-PRODUCTS_FILE = DATA_DIR / "products.json"
-UPLOADS_DIR = DATA_DIR / "uploads"
-
-# Ensure data directories exist
-DATA_DIR.mkdir(parents=True, exist_ok=True)
-UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 class ProductCreatePayload(BaseModel):
@@ -49,116 +43,97 @@ class ProductCreatePayload(BaseModel):
     is_published: Optional[bool] = True
 
 
-def _load_products() -> List[Dict[str, Any]]:
-    if not PRODUCTS_FILE.exists():
-        return []
-    try:
-        with open(PRODUCTS_FILE, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else []
-    except Exception as e:
-        logger.error(f"Failed to read products file: {e}")
-        return []
+def _product_to_dict(p: Product) -> dict:
+    image_urls = p.image_urls or []
+    return {
+        "id": p.id,
+        "name": p.name,
+        "price": float(p.price or 0),
+        "original_price": float(p.original_price or p.price or 0),
+        "category": p.category or "Handcrafted",
+        "craft": p.craft_type or "",
+        "material": p.material or "",
+        "color": p.color or "",
+        "artisan_name": p.artisan_name or "Artisan",
+        "artisan_id": p.artisan_id or "",
+        "store_id": p.store_id or "",
+        "location": p.location or "India",
+        "description": p.description or "",
+        "craft_story": p.craft_story or "",
+        "making_time": p.making_time or "",
+        "tags": p.tags or [],
+        "image_url": image_urls[0] if image_urls else "",
+        "stock": p.stock_quantity or 0,
+        "is_published": p.is_published,
+        "status": p.status,
+        "visibility": p.visibility,
+        "created_at": p.created_at.strftime("%Y-%m-%dT%H:%M:%SZ") if p.created_at else None,
+    }
 
 
-def _save_products(products: List[Dict[str, Any]]) -> None:
-    try:
-        with open(PRODUCTS_FILE, "w", encoding="utf-8") as f:
-            json.dump(products, f, indent=2, ensure_ascii=False)
-    except Exception as e:
-        logger.error(f"Failed to save products file: {e}")
+def _resolve_artisan_store(db: Session, artisan_id: str, store_id: str):
+    from app.models import Artisan
 
-
-def _upload_to_supabase_storage(filename: str, file_bytes: bytes, content_type: str = "image/jpeg") -> Optional[str]:
-    url = settings.SUPABASE_URL
-    key = settings.SUPABASE_SECRET_KEY
-    if not url or not key:
-        return None
-
-    try:
-        storage_url = f"{url}/storage/v1/object/products/{filename}"
-        headers = {
-            "Authorization": f"Bearer {key}",
-            "apikey": key,
-            "Content-Type": content_type,
-            "x-upsert": "true",
-        }
-        with httpx.Client(timeout=6.0) as client:
-            resp = client.post(storage_url, headers=headers, content=file_bytes)
-            if resp.status_code in (200, 201):
-                public_url = f"{url}/storage/v1/object/public/products/{filename}"
-                logger.info(f"Uploaded product image to Supabase Storage: {public_url}")
-                return public_url
-            else:
-                logger.warning(f"Supabase storage upload returned status {resp.status_code}: {resp.text}")
-    except Exception as e:
-        logger.warning(f"Failed to upload to Supabase Storage: {e}")
-    return None
+    artisan = db.get(Artisan, artisan_id) if artisan_id else None
+    store = db.get(Store, store_id) if store_id else None
+    if store is None and artisan is not None and artisan.stores:
+        store = artisan.stores[0]
+    return artisan, store
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_product(payload: ProductCreatePayload):
+def create_product(payload: ProductCreatePayload, db: Session = Depends(get_db)):
     product_id = payload.id or f"prod_{int(time.time())}_{uuid.uuid4().hex[:6]}"
     final_image_url = payload.image_url or ""
 
-    # Process image if provided as base64
     if payload.image_base64 and len(payload.image_base64) > 50:
         try:
             b64_str = payload.image_base64
             if "," in b64_str:
                 b64_str = b64_str.split(",", 1)[1]
             image_bytes = base64.b64decode(b64_str)
-
-            # 1. Save local backup file
             image_filename = f"{product_id}.jpg"
-            local_path = UPLOADS_DIR / image_filename
-            with open(local_path, "wb") as img_file:
-                img_file.write(image_bytes)
-
-            # 2. Upload to Supabase Storage for permanent cloud URL
-            supabase_url = _upload_to_supabase_storage(image_filename, image_bytes)
-            if supabase_url:
-                final_image_url = supabase_url
-            else:
-                # Fallback to server-hosted static URL (absolute once PUBLIC_BASE_URL is set)
-                relative = f"/uploads/{image_filename}"
-                final_image_url = f"{settings.base_url}{relative}" if settings.base_url else relative
+            # Saves under backend/uploads/products/ with UUID name; returns /uploads/products/...
+            final_image_url = save_upload(
+                image_bytes, image_filename, subfolder="products", content_type="image/jpeg"
+            )
+        except ValueError as ve:
+            logger.warning(f"Product image rejected: {ve}")
         except Exception as e:
             logger.error(f"Failed to process product image: {e}")
 
-    product_dict = {
-        "id": product_id,
-        "name": payload.name,
-        "price": payload.price,
-        "original_price": payload.original_price or payload.price,
-        "category": payload.category or "Handcrafted",
-        "craft": payload.craft or "",
-        "material": payload.material or "",
-        "color": payload.color or "",
-        "artisan_name": payload.artisan_name or "Artisan",
-        "artisan_id": payload.artisan_id or "ap_1",
-        "store_id": payload.store_id or "st_1",
-        "location": payload.location or "India",
-        "description": payload.description or "",
-        "craft_story": payload.craft_story or "",
-        "making_time": payload.making_time or "",
-        "tags": payload.tags or [],
-        "image_url": final_image_url,
-        "stock": payload.stock or 10,
-        "is_published": payload.is_published,
-        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    }
+    artisan, store = _resolve_artisan_store(db, payload.artisan_id or "", payload.store_id or "")
 
-    products = _load_products()
-    # Replace if existing with same id, else prepend
-    idx = next((i for i, p in enumerate(products) if p.get("id") == product_id), -1)
-    if idx >= 0:
-        products[idx] = product_dict
-    else:
-        products.insert(0, product_dict)
+    product = db.get(Product, product_id)
+    if product is None:
+        product = Product(id=product_id)
+        db.add(product)
 
-    _save_products(products)
-    logger.info(f"Product '{payload.name}' (id: {product_id}) saved successfully! Image: {final_image_url}")
+    product.name = payload.name
+    product.price = payload.price
+    product.original_price = payload.original_price or payload.price
+    product.category = payload.category or "Handcrafted"
+    product.craft_type = payload.craft or ""
+    product.material = payload.material or ""
+    product.color = payload.color or ""
+    product.artisan_name = payload.artisan_name or "Artisan"
+    product.artisan_id = artisan.id if artisan else None
+    product.store_id = store.id if store else None
+    product.location = payload.location or "India"
+    product.description = payload.description or ""
+    product.craft_story = payload.craft_story or ""
+    product.making_time = payload.making_time or ""
+    product.tags = payload.tags or []
+    product.image_urls = [final_image_url] if final_image_url else []
+    product.stock_quantity = payload.stock or 10
+    product.is_published = payload.is_published if payload.is_published is not None else True
+    product.status = "approved"
+    product.visibility = "public"
+
+    db.commit()
+    db.refresh(product)
+    product_dict = _product_to_dict(product)
+    logger.info(f"Product '{payload.name}' (id: {product_id}) saved successfully!")
 
     return {
         "success": True,
@@ -168,21 +143,77 @@ def create_product(payload: ProductCreatePayload):
 
 
 @router.get("")
-def list_products(store_id: Optional[str] = None):
-    products = _load_products()
+def list_products(
+    store_id: Optional[str] = None,
+    status_filter: Optional[str] = Query(None, alias="status"),
+    visibility: Optional[str] = None,
+    category: Optional[str] = None,
+    craft_type: Optional[str] = None,
+    material: Optional[str] = None,
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
+    search: Optional[str] = None,
+    limit: int = 50,
+    db: Session = Depends(get_db),
+):
+    q = select(Product)
     if store_id:
-        products = [p for p in products if p.get("store_id") == store_id]
+        q = q.where(Product.store_id == store_id)
+    if status_filter:
+        q = q.where(Product.status == status_filter)
+    if visibility:
+        q = q.where(Product.visibility == visibility)
+    if category:
+        q = q.where(Product.category == category)
+    if craft_type:
+        q = q.where(Product.craft_type.ilike(f"%{craft_type}%"))
+    if material:
+        q = q.where(Product.material.ilike(f"%{material}%"))
+    if min_price is not None:
+        q = q.where(Product.price >= min_price)
+    if max_price is not None:
+        q = q.where(Product.price <= max_price)
+    if search:
+        like = f"%{search}%"
+        q = q.where(
+            Product.name.ilike(like)
+            | Product.description.ilike(like)
+            | Product.craft_type.ilike(like)
+        )
+    q = q.order_by(Product.created_at.desc()).limit(limit)
+    products = db.scalars(q).all()
     return {
         "success": True,
         "count": len(products),
-        "products": products,
+        "products": [_product_to_dict(p) for p in products],
     }
 
 
+@router.get("/categories")
+def list_categories(db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(Product.category)
+        .where(Product.status == "approved", Product.visibility == "public")
+        .distinct()
+    ).all()
+    cats = sorted({c for c in rows if c})
+    return {"success": True, "categories": cats}
+
+
+@router.get("/craft-types")
+def list_craft_types(db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(Product.craft_type)
+        .where(Product.status == "approved", Product.visibility == "public")
+        .distinct()
+    ).all()
+    types = sorted({c for c in rows if c})
+    return {"success": True, "craft_types": types}
+
+
 @router.get("/{product_id}")
-def get_product(product_id: str):
-    products = _load_products()
-    for p in products:
-        if p.get("id") == product_id:
-            return {"success": True, "product": p}
-    raise HTTPException(status_code=404, detail="Product not found")
+def get_product(product_id: str, db: Session = Depends(get_db)):
+    product = db.get(Product, product_id)
+    if product is None:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return {"success": True, "product": _product_to_dict(product)}

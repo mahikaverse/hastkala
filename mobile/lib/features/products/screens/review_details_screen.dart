@@ -242,39 +242,41 @@ class _ReviewDetailsScreenState extends State<ReviewDetailsScreen> {
                     controller: _quantityCtrl,
                     onTap: () => _showEditSheet(title: 'Quantity', controller: _quantityCtrl),
                   ),
-                  _buildFieldCard(
-                    label: 'Making Time',
-                    controller: _makingTimeCtrl,
-                    onTap: () => _showEditSheet(title: 'Making Time', controller: _makingTimeCtrl),
-                  ),
-                  const SizedBox(height: AppDimensions.xxl),
-                  _buildGroupLabel('Story'),
-                  const SizedBox(height: AppDimensions.md),
-                  _buildFieldCard(
-                    label: 'Making Process',
-                    controller: _makingProcessCtrl,
-                    multiline: true,
-                    onTap: () => _showEditSheet(
-                      title: 'Making Process',
+                  if (widget.draft.isHandmade) ...[
+                    _buildFieldCard(
+                      label: 'Making Time',
+                      controller: _makingTimeCtrl,
+                      onTap: () => _showEditSheet(title: 'Making Time', controller: _makingTimeCtrl),
+                    ),
+                    const SizedBox(height: AppDimensions.xxl),
+                    _buildGroupLabel('Story'),
+                    const SizedBox(height: AppDimensions.md),
+                    _buildFieldCard(
+                      label: 'Making Process',
                       controller: _makingProcessCtrl,
                       multiline: true,
+                      onTap: () => _showEditSheet(
+                        title: 'Making Process',
+                        controller: _makingProcessCtrl,
+                        multiline: true,
+                      ),
                     ),
-                  ),
-                  _buildFieldCard(
-                    label: 'Location',
-                    controller: _locationCtrl,
-                    onTap: () => _showEditSheet(title: 'Location', controller: _locationCtrl),
-                  ),
-                  _buildFieldCard(
-                    label: 'Craft Story',
-                    controller: _craftStoryCtrl,
-                    multiline: true,
-                    onTap: () => _showEditSheet(
-                      title: 'Craft Story',
+                    _buildFieldCard(
+                      label: 'Location',
+                      controller: _locationCtrl,
+                      onTap: () => _showEditSheet(title: 'Location', controller: _locationCtrl),
+                    ),
+                    _buildFieldCard(
+                      label: 'Craft Story',
                       controller: _craftStoryCtrl,
                       multiline: true,
+                      onTap: () => _showEditSheet(
+                        title: 'Craft Story',
+                        controller: _craftStoryCtrl,
+                        multiline: true,
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: AppDimensions.xxl),
                 ],
               ),

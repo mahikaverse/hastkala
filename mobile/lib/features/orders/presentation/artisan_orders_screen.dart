@@ -4,18 +4,20 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/localization/language_provider.dart';
 import '../../../core/models/product_model.dart';
-import '../../../core/widgets/hastkala_bottom_nav.dart';
+import '../../../core/widgets/rackai_bottom_nav.dart';
 
 class ArtisanOrdersScreen extends StatelessWidget {
   const ArtisanOrdersScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final lang = LanguageProvider.of(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Orders', style: AppTextStyles.headlineSmall.copyWith(color: AppColors.cream)),
+        title: Text(lang.t('navOrders'), style: AppTextStyles.headlineSmall.copyWith(color: AppColors.cream)),
         backgroundColor: AppColors.brown,
         foregroundColor: AppColors.cream,
         leading: IconButton(
@@ -25,51 +27,51 @@ class ArtisanOrdersScreen extends StatelessWidget {
       ),
       body: Column(
         children: [
-          _buildSummary(),
-          _buildFilters(),
-          Expanded(child: _buildOrderList(context)),
+          _buildSummary(lang),
+          _buildFilters(lang),
+          Expanded(child: _buildOrderList(context, lang)),
         ],
       ),
       bottomNavigationBar: _buildBottomNav(context),
     );
   }
 
-  Widget _buildSummary() {
+  Widget _buildSummary(LanguageProvider lang) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppDimensions.lg, AppDimensions.lg, AppDimensions.lg, 0),
       child: Row(
         children: [
-          _statCard('8', 'Pending', AppColors.mustardGold),
+          _statCard('8', lang.t('pending'), AppColors.umbra, AppColors.penna),
           const SizedBox(width: AppDimensions.md),
-          _statCard('5', 'Processing', AppColors.terracotta),
+          _statCard('5', lang.t('processing'), AppColors.umbra, AppColors.hudson),
           const SizedBox(width: AppDimensions.md),
-          _statCard('35', 'Completed', AppColors.oliveGreen),
+          _statCard('35', lang.t('completed'), AppColors.umbra, AppColors.countryRubble),
         ],
       ),
     );
   }
 
-  Widget _statCard(String value, String label, Color color) {
+  Widget _statCard(String value, String label, Color textColor, Color cardBg) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(AppDimensions.md),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: cardBg,
           borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 1))],
         ),
         child: Column(
           children: [
-            Text(value, style: AppTextStyles.headlineSmall.copyWith(color: color)),
-            Text(label, style: AppTextStyles.labelSmall.copyWith(color: AppColors.textSecondary)),
+            Text(value, style: AppTextStyles.headlineSmall.copyWith(color: textColor, fontWeight: FontWeight.bold)),
+            Text(label, style: AppTextStyles.labelSmall.copyWith(color: AppColors.umbra.withValues(alpha: 0.75))),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildFilters() {
-    final filters = ['All', 'New', 'Packed', 'Shipped', 'Completed'];
+  Widget _buildFilters(LanguageProvider lang) {
+    final filters = [lang.t('all'), lang.t('newOrder'), lang.t('packed'), lang.t('shipped'), lang.t('completed')];
     return SizedBox(
       height: 42,
       child: ListView.separated(
@@ -93,7 +95,7 @@ class ArtisanOrdersScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildOrderList(BuildContext context) {
+  Widget _buildOrderList(BuildContext context, LanguageProvider lang) {
     final orders = [
       _OrderItem('#HK12568', MockProducts.all[0], 2, 2598, 'Ananya Sharma', 'New Order'),
       _OrderItem('#HK12572', MockProducts.all[1], 4, 3596, 'Priya Patel', 'Packed'),
@@ -101,17 +103,17 @@ class ArtisanOrdersScreen extends StatelessWidget {
     return ListView.builder(
       padding: const EdgeInsets.all(AppDimensions.lg),
       itemCount: orders.length,
-      itemBuilder: (context, i) => _buildOrderCard(context, orders[i]),
+      itemBuilder: (context, i) => _buildOrderCard(context, orders[i], lang, index: i),
     );
   }
 
-  Widget _buildOrderCard(BuildContext context, _OrderItem order) {
+  Widget _buildOrderCard(BuildContext context, _OrderItem order, LanguageProvider lang, {int index = 0}) {
     final isNew = order.status == 'New Order';
     return Container(
       margin: const EdgeInsets.only(bottom: AppDimensions.md),
       padding: const EdgeInsets.all(AppDimensions.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.cardColors[index % AppColors.cardColors.length],
         borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 1))],
       ),
@@ -168,14 +170,16 @@ class ArtisanOrdersScreen extends StatelessWidget {
           const SizedBox(height: AppDimensions.md),
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton(
+            child: ElevatedButton(
               onPressed: () => _showOrderDetails(context, order),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.terracotta),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.umbra,
+                foregroundColor: AppColors.frenchPorcelain,
                 padding: const EdgeInsets.symmetric(vertical: AppDimensions.sm),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusSM)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusFull)),
+                elevation: 0,
               ),
-              child: Text('View Order', style: AppTextStyles.buttonMedium.copyWith(color: AppColors.terracotta)),
+              child: Text(lang.t('viewOrder'), style: AppTextStyles.buttonMedium.copyWith(color: AppColors.frenchPorcelain)),
             ),
           ),
         ],
@@ -256,7 +260,7 @@ class ArtisanOrdersScreen extends StatelessWidget {
   }
 
   Widget _buildBottomNav(BuildContext context) {
-    return HastKalaBottomNavigation(
+    return RackAIBottomNavigation(
       currentIndex: 3,
       onTap: (i) {
         final routes = [
@@ -270,7 +274,7 @@ class ArtisanOrdersScreen extends StatelessWidget {
           Navigator.pushReplacementNamed(context, routes[i]!);
         }
       },
-      items: HastKalaNavItems.artisanLegacy(context),
+      items: RackAINavItems.artisanLegacy(context),
     );
   }
 }

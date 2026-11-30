@@ -7,7 +7,7 @@ import '../../app/theme/app_text_styles.dart';
 
 /// A reusable, design-system-aware text field.
 ///
-/// Provides consistent styling with the HastKala design system,
+/// Provides consistent styling with the RackAI design system,
 /// supporting labels, hints, validation, and optional icons.
 class AppTextField extends StatelessWidget {
   const AppTextField({

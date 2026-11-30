@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/helpers/craft_image_helper.dart';
+import '../../../core/helpers/responsive.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/marketplace_product.dart';
 import '../services/b2b_service.dart';
@@ -88,13 +90,13 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F0),
+      backgroundColor: AppColors.frenchPorcelain,
       body: SafeArea(
         child: Column(
           children: [
             // Search + filter header
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: EdgeInsets.fromLTRB(context.hPadding, 12, context.hPadding, 0),
               child: Row(
                 children: [
                   Expanded(
@@ -161,7 +163,7 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
             if (_showFilters)
               Flexible(
                 child: Container(
-                  margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  margin: EdgeInsets.fromLTRB(context.hPadding, 10, context.hPadding, 0),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -338,7 +340,7 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
 
             // Results count
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+              padding: EdgeInsets.fromLTRB(context.hPadding, 14, context.hPadding, 4),
               child: Row(
                 children: [
                   Text(
@@ -355,8 +357,17 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
             // Product grid
             Expanded(
               child: _isLoading
-                  ? const Center(
-                      child: CircularProgressIndicator(color: AppColors.terracotta),
+                  ? GridView.builder(
+                      padding: EdgeInsets.fromLTRB(context.hPadding, 8, context.hPadding, 16),
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 220,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        childAspectRatio: 0.72,
+                      ),
+                      itemCount: 6,
+                      itemBuilder: (context, index) => const SkeletonProductCard(),
                     )
                   : _products.isEmpty
                       ? Center(
@@ -392,9 +403,9 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
                           onRefresh: _searchProducts,
                           color: AppColors.terracotta,
                           child: GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
+                            padding: EdgeInsets.fromLTRB(context.hPadding, 8, context.hPadding, 16),
+                            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 220,
                               crossAxisSpacing: 12,
                               mainAxisSpacing: 12,
                               childAspectRatio: 0.72,
@@ -402,7 +413,7 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
                             itemCount: _products.length,
                             itemBuilder: (context, index) {
                               final product = _products[index];
-                              return _buildProductCard(product);
+                              return _buildProductCard(product, index: index);
                             },
                           ),
                         ),
@@ -443,7 +454,7 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
     );
   }
 
-  Widget _buildProductCard(MarketplaceProduct product) {
+  Widget _buildProductCard(MarketplaceProduct product, {int index = 0}) {
     final lang = LanguageProvider.of(context);
     return GestureDetector(
       onTap: () {
@@ -456,7 +467,7 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.cardColors[index % AppColors.cardColors.length],
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: AppColors.brown.withValues(alpha: 0.08),
@@ -470,7 +481,7 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
               child: Container(
                 width: double.infinity,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFF7EFE2),
+                  color: AppColors.frenchPorcelain,
                   borderRadius: BorderRadius.vertical(
                     top: Radius.circular(14),
                   ),
@@ -498,17 +509,11 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
                               width: double.infinity,
                               loadingBuilder: (context, child, loadingProgress) {
                                 if (loadingProgress == null) return child;
-                                return Container(
-                                  color: const Color(0xFFF7EFE2),
-                                  child: Center(
-                                    child: SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: AppColors.terracotta.withValues(alpha: 0.4),
-                                      ),
-                                    ),
+                                return const Shimmer(
+                                  child: SkeletonBox(
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    radius: 0,
                                   ),
                                 );
                               },
@@ -517,7 +522,7 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
                                 fit: BoxFit.cover,
                                 width: double.infinity,
                                 errorBuilder: (_, __, ___) => Container(
-                                  color: const Color(0xFFF7EFE2),
+                                  color: AppColors.frenchPorcelain,
                                   child: const Center(
                                     child: Icon(Icons.palette_outlined, size: 32, color: AppColors.terracotta),
                                   ),
@@ -529,7 +534,7 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
                               fit: BoxFit.cover,
                               width: double.infinity,
                               errorBuilder: (_, __, ___) => Container(
-                                color: const Color(0xFFF7EFE2),
+                                color: AppColors.frenchPorcelain,
                                 child: const Center(
                                   child: Icon(Icons.palette_outlined, size: 32, color: AppColors.terracotta),
                                 ),

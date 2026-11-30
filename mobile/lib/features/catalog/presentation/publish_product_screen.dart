@@ -56,7 +56,7 @@ class PublishProductScreen extends StatelessWidget {
         const SizedBox(height: AppDimensions.lg),
         Text('Your craft is ready for the market \uD83C\uDF89', style: AppTextStyles.headlineMedium, textAlign: TextAlign.center),
         const SizedBox(height: AppDimensions.sm),
-        Text('HastKala AI helped create your listing.', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary), textAlign: TextAlign.center),
+        Text('RackAI AI helped create your listing.', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary), textAlign: TextAlign.center),
       ],
     );
   }

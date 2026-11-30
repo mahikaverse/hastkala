@@ -207,7 +207,7 @@ class _ExploreArtisansScreenState extends State<ExploreArtisansScreen> {
                           maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                       if (store.isVerified)
-                        const Icon(Icons.verified, size: 16, color: AppColors.oliveGreen),
+                        const Icon(Icons.verified, size: 16, color: AppColors.verifiedBlue),
                     ],
                   ),
                   const SizedBox(height: 2),

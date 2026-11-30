@@ -26,26 +26,33 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
   final DataService _data = DataService();
   final TextEditingController _messageController = TextEditingController();
 
-  // ─── Dual-language state ──────────────────────────────────────────
+  // ─── Multilingual state (Supports all 7 languages) ────────────────
   String _selectedLanguage = 'en';
-  String? _englishMessage;
-  String? _hindiMessage;
-  bool _isGeneratingEn = false;
-  bool _isGeneratingHi = false;
-  String? _errorEn;
-  String? _errorHi;
+  bool _initializedLang = false;
+  final Map<String, String> _messages = {};
+  final Set<String> _generatingLangs = {};
+  final Map<String, String?> _errors = {};
 
   MarketplaceProduct? get _product => _data.getProduct(widget.productId);
 
   // Computed: current language's state
-  bool get _isGenerating => _selectedLanguage == 'en' ? _isGeneratingEn : _isGeneratingHi;
-  String? get _errorMessage => _selectedLanguage == 'en' ? _errorEn : _errorHi;
-  bool get _hasCurrentMessage => (_selectedLanguage == 'en' ? _englishMessage : _hindiMessage) != null;
+  bool get _isGenerating => _generatingLangs.contains(_selectedLanguage);
+  String? get _errorMessage => _errors[_selectedLanguage];
+  bool get _hasCurrentMessage => (_messages[_selectedLanguage] ?? '').trim().isNotEmpty;
 
   @override
   void initState() {
     super.initState();
     _messageController.addListener(_onTextChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initializedLang) {
+      _selectedLanguage = LanguageProvider.of(context).langCode;
+      _initializedLang = true;
+    }
   }
 
   @override
@@ -56,37 +63,34 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
   }
 
   void _onTextChanged() {
-    // Save edits back to the cache for current language
     final text = _messageController.text;
-    if (_selectedLanguage == 'en') {
-      _englishMessage = text.isEmpty ? null : text;
+    if (text.isNotEmpty) {
+      _messages[_selectedLanguage] = text;
     } else {
-      _hindiMessage = text.isEmpty ? null : text;
+      _messages.remove(_selectedLanguage);
     }
   }
 
   void _switchLanguage(String lang) {
     if (_selectedLanguage == lang) return;
-    // Save current controller text to current language cache before switching
     _saveCurrentToCache();
     setState(() {
       _selectedLanguage = lang;
     });
-    // Load new language's cached message into controller
     _syncControllerFromCache();
   }
 
   void _saveCurrentToCache() {
     final text = _messageController.text.trim();
-    if (_selectedLanguage == 'en') {
-      _englishMessage = text.isEmpty ? null : text;
+    if (text.isNotEmpty) {
+      _messages[_selectedLanguage] = text;
     } else {
-      _hindiMessage = text.isEmpty ? null : text;
+      _messages.remove(_selectedLanguage);
     }
   }
 
   void _syncControllerFromCache() {
-    final cached = _selectedLanguage == 'en' ? _englishMessage : _hindiMessage;
+    final cached = _messages[_selectedLanguage];
     if (cached != null && _messageController.text != cached) {
       _messageController.text = cached;
     } else if (cached == null && _messageController.text.isNotEmpty) {
@@ -110,15 +114,11 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
     final product = _product;
     if (product == null) return;
 
-    // Clear error for current language
+    final langCode = _selectedLanguage;
+
     setState(() {
-      if (_selectedLanguage == 'en') {
-        _isGeneratingEn = true;
-        _errorEn = null;
-      } else {
-        _isGeneratingHi = true;
-        _errorHi = null;
-      }
+      _generatingLangs.add(langCode);
+      _errors[langCode] = null;
     });
 
     final payload = {
@@ -129,7 +129,7 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
       'price': product.effectivePrice,
       'category': product.category.isNotEmpty ? product.category : null,
       'tags': product.tags.isNotEmpty ? product.tags : null,
-      'language': _selectedLanguage,
+      'language': langCode,
       'artisan_name': _data.stores.isNotEmpty ? _data.stores.first.name : null,
       'location': _data.stores.isNotEmpty ? _data.stores.first.location : null,
     };
@@ -139,33 +139,21 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
       message = await _callBackend(payload);
     } catch (_) {}
 
-    message ??= await _callGroqDirect(payload);
+    message ??= await _callGroqDirect(payload, langCode);
 
     if (!mounted) return;
 
     if (message != null && message.isNotEmpty) {
       setState(() {
-        if (_selectedLanguage == 'en') {
-          _englishMessage = message!;
-          _isGeneratingEn = false;
-        } else {
-          _hindiMessage = message!;
-          _isGeneratingHi = false;
-        }
+        _messages[langCode] = message!;
+        _generatingLangs.remove(langCode);
       });
       _syncControllerFromCache();
     } else {
       setState(() {
-        final err = _selectedLanguage == 'hi'
-            ? 'मैसेज नहीं बन पाया। फिर से कोशिश करो।'
-            : 'Could not generate message. Please try again.';
-        if (_selectedLanguage == 'en') {
-          _errorEn = err;
-          _isGeneratingEn = false;
-        } else {
-          _errorHi = err;
-          _isGeneratingHi = false;
-        }
+        final langProvider = LanguageProvider.of(context);
+        _errors[langCode] = langProvider.t('messageGenerationFailed');
+        _generatingLangs.remove(langCode);
       });
     }
   }
@@ -187,13 +175,10 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
     return null;
   }
 
-  Future<String?> _callGroqDirect(Map<String, dynamic> payload) async {
+  Future<String?> _callGroqDirect(Map<String, dynamic> payload, String langCode) async {
     final apiKey = ApiConfig.groqApiKey;
     if (apiKey.isEmpty) return null;
 
-    final isHindi = payload['language'] == 'hi';
-
-    // Step 1: Generate marketing message in English (reliable)
     final enPrompt = _buildPromptEn(payload);
     String? enMessage;
     try {
@@ -221,27 +206,25 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
 
     if (enMessage == null || enMessage.isEmpty) return null;
 
-    // If English requested, verify it's actually English (not Hindi)
-    if (!isHindi) {
-      if (_hasDevanagari(enMessage)) {
-        enMessage = await _translateMessage(enMessage,
-            'Translate the following Hindi marketing message to natural English. Keep emojis in the same positions. Return ONLY the English translation. Do NOT add explanations.');
-      }
+    if (langCode == 'en') {
       return enMessage;
     }
 
-    // Step 2: Hindi requested — translate the English message to Hindi
-    final hiMessage = await _translateMessage(enMessage,
-        'You are a professional Hindi translator. Translate the given English marketing message to natural, fluent conversational Hindi. Use Devanagari script only. Keep emojis in the same positions. Do NOT add any English words in the output. Return ONLY the Hindi translation.');
+    const langMeta = {
+      'hi': ('Hindi', 'Devanagari'),
+      'mr': ('Marathi', 'Devanagari'),
+      'gu': ('Gujarati', 'Gujarati'),
+      'te': ('Telugu', 'Telugu'),
+      'ta': ('Tamil', 'Tamil'),
+      'pa': ('Punjabi', 'Gurmukhi'),
+    };
 
-    return hiMessage ?? enMessage;
-  }
+    final (targetName, scriptName) = langMeta[langCode] ?? ('Hindi', 'Devanagari');
+    final systemPrompt =
+        'You are a professional $targetName translator. Translate the given English marketing message to natural, fluent conversational $targetName. Use $scriptName script only. Keep emojis in the same positions. Do NOT include any English or other script words. Return ONLY the translation.';
 
-  bool _hasDevanagari(String text) {
-    for (final rune in text.runes) {
-      if (rune >= 0x0900 && rune <= 0x097F) return true;
-    }
-    return false;
+    final translated = await _translateMessage(enMessage, systemPrompt);
+    return translated ?? enMessage;
   }
 
   Future<String?> _translateMessage(String text, String systemPrompt) async {
@@ -318,13 +301,13 @@ Tags: $tags''';
     }
   }
 
-  void _copyMessage() {
+  void _copyMessage(LanguageProvider lang) {
     final text = _fullShareText;
     if (text.trim().isEmpty) return;
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(_selectedLanguage == 'hi' ? '✅ संदेश कॉपी हो गया!' : '✅ Message copied!'),
+        content: Text('✅ ${lang.t('messageCopied')}'),
         backgroundColor: AppColors.oliveGreen,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -352,7 +335,7 @@ Tags: $tags''';
         appBar: AppBar(
           backgroundColor: AppColors.brown,
           foregroundColor: AppColors.cream,
-          title: Text('Share Everywhere', style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
+          title: Text(lang.t('shareEverywhere'), style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
         ),
         body: Center(
           child: Column(
@@ -373,7 +356,7 @@ Tags: $tags''';
         backgroundColor: AppColors.brown,
         foregroundColor: AppColors.cream,
         title: Text(
-          _selectedLanguage == 'hi' ? 'हर जगह शेयर करो' : 'Share Everywhere',
+          lang.t('shareEverywhere'),
           style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream),
         ),
         centerTitle: true,
@@ -385,18 +368,18 @@ Tags: $tags''';
           children: [
             _buildProductPreview(product),
             const SizedBox(height: AppDimensions.lg),
-            _buildLanguageSelector(),
+            _buildLanguageSelector(lang),
             const SizedBox(height: AppDimensions.lg),
-            _buildGenerateButton(),
+            _buildGenerateButton(lang),
             const SizedBox(height: AppDimensions.lg),
-            if (_isGenerating) _buildLoadingState(),
+            if (_isGenerating) _buildLoadingState(lang),
             if (_errorMessage != null && !_isGenerating) _buildErrorState(),
             if (_hasCurrentMessage && !_isGenerating) ...[
-              _buildMessageEditor(),
+              _buildMessageEditor(lang),
               const SizedBox(height: AppDimensions.lg),
-              _buildShareActions(),
+              _buildShareActions(lang),
             ],
-            if (!_hasCurrentMessage && !_isGenerating && _errorMessage == null) _buildEmptyState(),
+            if (!_hasCurrentMessage && !_isGenerating && _errorMessage == null) _buildEmptyState(lang),
           ],
         ),
       ),
@@ -444,58 +427,46 @@ Tags: $tags''';
     );
   }
 
-  Widget _buildLanguageSelector() {
+  Widget _buildLanguageSelector(LanguageProvider lang) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          _selectedLanguage == 'hi' ? 'भाषा चुनो' : 'Select Language',
+          lang.t('selectLanguage'),
           style: AppTextStyles.titleSmall.copyWith(fontWeight: FontWeight.bold, color: AppColors.charcoal),
         ),
         const SizedBox(height: AppDimensions.sm),
-        Row(
-          children: [
-            Expanded(
-              child: GestureDetector(
-                onTap: () => _switchLanguage('en'),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: _selectedLanguage == 'en' ? AppColors.terracotta : AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-                    border: Border.all(color: _selectedLanguage == 'en' ? AppColors.terracotta : AppColors.borderLight),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: LanguageProvider.supportedLanguages.map((l) {
+              final isSelected = _selectedLanguage == l.code;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8.0),
+                child: ChoiceChip(
+                  label: Text('${l.name} (${l.nativeName})'),
+                  selected: isSelected,
+                  onSelected: (_) => _switchLanguage(l.code),
+                  selectedColor: AppColors.terracotta,
+                  backgroundColor: AppColors.surface,
+                  labelStyle: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: isSelected ? Colors.white : AppColors.charcoal,
                   ),
-                  child: Center(child: Text('English', style: TextStyle(fontWeight: FontWeight.w600, color: _selectedLanguage == 'en' ? Colors.white : AppColors.charcoal))),
                 ),
-              ),
-            ),
-            const SizedBox(width: AppDimensions.sm),
-            Expanded(
-              child: GestureDetector(
-                onTap: () => _switchLanguage('hi'),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: _selectedLanguage == 'hi' ? AppColors.terracotta : AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-                    border: Border.all(color: _selectedLanguage == 'hi' ? AppColors.terracotta : AppColors.borderLight),
-                  ),
-                  child: Center(child: Text('हिन्दी', style: TextStyle(fontWeight: FontWeight.w600, color: _selectedLanguage == 'hi' ? Colors.white : AppColors.charcoal))),
-                ),
-              ),
-            ),
-          ],
+              );
+            }).toList(),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildGenerateButton() {
-    final isHi = _selectedLanguage == 'hi';
+  Widget _buildGenerateButton(LanguageProvider lang) {
     final hasMsg = _hasCurrentMessage;
     final genLabel = hasMsg
-        ? (isHi ? '🔄 फिर से बनाओ' : '🔄 Regenerate')
-        : (isHi ? '✨ AI से बनाओ' : '✨ Generate with AI');
+        ? '🔄 ${lang.t('regenerate')}'
+        : '✨ ${lang.t('generateWithAi')}';
 
     return SizedBox(
       width: double.infinity,
@@ -516,7 +487,7 @@ Tags: $tags''';
     );
   }
 
-  Widget _buildLoadingState() {
+  Widget _buildLoadingState(LanguageProvider lang) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppDimensions.xl),
@@ -531,7 +502,7 @@ Tags: $tags''';
           const CircularProgressIndicator(color: AppColors.terracotta, strokeWidth: 2.5),
           const SizedBox(height: AppDimensions.md),
           Text(
-            _selectedLanguage == 'hi' ? 'AI आपके लिए आकर्षक मैसेज बना रहा है...' : 'AI is crafting your marketing message...',
+            lang.t('aiCraftingMessage'),
             style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
             textAlign: TextAlign.center,
           ),
@@ -560,8 +531,7 @@ Tags: $tags''';
     );
   }
 
-  Widget _buildEmptyState() {
-    final isHi = _selectedLanguage == 'hi';
+  Widget _buildEmptyState(LanguageProvider lang) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppDimensions.xl),
@@ -575,13 +545,13 @@ Tags: $tags''';
           Icon(Icons.campaign_rounded, size: 48, color: AppColors.terracotta.withValues(alpha: 0.4)),
           const SizedBox(height: AppDimensions.md),
           Text(
-            isHi ? 'अपने प्रोडक्ट का आकर्षक मैसेज बनवाओ\nऔर हर जगह शेयर करो!' : 'Generate an attractive marketing message\nfor your product and share it everywhere!',
+            lang.t('shareEverywhereDesc'),
             style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary, height: 1.5),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppDimensions.sm),
           Text(
-            isHi ? 'ऊपर "AI से बनाओ" दबाओ' : 'Tap "Generate with AI" above',
+            lang.t('tapGenerateWithAi'),
             style: AppTextStyles.bodySmall.copyWith(color: AppColors.terracotta, fontWeight: FontWeight.w600),
           ),
         ],
@@ -589,8 +559,7 @@ Tags: $tags''';
     );
   }
 
-  Widget _buildMessageEditor() {
-    final isHi = _selectedLanguage == 'hi';
+  Widget _buildMessageEditor(LanguageProvider lang) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -599,7 +568,7 @@ Tags: $tags''';
             const Icon(Icons.edit_note_rounded, color: AppColors.terracotta, size: 20),
             const SizedBox(width: 6),
             Text(
-              isHi ? 'आपका मैसेज' : 'Your Message',
+              lang.t('yourMessage'),
               style: AppTextStyles.titleSmall.copyWith(fontWeight: FontWeight.bold, color: AppColors.charcoal),
             ),
             const Spacer(),
@@ -619,7 +588,7 @@ Tags: $tags''';
             minLines: 5,
             style: AppTextStyles.bodyMedium.copyWith(height: 1.6),
             decoration: InputDecoration(
-              hintText: isHi ? 'यहाँ अपना मैसेज बदल सकते हो...' : 'Edit your message here...',
+              hintText: lang.t('editMessageHint'),
               hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary.withValues(alpha: 0.5)),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.all(14),
@@ -628,20 +597,19 @@ Tags: $tags''';
         ),
         const SizedBox(height: 6),
         Text(
-          isHi ? 'टिप: मैसेज में अपनी ज़रूरत के अनुसार बदलाव कर सकते हो' : 'Tip: You can edit the message to fit your needs',
+          lang.t('editMessageTip'),
           style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary, fontStyle: FontStyle.italic),
         ),
       ],
     );
   }
 
-  Widget _buildShareActions() {
-    final isHi = _selectedLanguage == 'hi';
+  Widget _buildShareActions(LanguageProvider lang) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          isHi ? 'शेयर करो' : 'Share Now',
+          lang.t('shareNow'),
           style: AppTextStyles.titleSmall.copyWith(fontWeight: FontWeight.bold, color: AppColors.charcoal),
         ),
         const SizedBox(height: AppDimensions.sm),
@@ -655,9 +623,9 @@ Tags: $tags''';
         const SizedBox(height: 10),
         Row(
           children: [
-            Expanded(child: _buildShareButton(icon: Icons.copy_rounded, label: isHi ? 'कॉपी' : 'Copy', color: AppColors.brown, onTap: _copyMessage)),
+            Expanded(child: _buildShareButton(icon: Icons.copy_rounded, label: lang.t('copy'), color: AppColors.brown, onTap: () => _copyMessage(lang))),
             const SizedBox(width: 10),
-            Expanded(child: _buildShareButton(icon: Icons.share_rounded, label: isHi ? 'और' : 'More', color: AppColors.charcoal, onTap: _shareNative)),
+            Expanded(child: _buildShareButton(icon: Icons.share_rounded, label: lang.t('more'), color: AppColors.charcoal, onTap: _shareNative)),
           ],
         ),
         const SizedBox(height: AppDimensions.lg),

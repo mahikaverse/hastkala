@@ -4,4 +4,6 @@ __pycache__/
 .env
 .env.local
 .env.production
+uploads/
+data/uploads/
 
