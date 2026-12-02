@@ -16,7 +16,7 @@ class ApiConfig {
   static String _envPort = '8000';
   static String _envMode = 'auto';
   static String _envProdUrl = '';
-  static String _envGroqApiKey = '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';
+  static String _envGroqApiKey = '';
   static String? _resolvedBaseUrl;
   static bool _initialized = false;
 

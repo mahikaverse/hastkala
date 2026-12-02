@@ -137,17 +137,16 @@ class _AIPriceAssistantScreenState extends State<AIPriceAssistantScreen> {
     final groqSuccess = await _fetchDirectGroqPricing();
     if (groqSuccess || !mounted) return;
 
-    // Smart craft-aware offline fallback (never blindly echoes exact MRP)
-    final isHandmade = widget.draft.productType != 'Ready-made';
-    final multiplier = isHandmade ? 1.12 : 1.06;
-    int sugg = _roundToStep(_expectedPrice * multiplier);
-    if (sugg == _expectedPrice) {
-      sugg = _roundToStep(_expectedPrice + 50);
-    }
-    final mMin = _roundToStep(_expectedPrice * 0.85);
-    final mMax = _roundToStep(sugg * 1.22);
-    final recMin = _roundToStep((_expectedPrice < sugg ? _expectedPrice : sugg * 0.92).toDouble());
-    final recMax = _roundToStep(sugg * 1.12);
+    // Smart category-aware offline fallback (never blindly echoes unrealistic MRP like 50000000000)
+    final baseline = _estimateCategoryBaseline();
+    final isRealisticExpected = _expectedPrice >= (baseline * 0.4) && _expectedPrice <= (baseline * 2.5);
+    final sugg = isRealisticExpected
+        ? _roundToStep(_expectedPrice * 0.3 + baseline * 0.7)
+        : baseline;
+    final mMin = _roundToStep(baseline * 0.75);
+    final mMax = _roundToStep(baseline * 1.45);
+    final recMin = _roundToStep(sugg * 0.9);
+    final recMax = _roundToStep(sugg * 1.15);
 
     _applyPricingResult(
       exp: _expectedPrice,
@@ -157,11 +156,23 @@ class _AIPriceAssistantScreenState extends State<AIPriceAssistantScreen> {
       recMax: recMax,
       sugg: sugg,
       compCount: 0,
-      reason: isHandmade
-          ? 'Handmade crafts carry higher heritage & artisan value. Pricing around ₹$sugg gives you a stronger margin while staying competitive.'
-          : 'Based on Indian retail craft market positioning, ₹$sugg offers a balanced margin and buyer appeal.',
+      reason: !isRealisticExpected && _expectedPrice > mMax
+          ? 'Your entered price (₹$_expectedPrice) is far above typical Indian market prices (₹$mMin–₹$mMax). Pricing around ₹$sugg is realistic for buyers.'
+          : 'Based on typical Indian market positioning (₹$mMin–₹$mMax), ₹$sugg gives you a competitive margin and strong buyer conversion.',
       sources: const [],
     );
+  }
+
+  int _estimateCategoryBaseline() {
+    final text = '${widget.draft.category ?? ''} ${widget.draft.craft ?? ''} ${widget.draft.material ?? ''} ${widget.draft.productName ?? ''}'.toLowerCase();
+    if (text.contains('saree') || text.contains('silk') || text.contains('banarasi') || text.contains('pashmina') || text.contains('lehenga')) return 2400;
+    if (text.contains('necklace') || text.contains('bridal') || text.contains('kundan') || text.contains('jewel') || text.contains('silver')) return 1800;
+    if (text.contains('brass') || text.contains('bronze') || text.contains('copper') || text.contains('metal') || text.contains('idol')) return 1450;
+    if (text.contains('wood') || text.contains('carv') || text.contains('teak') || text.contains('sheesham') || text.contains('clock')) return 1250;
+    if (text.contains('painting') || text.contains('madhubani') || text.contains('kalamkari') || text.contains('art')) return 1150;
+    if (text.contains('dupatta') || text.contains('kurta') || text.contains('cotton') || text.contains('handloom') || text.contains('bag') || text.contains('shoe') || text.contains('jutti')) return 950;
+    if (text.contains('pottery') || text.contains('terracotta') || text.contains('clay') || text.contains('vase') || text.contains('ceramic') || text.contains('lamp')) return 650;
+    return 850;
   }
 
   int _roundToStep(double amount, {int step = 50}) {
@@ -221,92 +232,101 @@ class _AIPriceAssistantScreenState extends State<AIPriceAssistantScreen> {
     ];
     final itemSummary = parts.isNotEmpty ? parts.join(', ') : 'Indian handicraft product';
 
-    final prompt = 'Evaluate realistic Indian online retail prices for: $itemSummary. '
-        'The seller is thinking of around INR $_expectedPrice, but you must research independent market value on Indian platforms like Jaypore, Itokri, Okhai, Craftsvilla, Amazon Karigar, Flipkart Samarth (do NOT just copy $_expectedPrice). '
+    final prompt = 'Research accurate, realistic Indian online retail prices for: $itemSummary. '
+        'Base your estimate on real comparable listings from Amazon India, Flipkart, Jaypore, Itokri, Okhai, Craftsvilla, Amazon Karigar. '
         'Return ONLY valid JSON: '
         '{"suggested_price": 950, "reason": "short 1-2 sentence market explanation", "comparables": [{"title": "Similar item", "price": 900, "source": "Jaypore"}, {"title": "Similar item 2", "price": 1050, "source": "Itokri"}, {"title": "Similar item 3", "price": 850, "source": "Amazon Karigar"}]}';
 
-    try {
-      final res = await http
-          .post(
-            Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $apiKey',
-            },
-            body: jsonEncode({
-              'model': 'llama-3.3-70b-versatile',
-              'messages': [
-                {'role': 'user', 'content': prompt},
-              ],
-              'temperature': 0.3,
-              'max_tokens': 450,
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
+    const candidateModels = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
 
-      if (res.statusCode != 200) return false;
-      final outer = jsonDecode(res.body) as Map<String, dynamic>;
-      final content = ((outer['choices'] as List?)?.first?['message']?['content'] ?? '').toString().trim();
-      final jsonMatch = RegExp(r'\{[\s\S]*\}').firstMatch(content);
-      if (jsonMatch == null) return false;
-      final parsed = jsonDecode(jsonMatch.group(0)!) as Map<String, dynamic>;
+    for (final model in candidateModels) {
+      try {
+        final res = await http
+            .post(
+              Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $apiKey',
+              },
+              body: jsonEncode({
+                'model': model,
+                'messages': [
+                  {'role': 'user', 'content': prompt},
+                ],
+                'temperature': 0.2,
+                'max_tokens': 500,
+              }),
+            )
+            .timeout(const Duration(seconds: 12));
 
-      final rawComps = (parsed['comparables'] as List?) ?? [];
-      final comps = <Map<String, dynamic>>[];
-      final prices = <int>[];
-      for (final item in rawComps) {
-        if (item is Map) {
-          final p = (item['price'] is num)
-              ? (item['price'] as num).round()
-              : int.tryParse(item['price']?.toString().replaceAll(RegExp(r'[^\d]'), '') ?? '') ?? 0;
-          if (p > 0) {
-            prices.add(p);
-            comps.add({
-              'title': (item['title'] ?? 'Comparable Craft').toString(),
-              'price': p,
-              'source': (item['source'] ?? 'Indian Marketplace').toString(),
-            });
+        if (res.statusCode != 200) continue;
+        final outer = jsonDecode(res.body) as Map<String, dynamic>;
+        final content = ((outer['choices'] as List?)?.first?['message']?['content'] ?? '').toString().trim();
+        final jsonMatch = RegExp(r'\{[\s\S]*\}').firstMatch(content);
+        if (jsonMatch == null) continue;
+        final parsed = jsonDecode(jsonMatch.group(0)!) as Map<String, dynamic>;
+
+        final rawComps = (parsed['comparables'] as List?) ?? [];
+        final comps = <Map<String, dynamic>>[];
+        final prices = <int>[];
+        for (final item in rawComps) {
+          if (item is Map) {
+            final p = (item['price'] is num)
+                ? (item['price'] as num).round()
+                : int.tryParse(item['price']?.toString().replaceAll(RegExp(r'[^\d]'), '') ?? '') ?? 0;
+            if (p >= 50 && p <= 500000) {
+              prices.add(p);
+              comps.add({
+                'title': (item['title'] ?? 'Comparable Product').toString(),
+                'price': p,
+                'source': (item['source'] ?? 'Indian Marketplace').toString(),
+              });
+            }
           }
         }
+
+        final aiSuggRaw = (parsed['suggested_price'] is num)
+            ? (parsed['suggested_price'] as num).round()
+            : int.tryParse(parsed['suggested_price']?.toString().replaceAll(RegExp(r'[^\d]'), '') ?? '') ?? 0;
+
+        if (prices.isEmpty && (aiSuggRaw < 50 || aiSuggRaw > 500000)) continue;
+
+        final avg = prices.isNotEmpty ? prices.reduce((a, b) => a + b) / prices.length : aiSuggRaw.toDouble();
+        final baseMarket = (aiSuggRaw >= 50 && aiSuggRaw <= 500000) ? aiSuggRaw.toDouble() : avg;
+        final isRealisticExpected = _expectedPrice >= (avg * 0.5) && _expectedPrice <= (avg * 1.8);
+        final sugg = isRealisticExpected
+            ? _roundToStep(_expectedPrice * 0.25 + baseMarket * 0.75)
+            : _roundToStep(baseMarket);
+
+        final marketPrices = prices.isNotEmpty ? prices : [sugg];
+        final mMin = marketPrices.reduce((a, b) => a < b ? a : b);
+        final mMax = marketPrices.reduce((a, b) => a > b ? a : b);
+        final recMin = _roundToStep(sugg * 0.9);
+        final recMax = _roundToStep(sugg * 1.15);
+        final aiReason = (parsed['reason'] ?? '').toString().trim();
+        final fullReason = !isRealisticExpected && _expectedPrice > mMax
+            ? 'Your entered price (₹$_expectedPrice) is far above the online market range (₹$mMin–₹$mMax). $aiReason'
+            : (aiReason.isNotEmpty
+                ? aiReason
+                : 'Based on ${comps.length} comparable Indian marketplace listings averaging ₹${avg.round()}.');
+
+        _applyPricingResult(
+          exp: _expectedPrice,
+          mMin: mMin,
+          mMax: mMax,
+          recMin: recMin < sugg ? recMin : sugg,
+          recMax: recMax > sugg ? recMax : sugg,
+          sugg: sugg,
+          compCount: comps.length,
+          reason: fullReason,
+          sources: comps,
+        );
+        return true;
+      } catch (_) {
+        continue;
       }
-
-      final aiSuggRaw = (parsed['suggested_price'] is num)
-          ? (parsed['suggested_price'] as num).round()
-          : int.tryParse(parsed['suggested_price']?.toString().replaceAll(RegExp(r'[^\d]'), '') ?? '') ?? 0;
-
-      if (prices.isEmpty && aiSuggRaw <= 0) return false;
-
-      final avg = prices.isNotEmpty ? prices.reduce((a, b) => a + b) / prices.length : aiSuggRaw.toDouble();
-      int sugg = aiSuggRaw > 0 ? _roundToStep(aiSuggRaw.toDouble()) : _roundToStep(avg);
-      if (sugg == _expectedPrice && avg > 0 && (avg - _expectedPrice).abs() >= 25) {
-        sugg = _roundToStep(avg);
-      }
-
-      final allPrices = [...prices, _expectedPrice, sugg];
-      final mMin = allPrices.reduce((a, b) => a < b ? a : b);
-      final mMax = allPrices.reduce((a, b) => a > b ? a : b);
-      final recMin = _roundToStep((sugg * 0.92).toDouble());
-      final recMax = _roundToStep((sugg * 1.12).toDouble());
-      final aiReason = (parsed['reason'] ?? '').toString().trim();
-
-      _applyPricingResult(
-        exp: _expectedPrice,
-        mMin: mMin,
-        mMax: mMax,
-        recMin: recMin < sugg ? recMin : sugg,
-        recMax: recMax > sugg ? recMax : sugg,
-        sugg: sugg,
-        compCount: comps.length,
-        reason: aiReason.isNotEmpty
-            ? aiReason
-            : 'Based on ${comps.length} comparable Indian marketplace listings averaging ₹${avg.round()}.',
-        sources: comps,
-      );
-      return true;
-    } catch (_) {
-      return false;
     }
+    return false;
   }
 
   void _choosePriceAndProceed(int finalPrice) {

@@ -28,6 +28,25 @@ def _round_to_rupee(amount: float, step: int = 50) -> int:
     return max(step, int(val))
 
 
+def _category_baseline_price(craft: Optional[str], material: Optional[str], product_name: Optional[str]) -> int:
+    text = f"{craft or ''} {material or ''} {product_name or ''}".lower()
+    if any(k in text for k in ["saree", "silk", "banarasi", "kanjivaram", "pashmina", "lehenga"]):
+        return 2400
+    if any(k in text for k in ["necklace", "bridal", "kundan", "silver", "jewel"]):
+        return 1800
+    if any(k in text for k in ["brass", "bronze", "copper", "metal", "idol", "statue"]):
+        return 1450
+    if any(k in text for k in ["wood", "carv", "teak", "sheesham", "furniture", "clock"]):
+        return 1250
+    if any(k in text for k in ["painting", "madhubani", "kalamkari", "wall art", "canvas"]):
+        return 1150
+    if any(k in text for k in ["dupatta", "kurta", "shawl", "stole", "cotton", "handloom", "bag", "shoe", "jutti"]):
+        return 950
+    if any(k in text for k in ["pottery", "terracotta", "clay", "vase", "ceramic", "pot", "diya", "lamp"]):
+        return 650
+    return 850
+
+
 def _calculate_pricing_logic(
     artisan_expected: int,
     comparables: List[ComparableProduct],
@@ -36,43 +55,40 @@ def _calculate_pricing_logic(
     product_name: Optional[str] = None,
 ) -> dict:
     """Pure Python calculation logic to determine market range,
-    recommended range, and suggested price from artisan input and evidence.
+    recommended range, and suggested price from real market evidence.
     """
-    valid_prices = [p.price for p in comparables if p.price > 0]
+    valid_prices = [p.price for p in comparables if 50 <= p.price <= 500000]
 
-    # Outlier removal: filter out unrealistic prices
-    filtered_prices = []
-    for p in valid_prices:
-        # Avoid extreme outliers (e.g. mass-manufactured plastic trinket or luxury multi-item bundle)
-        if 0.25 * artisan_expected <= p <= 5.0 * artisan_expected:
-            filtered_prices.append(p)
-        elif not filtered_prices and p > 0:
-            filtered_prices.append(p)
+    # Remove extreme outliers relative to median comparable price (not artisan_expected!)
+    filtered_prices = list(valid_prices)
+    if len(valid_prices) >= 3:
+        sorted_p = sorted(valid_prices)
+        median_p = sorted_p[len(sorted_p) // 2]
+        filtered_prices = [p for p in valid_prices if 0.25 * median_p <= p <= 4.0 * median_p] or valid_prices
 
     if not filtered_prices:
-        # Category/craft-aware fallback when external market listings are unavailable
-        craft_text = f"{craft or ''} {material or ''} {product_name or ''}".lower()
-        is_heritage_craft = any(
-            k in craft_text
-            for k in [
-                "silk", "banarasi", "kanjivaram", "pashmina", "brass", "bronze",
-                "handloom", "embroidery", "zari", "wood", "carved", "terracotta",
-                "pottery", "madhubani", "kalamkari", "painting", "handmade",
-            ]
+        baseline = _category_baseline_price(craft, material, product_name)
+        is_realistic_expected = 0.4 * baseline <= artisan_expected <= 2.5 * baseline
+        suggested = (
+            _round_to_rupee(artisan_expected * 0.3 + baseline * 0.7)
+            if is_realistic_expected
+            else baseline
         )
-        multiplier = 1.12 if is_heritage_craft else 1.06
-        suggested = _round_to_rupee(artisan_expected * multiplier)
-        if suggested == artisan_expected:
-            suggested = _round_to_rupee(artisan_expected + 50)
-        m_min = _round_to_rupee(artisan_expected * 0.85)
-        m_max = _round_to_rupee(suggested * 1.22)
-        rec_min = _round_to_rupee(min(artisan_expected, suggested * 0.92))
-        rec_max = _round_to_rupee(suggested * 1.12)
+        m_min = _round_to_rupee(baseline * 0.75)
+        m_max = _round_to_rupee(baseline * 1.45)
+        rec_min = _round_to_rupee(suggested * 0.9)
+        rec_max = _round_to_rupee(suggested * 1.15)
 
-        reason = (
-            f"Estimated based on {'heritage craftsmanship & material value' if is_heritage_craft else 'similar Indian craft market positioning'}. "
-            f"A price around ₹{suggested} gives you healthy margin while staying competitive."
-        )
+        if not is_realistic_expected and artisan_expected > m_max:
+            reason = (
+                f"Your entered price (₹{artisan_expected}) is far above typical Indian market prices (₹{m_min}–₹{m_max}) "
+                f"for similar items. Pricing around ₹{suggested} gives strong buyer conversion and healthy margin."
+            )
+        else:
+            reason = (
+                f"Estimated from typical Indian craft market pricing (₹{m_min}–₹{m_max}). "
+                f"A price around ₹{suggested} gives you healthy margin while staying competitive."
+            )
         return {
             "market_min": m_min,
             "market_max": m_max,
@@ -83,45 +99,41 @@ def _calculate_pricing_logic(
             "reason": reason,
         }
 
-    # Statistical computation on genuine comparables
+    # Statistical computation strictly on genuine online comparables
     m_min = min(filtered_prices)
     m_max = max(filtered_prices)
     avg_price = sum(filtered_prices) / len(filtered_prices)
 
-    if artisan_expected < avg_price * 0.92:
-        # Artisan may be under-valuing their handcrafted skill
-        suggested = _round_to_rupee(artisan_expected * 0.35 + avg_price * 0.65)
-        rec_min = max(artisan_expected, _round_to_rupee(suggested * 0.92))
-        rec_max = max(suggested, _round_to_rupee(suggested * 1.12))
+    if 0.5 * avg_price <= artisan_expected <= 1.8 * avg_price:
+        suggested = _round_to_rupee(artisan_expected * 0.25 + avg_price * 0.75)
         positioning_note = (
-            f"Similar listings average ₹{int(round(avg_price))}, so you can earn more without losing buyers."
+            f"Online market listings average ₹{int(round(avg_price))}. "
+            f"₹{suggested} balances your expectation with real buyer demand."
         )
-    elif artisan_expected > avg_price * 1.12:
-        # Artisan price is noticeably higher than market average — suggest competitive sweet spot
-        suggested = _round_to_rupee(artisan_expected * 0.4 + avg_price * 0.6)
-        rec_min = _round_to_rupee(min(suggested * 0.92, avg_price))
-        rec_max = max(suggested, _round_to_rupee(artisan_expected))
+    elif artisan_expected > 1.8 * avg_price:
+        suggested = _round_to_rupee(avg_price)
         positioning_note = (
-            f"Market listings average ₹{int(round(avg_price))}. Pricing around ₹{suggested} improves conversion while keeping good margin."
+            f"Your entered price (₹{artisan_expected}) is much higher than the online market average (₹{int(round(avg_price))}). "
+            f"Pricing near ₹{suggested} is recommended for realistic sales."
         )
     else:
-        # Close to market average — nudge to the market average sweet spot
         suggested = _round_to_rupee(avg_price)
-        rec_min = _round_to_rupee(min(artisan_expected, avg_price) * 0.94)
-        rec_max = _round_to_rupee(max(artisan_expected, avg_price) * 1.1)
         positioning_note = (
-            f"Your expected price is well-aligned with the ₹{int(round(avg_price))} market average."
+            f"Similar online listings average ₹{int(round(avg_price))}, so you can price around ₹{suggested} instead of undercharging."
         )
 
-    # Ensure logical boundaries
-    market_min = min(m_min, artisan_expected, rec_min)
-    market_max = max(m_max, artisan_expected, rec_max)
-    recommended_min = min(rec_min, suggested)
-    recommended_max = max(rec_max, suggested)
+    market_min = m_min
+    market_max = m_max
+    recommended_min = max(m_min, _round_to_rupee(suggested * 0.9))
+    recommended_max = min(m_max, _round_to_rupee(suggested * 1.15))
+    if recommended_min > suggested:
+        recommended_min = _round_to_rupee(suggested * 0.9)
+    if recommended_max < suggested:
+        recommended_max = _round_to_rupee(suggested * 1.15)
 
     item_desc = f"{craft or ''} {material or ''} {product_name or 'handcrafted item'}".strip()
     reason = (
-        f"Based on {len(filtered_prices)} comparable listings found online for {item_desc or 'this craft'}. "
+        f"Based on {len(filtered_prices)} comparable listings found online for {item_desc or 'this product'}. "
         f"{positioning_note}"
     )
 
@@ -166,14 +178,13 @@ def _query_groq_comparables(req: PriceSuggestionRequest) -> List[ComparableProdu
     item_summary = ", ".join(query_parts) or "Handmade Indian handicraft product"
 
     prompt = (
-        f"Estimate realistic Indian retail prices for 3 comparable products sold online in India for: {item_summary}. "
-        "Consider Indian craft & retail stores like Jaypore, Itokri, Okhai, Craftsvilla, Amazon Karigar, Flipkart Samarth. "
-        "Give realistic market prices based on the product, material, and craft — do NOT simply copy any single number. "
+        f"Estimate accurate, realistic Indian online retail prices for 3 comparable products sold in India for: {item_summary}. "
+        "Base your prices on real listings from Indian stores like Amazon India, Flipkart, Jaypore, Itokri, Okhai, Craftsvilla, Amazon Karigar. "
         "Output ONLY a JSON array with title, price (integer in INR), and source platform. Format: "
         '[{"title": "Product Title", "price": 850, "source": "Store Name"}]'
     )
 
-    candidate_models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "groq/compound-mini"]
+    candidate_models = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
 
     for model_name in candidate_models:
         try:
