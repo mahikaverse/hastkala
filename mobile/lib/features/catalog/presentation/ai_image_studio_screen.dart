@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
@@ -25,10 +26,12 @@ class AIImageStudioScreen extends StatefulWidget {
 class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     with SingleTickerProviderStateMixin {
   bool _showEnhanced = true;
+  bool _showBackgrounds = false;
   bool _isProcessing = true;
   bool _hasError = false;
   String? _errorMessage;
   String? _enhancedBase64;
+  String? _transparentBase64;
   List<String> _completedSteps = [];
   int _currentStepIndex = 0;
   bool _hasNavigatedBack = false;
@@ -64,9 +67,9 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
   void _playGuidance() {
     if (!mounted) return;
     final lang = LanguageProvider.of(context);
-    final langCode = lang.langCode;
-    final text = langCode == 'hi' ? lang.t('enhancerTtsGuidanceHi') : lang.t('enhancerTtsGuidanceEn');
-    _ttsService.speak(text, language: langCode);
+    final voiceLang = lang.aiVoiceLangCode;
+    final text = lang.getTtsGuidance('enhancerTtsGuidance');
+    _ttsService.speak(text, language: voiceLang);
   }
 
   @override
@@ -130,8 +133,10 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
         if (data['success'] == true) {
           setState(() {
             _enhancedBase64 = data['enhanced_image'];
+            _transparentBase64 = data['transparent_image'];
             _completedSteps = List<String>.from(data['processing_steps'] ?? []);
             _showEnhanced = true;
+            _showBackgrounds = false;
             _isProcessing = false;
           });
           return;
@@ -163,14 +168,31 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     }
   }
 
+  Future<void> _openBackgroundStudio() async {
+    _ttsService.stop();
+    final result = await Navigator.pushNamed(
+      context,
+      AppRoutes.productBackgroundStudio,
+      arguments: {
+        'initialImagePath': widget.imagePath,
+        'initialTransparentBase64': _transparentBase64,
+      },
+    );
+    if (result != null && mounted) {
+      if (!_hasNavigatedBack) {
+        _hasNavigatedBack = true;
+        Navigator.pop(context, result);
+      }
+    }
+  }
+
   void _useEnhancedPhoto() {
     if (_hasNavigatedBack) return;
     _hasNavigatedBack = true;
     _ttsService.stop();
-    final imagePath = _showEnhanced && _enhancedBase64 != null
-        ? _enhancedBase64!
-        : widget.imagePath!;
-    Navigator.pop(context, {'useEnhanced': _showEnhanced, 'imagePath': imagePath});
+    final useEnhanced = _enhancedBase64 != null;
+    final imagePath = useEnhanced ? _enhancedBase64! : widget.imagePath!;
+    Navigator.pop(context, {'useEnhanced': useEnhanced, 'imagePath': imagePath});
   }
 
   void _keepOriginal() {
@@ -276,10 +298,12 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
         border: Border.all(
           color: _isProcessing
               ? AppColors.mustardGold.withValues(alpha: 0.4)
-              : _showEnhanced
-                  ? AppColors.oliveGreen.withValues(alpha: 0.4)
-                  : AppColors.borderLight,
-          width: _isProcessing || _showEnhanced ? 2 : 1,
+              : _showBackgrounds
+                  ? AppColors.umbra.withValues(alpha: 0.4)
+                  : _showEnhanced
+                      ? AppColors.oliveGreen.withValues(alpha: 0.4)
+                      : AppColors.borderLight,
+          width: _isProcessing || _showEnhanced || _showBackgrounds ? 2 : 1,
         ),
         boxShadow: [
           BoxShadow(
@@ -301,8 +325,16 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
                 top: AppDimensions.md,
                 left: AppDimensions.md,
                 child: _buildImageBadge(
-                  _showEnhanced ? 'Enhanced' : 'Original',
-                  _showEnhanced ? AppColors.oliveGreen : AppColors.charcoal,
+                  _showBackgrounds
+                      ? 'Backgrounds'
+                      : _showEnhanced
+                          ? 'Enhanced'
+                          : 'Original',
+                  _showBackgrounds
+                      ? AppColors.umbra
+                      : _showEnhanced
+                          ? AppColors.oliveGreen
+                          : AppColors.charcoal,
                 ),
               ),
           ],
@@ -312,6 +344,16 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
   }
 
   Widget _buildCurrentImage() {
+    if (_showBackgrounds && _transparentBase64 != null) {
+      final base64Image = _transparentBase64!.contains(',')
+          ? _transparentBase64!.split(',').last
+          : _transparentBase64!;
+      return Image.memory(
+        base64Decode(base64Image),
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => _buildPlaceholder(),
+      );
+    }
     if (_showEnhanced && _enhancedBase64 != null) {
       return Image.memory(
         base64Decode(_enhancedBase64!.split(',').last),
@@ -478,8 +520,11 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
         ),
         const SizedBox(height: AppDimensions.lg),
         ...List.generate(_processingSteps.length, (i) {
+          final isEnhancementComplete =
+              !_isProcessing && _showEnhanced && !_hasError;
           final isDone = _completedSteps.contains(_processingSteps[i]) ||
-              i < _currentStepIndex;
+              i < _currentStepIndex ||
+              isEnhancementComplete;
           final isCurrent = i == _currentStepIndex && _isProcessing;
           return Padding(
             padding: const EdgeInsets.only(bottom: AppDimensions.sm),
@@ -565,13 +610,28 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
       child: Row(
         children: [
           Expanded(
-            child: _buildSegment('Original', !_showEnhanced, () {
-              setState(() => _showEnhanced = false);
+            child: _buildSegment('Backgrounds', _showBackgrounds, () {
+              setState(() {
+                _showBackgrounds = true;
+                _showEnhanced = false;
+              });
+              _openBackgroundStudio();
             }),
           ),
           Expanded(
-            child: _buildSegment('Enhanced', _showEnhanced, () {
-              setState(() => _showEnhanced = true);
+            child: _buildSegment('Enhanced', !_showBackgrounds && _showEnhanced, () {
+              setState(() {
+                _showBackgrounds = false;
+                _showEnhanced = true;
+              });
+            }),
+          ),
+          Expanded(
+            child: _buildSegment('Original', !_showBackgrounds && !_showEnhanced, () {
+              setState(() {
+                _showBackgrounds = false;
+                _showEnhanced = false;
+              });
             }),
           ),
         ],
@@ -768,6 +828,44 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
   }
 
   Widget _buildBottomActions() {
+    final hasEnhanced = _enhancedBase64 != null;
+    late final String primaryLabel;
+    late final VoidCallback primaryAction;
+    late final String secondaryLabel;
+    late final VoidCallback secondaryAction;
+    late final String tertiaryLabel;
+    late final VoidCallback tertiaryAction;
+
+    if (_showBackgrounds) {
+      primaryLabel = 'Choose Product Background';
+      primaryAction = _openBackgroundStudio;
+      secondaryLabel = 'Keep Plain White Background';
+      secondaryAction = _useEnhancedPhoto;
+      tertiaryLabel = 'Keep Original Photo';
+      tertiaryAction = _keepOriginal;
+    } else if (_showEnhanced && hasEnhanced) {
+      primaryLabel = 'Use Enhanced Photo';
+      primaryAction = _useEnhancedPhoto;
+      secondaryLabel = 'Choose Product Background';
+      secondaryAction = _openBackgroundStudio;
+      tertiaryLabel = 'Keep Original Photo';
+      tertiaryAction = _keepOriginal;
+    } else if (hasEnhanced) {
+      primaryLabel = 'Keep Original Photo';
+      primaryAction = _keepOriginal;
+      secondaryLabel = 'Choose Product Background';
+      secondaryAction = _openBackgroundStudio;
+      tertiaryLabel = 'Use Enhanced Photo';
+      tertiaryAction = _useEnhancedPhoto;
+    } else {
+      primaryLabel = 'Keep Original Photo';
+      primaryAction = _keepOriginal;
+      secondaryLabel = 'Choose Product Background';
+      secondaryAction = _openBackgroundStudio;
+      tertiaryLabel = '';
+      tertiaryAction = _keepOriginal;
+    }
+
     return Container(
       padding: const EdgeInsets.fromLTRB(
         AppDimensions.xl,
@@ -788,10 +886,10 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
               width: double.infinity,
               height: 52,
               child: ElevatedButton(
-                onPressed: _useEnhancedPhoto,
+                onPressed: primaryAction,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.terracotta,
-                  foregroundColor: AppColors.cream,
+                  backgroundColor: AppColors.umbra,
+                  foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
                   ),
@@ -803,28 +901,54 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
                     const Icon(Icons.auto_awesome, size: 20),
                     const SizedBox(width: AppDimensions.sm),
                     Text(
-                      'Use Enhanced Photo',
-                      style: AppTextStyles.buttonLarge.copyWith(
-                        color: AppColors.cream,
+                      primaryLabel,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: AppDimensions.md),
-            GestureDetector(
-              onTap: _keepOriginal,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppDimensions.sm),
+            const SizedBox(height: AppDimensions.sm),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: OutlinedButton(
+                onPressed: secondaryAction,
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.border),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+                  ),
+                ),
                 child: Text(
-                  'Keep Original',
-                  style: AppTextStyles.buttonMedium.copyWith(
-                    color: AppColors.textSecondary,
+                  secondaryLabel,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.umbra,
                   ),
                 ),
               ),
             ),
+            if (hasEnhanced) ...[
+              const SizedBox(height: AppDimensions.sm),
+              GestureDetector(
+                onTap: tertiaryAction,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppDimensions.xs),
+                  child: Text(
+                    tertiaryLabel,
+                    style: AppTextStyles.buttonMedium.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

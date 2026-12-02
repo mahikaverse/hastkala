@@ -240,6 +240,43 @@ class _B2BRequirementsScreenState extends State<B2BRequirementsScreen> {
                   ),
                 ),
               ],
+              FutureBuilder<String?>(
+                future: req.acceptedByName != null && req.acceptedByName!.isNotEmpty
+                    ? Future.value(req.acceptedByName)
+                    : B2BService().getAcceptedArtisanName(req.id),
+                builder: (context, snapshot) {
+                  final acceptedName = snapshot.data;
+                  if (acceptedName == null || acceptedName.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  return Container(
+                    margin: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4F6530).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFF4F6530).withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.verified_rounded, size: 15, color: Color(0xFF4F6530)),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Accepted by: $acceptedName',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF4F6530),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,

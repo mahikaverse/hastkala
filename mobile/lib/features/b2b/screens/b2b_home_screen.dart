@@ -484,7 +484,7 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                       ? ListView.separated(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.symmetric(horizontal: 20),
-                          itemCount: _featuredProducts.length.clamp(0, 6),
+                          itemCount: _featuredProducts.length.clamp(0, 15),
                           separatorBuilder: (_, __) => const SizedBox(width: 12),
                           itemBuilder: (context, index) {
                               return _buildProductCard(_featuredProducts[index], lang);

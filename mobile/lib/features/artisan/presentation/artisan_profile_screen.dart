@@ -7,6 +7,7 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/localization/language_provider.dart';
 import '../../../core/models/artisan_profile.dart';
 import '../../../core/services/artisan_profile_service.dart';
 import '../../../core/services/auth_service.dart';
@@ -992,17 +993,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   }
 
   void _showLanguageSheet() {
-    final languages = {
-      'English': 'English',
-      'हिन्दी': 'Hindi',
-      'मराठी': 'Marathi',
-      'বাংলা': 'Bengali',
-      'தமிழ்': 'Tamil',
-      'తెలుగు': 'Telugu',
-      'ગુજરાતી': 'Gujarati',
-      'ಕನ್ನಡ': 'Kannada',
-      'ਪੰਜਾਬੀ': 'Punjabi',
-    };
+    final lang = LanguageProvider.of(context);
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -1016,16 +1007,17 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
               const SizedBox(height: AppDimensions.md),
               Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(2))),
               const SizedBox(height: AppDimensions.lg),
-              Text('Choose Language', style: AppTextStyles.titleMedium),
+              Text(lang.t('language'), style: AppTextStyles.titleMedium),
               const SizedBox(height: AppDimensions.md),
-              ...languages.entries.map((e) {
-                final isSelected = _selectedLanguage == e.value;
+              ...LanguageProvider.supportedLanguages.map((l) {
+                final isSelected = lang.langCode == l.code;
                 return ListTile(
-                  title: Text(e.key, style: AppTextStyles.bodyMedium.copyWith(color: isSelected ? AppColors.terracotta : AppColors.charcoal)),
-                  subtitle: Text(e.value, style: AppTextStyles.bodySmall),
+                  title: Text(l.nativeName, style: AppTextStyles.bodyMedium.copyWith(color: isSelected ? AppColors.terracotta : AppColors.charcoal, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+                  subtitle: Text('${l.nativeName} (${l.name})', style: AppTextStyles.bodySmall),
                   trailing: isSelected ? const Icon(Icons.check, color: AppColors.terracotta) : null,
                   onTap: () {
-                    setState(() => _selectedLanguage = e.value);
+                    lang.setLanguage(l.code);
+                    setState(() => _selectedLanguage = l.name);
                     Navigator.pop(ctx);
                   },
                   contentPadding: const EdgeInsets.symmetric(horizontal: AppDimensions.xl),

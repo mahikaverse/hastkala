@@ -8,7 +8,8 @@ import '../../../core/localization/language_provider.dart';
 import '../../../core/models/product_model.dart';
 
 class CartScreen extends StatefulWidget {
-  const CartScreen({super.key});
+  final bool embeddedInShell;
+  const CartScreen({super.key, this.embeddedInShell = false});
 
   @override
   State<CartScreen> createState() => _CartScreenState();
@@ -34,10 +35,14 @@ class _CartScreenState extends State<CartScreen> {
         title: Text('${lang.t('myCart')} (${_items.length})', style: AppTextStyles.headlineSmall.copyWith(color: AppColors.cream)),
         backgroundColor: AppColors.brown,
         foregroundColor: AppColors.cream,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () => Navigator.pop(context),
-        ),
+        automaticallyImplyLeading: !widget.embeddedInShell,
+        centerTitle: widget.embeddedInShell,
+        leading: widget.embeddedInShell
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                onPressed: () => Navigator.pop(context),
+              ),
         actions: [
           if (_items.isNotEmpty)
             TextButton(

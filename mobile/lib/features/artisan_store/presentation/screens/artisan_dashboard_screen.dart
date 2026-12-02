@@ -9,11 +9,12 @@ import '../../../../core/localization/language_provider.dart';
 import '../../../../core/models/models.dart';
 import '../../../../core/services/data_service.dart';
 import '../../../../core/widgets/adaptive_product_image.dart';
+import '../../../../core/widgets/dual_language_selector_sheet.dart';
 import '../../../../core/widgets/hastkala_bottom_nav.dart';
 import 'my_products_screen.dart';
 import 'schemes_events_screen.dart';
-import 'marketplace_hub_screen.dart';
 import 'artisan_profile_new_screen.dart';
+import 'seller_bulk_opportunities_screen.dart';
 
 class ArtisanDashboardScreen extends StatefulWidget {
   const ArtisanDashboardScreen({super.key});
@@ -107,9 +108,7 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
           ? _buildHomeTab()
           : _currentNavIndex == 1
               ? const SchemesEventsScreen()
-              : _currentNavIndex == 2
-                  ? const MarketplaceHubScreen()
-                  : const ArtisanProfileNewScreen(),
+              : const ArtisanProfileNewScreen(),
       bottomNavigationBar: _buildBottomNav(),
     );
   }
@@ -129,9 +128,8 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
         _buildHeader(store, profile),
         _buildAICraftAssistant(),
         _buildStatsRow(stats),
+        _buildMyProductsButton(products),
         _buildOpportunities(),
-        _buildMyProductsSection(products),
-        _buildMarketplaceHubCard(),
         _buildGovernmentSchemes(),
         _buildUpcomingExhibitions(),
       ],
@@ -448,13 +446,126 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
     );
   }
 
+  // ─── MY PRODUCTS BUTTON (BELOW STATS) ──────────────────────────────────────
+
+  Widget _buildMyProductsButton(List<MarketplaceProduct> products) {
+    final lang = LanguageProvider.of(context);
+    final publishedCount = products.where((p) => p.isPublished).length;
+    final draftCount = products.where((p) => !p.isPublished).length;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        elevation: 0,
+        child: InkWell(
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MyProductsScreen()),
+            );
+            if (mounted) setState(() {});
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.terracotta.withValues(alpha: 0.25)),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.brown.withValues(alpha: 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppColors.terracotta.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.inventory_2_rounded,
+                    color: AppColors.terracotta,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'All Products',
+                        style: AppTextStyles.titleMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.charcoal,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$publishedCount Published • $draftCount Draft${draftCount == 1 ? '' : 's'}',
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: AppColors.terracotta,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        lang.t('viewAll'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.arrow_forward_rounded, size: 14, color: Colors.white),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   // ─── OPPORTUNITIES ────────────────────────────────────────────────────────
 
   Widget _buildOpportunities() {
     final lang = LanguageProvider.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-      child: Container(
+      child: InkWell(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SellerBulkOpportunitiesScreen()),
+          );
+        },
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -575,6 +686,7 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -774,77 +886,6 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  // ─── MARKETPLACE HUB CARD ────────────────────────────────────────────────
-
-  Widget _buildMarketplaceHubCard() {
-    final lang = LanguageProvider.of(context);
-    final store = _store;
-    final publishedCount = store != null ? _data.getPublishedProductsByStore(store.id).length : 0;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: GestureDetector(
-        onTap: () => Navigator.pushNamed(context, AppRoutes.marketplaceHub),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [AppColors.mustardGold.withValues(alpha: 0.9), AppColors.terracotta.withValues(alpha: 0.8)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.mustardGold.withValues(alpha: 0.3),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 24),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      lang.t('marketplaceHub'),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '$publishedCount ${lang.t('productsReadyExport')}',
-                      style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.85)),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -1059,75 +1100,7 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
   // ─── LANGUAGE SHEET ──────────────────────────────────────────────────────
 
   void _showLanguageSheet(BuildContext ctx) {
-    final lang = LanguageProvider.of(ctx);
-    showModalBottomSheet(
-      context: ctx,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                lang.t('language'),
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.charcoal),
-              ),
-              const SizedBox(height: 16),
-              _buildLanguageOption(ctx, 'en', 'English', 'English'),
-              const SizedBox(height: 8),
-              _buildLanguageOption(ctx, 'hi', 'हिन्दी', 'हिन्दी (Hindi)'),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildLanguageOption(BuildContext ctx, String code, String label, String subtitle) {
-    final lang = LanguageProvider.of(ctx);
-    final isSelected = lang.langCode == code;
-    return GestureDetector(
-      onTap: () {
-        lang.setLanguage(code);
-        Navigator.pop(ctx);
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.terracotta.withValues(alpha: 0.08) : AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? AppColors.terracotta : AppColors.borderLight,
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.charcoal)),
-            const SizedBox(width: 8),
-            Text(subtitle, style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-            const Spacer(),
-            if (isSelected)
-              Icon(Icons.check_circle_rounded, size: 20, color: AppColors.terracotta),
-          ],
-        ),
-      ),
-    );
+    DualLanguageSelectorSheet.show(ctx);
   }
 
   // ─── BOTTOM NAV ────────────────────────────────────────────────────────────

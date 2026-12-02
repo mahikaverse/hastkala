@@ -19,6 +19,7 @@ class MarketplaceProduct {
   final String? dimensions;
   final String? shippingInfo;
   final List<String> tags;
+  final Map<String, dynamic>? metadata;
   final double averageRating;
   final int totalReviews;
   final int totalSales;
@@ -47,6 +48,7 @@ class MarketplaceProduct {
     this.dimensions,
     this.shippingInfo,
     this.tags = const [],
+    this.metadata,
     this.averageRating = 0.0,
     this.totalReviews = 0,
     this.totalSales = 0,
@@ -80,6 +82,7 @@ class MarketplaceProduct {
     String? dimensions,
     String? shippingInfo,
     List<String>? tags,
+    Map<String, dynamic>? metadata,
     double? averageRating,
     int? totalReviews,
     int? totalSales,
@@ -107,6 +110,7 @@ class MarketplaceProduct {
       dimensions: dimensions ?? this.dimensions,
       shippingInfo: shippingInfo ?? this.shippingInfo,
       tags: tags ?? this.tags,
+      metadata: metadata ?? this.metadata,
       averageRating: averageRating ?? this.averageRating,
       totalReviews: totalReviews ?? this.totalReviews,
       totalSales: totalSales ?? this.totalSales,
@@ -138,6 +142,7 @@ class MarketplaceProduct {
       'dimensions': dimensions,
       'shippingInfo': shippingInfo,
       'tags': tags,
+      'metadata': metadata,
       'averageRating': averageRating,
       'totalReviews': totalReviews,
       'totalSales': totalSales,
@@ -172,6 +177,9 @@ class MarketplaceProduct {
       dimensions: map['dimensions'],
       shippingInfo: map['shippingInfo'],
       tags: List<String>.from(map['tags'] ?? []),
+      metadata: map['metadata'] is Map
+          ? Map<String, dynamic>.from(map['metadata'] as Map)
+          : const {},
       averageRating: (map['averageRating'] ?? 0.0).toDouble(),
       totalReviews: map['totalReviews'] ?? 0,
       totalSales: map['totalSales'] ?? 0,

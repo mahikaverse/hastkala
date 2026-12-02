@@ -39,15 +39,25 @@ class ArtisanProfileService {
   ArtisanProfile? _cachedProfile;
   Future<void>? _refreshing;
 
-  /// Instant profile read: returns cached profile (if any) immediately and
-  /// refreshes from Supabase in the background. First call still awaits DB.
+  /// Synchronous best-available profile for instant UI rendering (0ms).
+  ArtisanProfile? get instantProfile =>
+      _cachedProfile ??
+      (_dataService.artisanProfiles.isNotEmpty ? _dataService.artisanProfiles.first : null);
+
+  /// Instant profile read: returns cached or local DataService profile immediately
+  /// and refreshes from Supabase in the background.
   Future<ArtisanProfile?> getProfile({bool forceRefresh = false}) async {
-    if (!forceRefresh && _cachedProfile != null) {
-      final cached = _cachedProfile;
-      _refreshInBackground();
-      return cached;
+    if (!forceRefresh) {
+      final quick = instantProfile;
+      if (quick != null) {
+        _refreshInBackground();
+        return quick;
+      }
     }
-    return _fetchProfile();
+    return _fetchProfile().timeout(
+      const Duration(seconds: 4),
+      onTimeout: () => instantProfile,
+    );
   }
 
   void _refreshInBackground() {

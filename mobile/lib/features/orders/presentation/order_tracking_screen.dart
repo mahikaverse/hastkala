@@ -4,14 +4,302 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
-import '../../../core/models/product_model.dart';
+import '../../../core/models/models.dart';
+import '../../../core/services/data_service.dart';
+import '../../../core/widgets/adaptive_product_image.dart';
 
-class OrderTrackingScreen extends StatelessWidget {
-  const OrderTrackingScreen({super.key});
+class OrderTrackingScreen extends StatefulWidget {
+  final bool embeddedInShell;
+  final MarketplaceOrder? order;
+
+  const OrderTrackingScreen({
+    super.key,
+    this.embeddedInShell = false,
+    this.order,
+  });
+
+  @override
+  State<OrderTrackingScreen> createState() => _OrderTrackingScreenState();
+}
+
+class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
+  String _filter = 'All'; // All, Arriving, History
+
+  bool _isArriving(MarketplaceOrder o) =>
+      o.status == OrderStatus.pending ||
+      o.status == OrderStatus.confirmed ||
+      o.status == OrderStatus.processing ||
+      o.status == OrderStatus.shipped;
+
+  String _formatDate(DateTime dt) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.order != null) {
+      return _buildSingleOrderDetail(context, widget.order!);
+    }
+
     final lang = LanguageProvider.of(context);
+    final allOrders = DataService().orders;
+    final arrivingOrders = allOrders.where(_isArriving).toList();
+    final historyOrders = allOrders.where((o) => !_isArriving(o)).toList();
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text(lang.t('myOrders'), style: AppTextStyles.headlineSmall.copyWith(color: AppColors.cream)),
+        backgroundColor: AppColors.brown,
+        foregroundColor: AppColors.cream,
+        automaticallyImplyLeading: !widget.embeddedInShell,
+        leading: widget.embeddedInShell
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                onPressed: () => Navigator.pop(context),
+              ),
+        centerTitle: widget.embeddedInShell,
+      ),
+      body: Column(
+        children: [
+          _buildFilterChips(arrivingOrders.length, historyOrders.length),
+          Expanded(
+            child: allOrders.isEmpty
+                ? _buildEmptyOrders()
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(AppDimensions.lg, AppDimensions.sm, AppDimensions.lg, 100),
+                    children: [
+                      if ((_filter == 'All' || _filter == 'Arriving') && arrivingOrders.isNotEmpty) ...[
+                        _buildSectionHeading(
+                          'Arriving (${arrivingOrders.length})',
+                          Icons.local_shipping_outlined,
+                          AppColors.terracotta,
+                        ),
+                        const SizedBox(height: AppDimensions.sm),
+                        ...arrivingOrders.map((o) => _buildOrderCard(o, isArriving: true)),
+                        const SizedBox(height: AppDimensions.lg),
+                      ],
+                      if ((_filter == 'All' || _filter == 'History') && historyOrders.isNotEmpty) ...[
+                        _buildSectionHeading(
+                          'Order History (${historyOrders.length})',
+                          Icons.history_rounded,
+                          AppColors.oliveGreen,
+                        ),
+                        const SizedBox(height: AppDimensions.sm),
+                        ...historyOrders.map((o) => _buildOrderCard(o, isArriving: false)),
+                      ],
+                      if (_filter == 'Arriving' && arrivingOrders.isEmpty)
+                        _buildEmptyFiltered('No orders currently arriving.'),
+                      if (_filter == 'History' && historyOrders.isEmpty)
+                        _buildEmptyFiltered('No past order history yet.'),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChips(int arrivingCount, int historyCount) {
+    final tabs = [
+      ('All', 'All (${arrivingCount + historyCount})'),
+      ('Arriving', 'Arriving ($arrivingCount)'),
+      ('History', 'History ($historyCount)'),
+    ];
+    return Container(
+      color: AppColors.surface,
+      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg, vertical: 10),
+      child: Row(
+        children: tabs.map((t) {
+          final selected = _filter == t.$1;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(t.$2),
+              selected: selected,
+              selectedColor: AppColors.terracotta.withValues(alpha: 0.14),
+              labelStyle: TextStyle(
+                color: selected ? AppColors.terracotta : AppColors.charcoal,
+                fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                fontSize: 12,
+              ),
+              side: BorderSide(color: selected ? AppColors.terracotta : AppColors.borderLight),
+              onSelected: (_) => setState(() => _filter = t.$1),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeading(String title, IconData icon, Color color) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: color),
+        const SizedBox(width: 6),
+        Text(
+          title,
+          style: AppTextStyles.titleSmall.copyWith(fontWeight: FontWeight.bold, color: AppColors.charcoal),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOrderCard(MarketplaceOrder order, {required bool isArriving}) {
+    final firstItem = order.items.isNotEmpty ? order.items.first : null;
+    final linkedProduct = firstItem != null ? DataService().getProduct(firstItem.productId) : null;
+    final imageUrl = linkedProduct != null && linkedProduct.imageUrls.isNotEmpty
+        ? linkedProduct.imageUrls.first
+        : '';
+
+    Color badgeColor;
+    String statusText;
+    switch (order.status) {
+      case OrderStatus.shipped:
+        badgeColor = AppColors.terracotta;
+        statusText = 'Arriving • Shipped';
+        break;
+      case OrderStatus.processing:
+        badgeColor = AppColors.mustardGold;
+        statusText = 'Arriving • Preparing';
+        break;
+      case OrderStatus.confirmed:
+      case OrderStatus.pending:
+        badgeColor = AppColors.brown;
+        statusText = 'Arriving • Confirmed';
+        break;
+      case OrderStatus.delivered:
+        badgeColor = AppColors.oliveGreen;
+        statusText = 'Delivered';
+        break;
+      case OrderStatus.cancelled:
+        badgeColor = AppColors.error;
+        statusText = 'Cancelled';
+        break;
+      case OrderStatus.returned:
+        badgeColor = AppColors.textSecondary;
+        statusText = 'Returned';
+        break;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => OrderTrackingScreen(order: order)),
+        ),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(AppDimensions.md),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isArriving ? AppColors.terracotta.withValues(alpha: 0.3) : AppColors.borderLight,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('#${order.orderNumber}', style: AppTextStyles.titleSmall.copyWith(fontWeight: FontWeight.bold)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: badgeColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      statusText,
+                      style: TextStyle(color: badgeColor, fontSize: 11, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(
+                      width: 60,
+                      height: 60,
+                      child: AdaptiveProductImage(
+                        imageUrl: imageUrl,
+                        category: linkedProduct?.category,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          firstItem?.productName ?? 'Handcrafted Order',
+                          style: AppTextStyles.titleSmall.copyWith(color: AppColors.charcoal),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (order.items.length > 1)
+                          Text(
+                            '+${order.items.length - 1} more item(s)',
+                            style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+                          ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '₹${order.total.toInt()} • ${order.paymentMethod} • ${_formatDate(order.createdAt)}',
+                          style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyOrders() {
+    return Center(
+      child: Text('No orders placed yet.', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+    );
+  }
+
+  Widget _buildEmptyFiltered(String message) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: Center(
+        child: Text(message, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+      ),
+    );
+  }
+
+  Widget _buildSingleOrderDetail(BuildContext context, MarketplaceOrder order) {
+    final lang = LanguageProvider.of(context);
+    final firstItem = order.items.isNotEmpty ? order.items.first : null;
+    final linkedProduct = firstItem != null ? DataService().getProduct(firstItem.productId) : null;
+    final imageUrl = linkedProduct != null && linkedProduct.imageUrls.isNotEmpty
+        ? linkedProduct.imageUrls.first
+        : '';
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -22,50 +310,78 @@ class OrderTrackingScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
           onPressed: () => Navigator.pop(context),
         ),
-        actions: [
-          IconButton(onPressed: () {}, icon: const Icon(Icons.support_agent_outlined, size: 20)),
-        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppDimensions.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildOrderHeader(),
+            Text('#${order.orderNumber}', style: AppTextStyles.headlineMedium),
+            const SizedBox(height: 4),
+            Text('Placed on ${_formatDate(order.createdAt)}', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
             const SizedBox(height: AppDimensions.xxl),
-            _buildTimeline(context),
+            _buildTimeline(context, order),
             const SizedBox(height: AppDimensions.xxl),
-            _buildProductCard(),
-            const SizedBox(height: AppDimensions.xxl),
-            _buildDeliveryDetails(context),
-            const SizedBox(height: AppDimensions.xxl),
-            _buildActions(context),
+            Container(
+              padding: const EdgeInsets.all(AppDimensions.md),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 1))],
+              ),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+                    child: SizedBox(
+                      width: 64,
+                      height: 64,
+                      child: AdaptiveProductImage(
+                        imageUrl: imageUrl,
+                        category: linkedProduct?.category,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppDimensions.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(firstItem?.productName ?? 'Handcrafted Item', style: AppTextStyles.titleSmall),
+                        const SizedBox(height: 2),
+                        Text('Qty: ${firstItem?.quantity ?? 1} • ${order.paymentMethod}', style: AppTextStyles.caption),
+                      ],
+                    ),
+                  ),
+                  Text('₹${order.total.toInt()}', style: AppTextStyles.titleMedium.copyWith(color: AppColors.terracotta)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildOrderHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('#HK12568', style: AppTextStyles.headlineMedium),
-        const SizedBox(height: 4),
-        Text('Placed on 12 Aug 2025', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
-      ],
-    );
-  }
-
-  Widget _buildTimeline(BuildContext context) {
+  Widget _buildTimeline(BuildContext context, MarketplaceOrder order) {
     final lang = LanguageProvider.of(context);
+    final stage = switch (order.status) {
+      OrderStatus.pending || OrderStatus.confirmed => 1,
+      OrderStatus.processing => 2,
+      OrderStatus.shipped => 3,
+      OrderStatus.delivered => 5,
+      OrderStatus.cancelled || OrderStatus.returned => 1,
+    };
+
     final steps = [
-      _TimelineStep(lang.t('orderPlaced'), '12 Aug, 10:30 AM', true),
-      _TimelineStep(lang.t('packed'), '12 Aug, 2:45 PM', true),
-      _TimelineStep(lang.t('shipped'), '13 Aug, 9:10 AM', true),
-      _TimelineStep(lang.t('outForDelivery'), '14 Aug, 8:20 AM', true),
-      _TimelineStep(lang.t('delivered'), '14 Aug, 11:45 AM', true),
+      _TimelineStep(lang.t('orderPlaced'), _formatDate(order.createdAt), stage >= 1),
+      _TimelineStep(lang.t('packed'), stage >= 2 ? 'Packed by artisan' : 'Pending', stage >= 2),
+      _TimelineStep(lang.t('shipped'), stage >= 3 ? 'In transit' : 'Awaiting dispatch', stage >= 3),
+      _TimelineStep(lang.t('outForDelivery'), stage >= 4 ? 'Arriving soon' : 'Upcoming', stage >= 4),
+      _TimelineStep(lang.t('delivered'), stage >= 5 ? _formatDate(order.updatedAt) : 'Expected soon', stage >= 5),
     ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -93,7 +409,7 @@ class OrderTrackingScreen extends StatelessWidget {
                     ),
                   ),
                   if (!isLast)
-                    Container(width: 2, height: 40, color: AppColors.oliveGreen),
+                    Container(width: 2, height: 40, color: step.completed ? AppColors.oliveGreen : AppColors.borderLight),
                 ],
               ),
               const SizedBox(width: AppDimensions.md),
@@ -111,113 +427,6 @@ class OrderTrackingScreen extends StatelessWidget {
             ],
           );
         }),
-      ],
-    );
-  }
-
-  Widget _buildProductCard() {
-    final product = MockProducts.all[0];
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 1))],
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
-            child: Image.network(
-              product.imageUrl,
-              width: 64,
-              height: 64,
-              fit: BoxFit.cover,
-              cacheWidth: 200,
-              cacheHeight: 200,
-              errorBuilder: (_, __, ___) => Container(
-                width: 64,
-                height: 64,
-                color: AppColors.warmBeige,
-                child: Icon(Icons.handyman_outlined, color: AppColors.textSecondary.withValues(alpha: 0.4)),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppDimensions.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(product.name, style: AppTextStyles.titleSmall),
-                const SizedBox(height: 4),
-                Text('\u20B9${product.price}', style: AppTextStyles.titleSmall.copyWith(color: AppColors.terracotta)),
-                Text('Qty: 1', style: AppTextStyles.bodySmall),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDeliveryDetails(BuildContext context) {
-    final lang = LanguageProvider.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(lang.t('deliveringTo'), style: AppTextStyles.titleMedium),
-        const SizedBox(height: AppDimensions.sm),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(AppDimensions.lg),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 1))],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Ananya Sharma', style: AppTextStyles.titleSmall),
-              Text('123, Green Park', style: AppTextStyles.bodyMedium),
-              Text('Mumbai, Maharashtra', style: AppTextStyles.bodyMedium),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActions(BuildContext context) {
-    final lang = LanguageProvider.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: () {},
-            icon: Icon(Icons.support_agent_outlined, size: 18, color: AppColors.terracotta),
-            label: Text(lang.t('contactSupport'), style: AppTextStyles.buttonMedium.copyWith(color: AppColors.terracotta)),
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppColors.terracotta),
-              padding: const EdgeInsets.symmetric(vertical: AppDimensions.md),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusSM)),
-            ),
-          ),
-        ),
-        const SizedBox(width: AppDimensions.md),
-        Expanded(
-          child: ElevatedButton.icon(
-            onPressed: () => Navigator.pop(context),
-            icon: Icon(Icons.shopping_bag_outlined, size: 18, color: AppColors.cream),
-            label: Text(lang.t('buyAgain'), style: AppTextStyles.buttonMedium.copyWith(color: AppColors.cream)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.terracotta,
-              foregroundColor: AppColors.cream,
-              padding: const EdgeInsets.symmetric(vertical: AppDimensions.md),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusSM)),
-            ),
-          ),
-        ),
       ],
     );
   }

@@ -6,6 +6,7 @@ import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/services/auth_service.dart';
+import '../../../core/widgets/dual_language_selector_sheet.dart';
 import '../../../core/widgets/hast_kala_background.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -93,7 +94,38 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: AppDimensions.xl),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          GestureDetector(
+                            onTap: () => DualLanguageSelectorSheet.show(context),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.language_rounded, size: 16, color: AppColors.brown),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    lang.currentLanguage.nativeName,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.brown,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppDimensions.md),
 
                       // Brand
                       Center(
@@ -200,6 +232,27 @@ class _LoginScreenState extends State<LoginScreen> {
                               label: lang.t('login'),
                               isLoading: _isLoading,
                               onPressed: _handleLogin,
+                            ),
+                            const SizedBox(height: AppDimensions.md),
+                            Center(
+                              child: TextButton.icon(
+                                onPressed: _isLoading
+                                    ? null
+                                    : () {
+                                        _emailController.text = AuthService.defaultBuyerEmail;
+                                        _passwordController.text = AuthService.defaultBuyerPassword;
+                                        setState(() => _errorMessage = null);
+                                      },
+                                icon: const Icon(Icons.shopping_bag_outlined, size: 16, color: AppColors.terracotta),
+                                label: const Text(
+                                  'Quick Fill Buyer (raju@gmail.com)',
+                                  style: TextStyle(
+                                    color: AppColors.terracotta,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                         ),

@@ -5,6 +5,9 @@ from pydantic import BaseModel, field_validator
 
 class TranscriptRequest(BaseModel):
     transcript: str
+    language: Optional[str] = None
+    product_type: Optional[str] = None
+    category: Optional[str] = None
 
     @field_validator("transcript")
     @classmethod
@@ -15,14 +18,19 @@ class TranscriptRequest(BaseModel):
 
 
 class ProductDetails(BaseModel):
+    product_type: Optional[str] = None
     product_name: Optional[str] = None
     category: Optional[str] = None
     material: Optional[str] = None
     craft: Optional[str] = None
+    brand: Optional[str] = None
+    supplier_details: Optional[str] = None
     color: Optional[str] = None
     size: Optional[str] = None
     weight: Optional[str] = None
     quantity: Optional[str] = None
+    min_order_quantity: Optional[str] = None
+    restocking_time: Optional[str] = None
     production_capacity: Optional[str] = None
     making_time: Optional[str] = None
     making_process: Optional[str] = None

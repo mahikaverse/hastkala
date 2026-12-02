@@ -9,9 +9,11 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/helpers/artisan_image_helper.dart';
+import '../../../../core/localization/language_provider.dart';
 import '../../../../core/models/models.dart';
 import '../../../../core/services/artisan_profile_service.dart';
 import '../../../../core/services/auth_service.dart';
+import '../../../../core/widgets/dual_language_selector_sheet.dart';
 import 'edit_profile_screen.dart';
 
 class ArtisanProfileNewScreen extends StatefulWidget {
@@ -56,8 +58,15 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
     _pulseAnimation = Tween<double>(begin: 1.0, end: 1.25).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
-    _initAudio();
-    _loadProfile();
+    _profile = _profileService.instantProfile;
+    if (_profile != null) {
+      _storyCtrl.text = _profile!.craftStory;
+      _isLoading = false;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initAudio();
+      _loadProfile();
+    });
   }
 
   Future<void> _initAudio() async {
@@ -710,17 +719,17 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
         ),
         child: Row(
           children: [
-            _buildStatItem('${profile?.productsCount ?? 0}', 'Products', AppColors.terracotta),
+            _buildStatItem('${profile?.productsCount ?? 0}', LanguageProvider.of(context).t('products'), AppColors.terracotta),
             _buildDivider(),
             _buildStatItem(
               profile != null && profile.totalReviews > 0 ? '${profile.totalReviews}' : '-',
-              'Reviews',
+              LanguageProvider.of(context).t('reviews'),
               AppColors.mustardGold,
             ),
             _buildDivider(),
             _buildStatItem(
               profile != null && profile.averageRating > 0 ? profile.averageRating.toStringAsFixed(1) : '-',
-              'Rating',
+              LanguageProvider.of(context).t('rating'),
               AppColors.oliveGreen,
             ),
           ],
@@ -785,10 +794,10 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                   child: const Icon(Icons.auto_stories_rounded, color: AppColors.terracotta, size: 18),
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'My Craft Story',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
+                    LanguageProvider.of(context).t('myCraftStory'),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
                   ),
                 ),
                 if (_storyCtrl.text.trim().isNotEmpty)
@@ -814,7 +823,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
             ),
             const SizedBox(height: 6),
             Text(
-              'Tell buyers about your journey, inspiration, and what makes your craft special.',
+              LanguageProvider.of(context).t('storyPrompt'),
               style: TextStyle(fontSize: 12.5, color: AppColors.brown.withValues(alpha: 0.65), height: 1.4),
             ),
             const SizedBox(height: 16),
@@ -1012,9 +1021,9 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                   child: const Icon(Icons.info_outline_rounded, color: AppColors.terracotta, size: 18),
                 ),
                 const SizedBox(width: 10),
-                const Text(
-                  'About Me',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
+                Text(
+                  LanguageProvider.of(context).t('aboutMe'),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
                 ),
               ],
             ),
@@ -1045,8 +1054,8 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Specialization',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
+            LanguageProvider.of(context).t('specialization'),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.brown),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -1078,6 +1087,37 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         children: [
+          // Dual Language & Voice Settings
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderLight),
+            ),
+            child: ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.terracotta.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.translate_rounded, color: AppColors.terracotta, size: 20),
+              ),
+              title: Text(
+                LanguageProvider.of(context).t('dualLanguageSettings'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              subtitle: Text(
+                LanguageProvider.of(context).aiVoiceSameAsApp
+                    ? '${LanguageProvider.of(context).currentLanguage.nativeName} (${LanguageProvider.of(context).t('sameAsAppLanguage')})'
+                    : '${LanguageProvider.of(context).currentLanguage.nativeName} (App) \u2192 ${LanguageProvider.of(context).currentAiVoiceLanguage.nativeName} (AI Voice)',
+                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.textSecondary),
+              onTap: () => DualLanguageSelectorSheet.show(context),
+            ),
+          ),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
@@ -1089,7 +1129,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
                 if (result == true || mounted) _loadProfile();
               },
               icon: const Icon(Icons.edit_outlined, size: 18),
-              label: const Text('Edit Full Profile Details', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: Text(LanguageProvider.of(context).t('editFullProfileDetails'), style: const TextStyle(fontWeight: FontWeight.bold)),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.terracotta,
                 side: const BorderSide(color: AppColors.terracotta, width: 1.5),
@@ -1101,11 +1141,20 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            child: TextButton.icon(
+            child: OutlinedButton.icon(
               onPressed: _signOut,
-              icon: const Icon(Icons.logout_rounded, size: 18, color: AppColors.error),
-              label: const Text('Sign Out of Account', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.error)),
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
+              icon: const Icon(Icons.logout_rounded, size: 18),
+              label: Text(
+                LanguageProvider.of(context).t('signOutOfAccount'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.error,
+                backgroundColor: AppColors.error.withValues(alpha: 0.06),
+                side: BorderSide(color: AppColors.error.withValues(alpha: 0.35), width: 1.2),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
             ),
           ),
         ],
@@ -1119,17 +1168,17 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Sign Out', style: TextStyle(color: AppColors.brown, fontWeight: FontWeight.bold)),
-        content: const Text('Are you sure you want to sign out from your artisan account?'),
+        title: Text(LanguageProvider.of(context).t('signOut'), style: const TextStyle(color: AppColors.brown, fontWeight: FontWeight.bold)),
+        content: Text(LanguageProvider.of(context).t('signOutConfirm')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+            child: Text(LanguageProvider.of(context).t('cancel'), style: const TextStyle(color: Colors.grey)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white, elevation: 0),
-            child: const Text('Sign Out'),
+            child: Text(LanguageProvider.of(context).t('signOut')),
           ),
         ],
       ),

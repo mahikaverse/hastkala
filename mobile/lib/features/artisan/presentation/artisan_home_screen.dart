@@ -6,6 +6,7 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/models/product_model.dart';
 import '../../../core/widgets/hastkala_bottom_nav.dart';
+import '../../artisan_store/presentation/screens/seller_bulk_opportunities_screen.dart';
 
 class ArtisanHomeScreen extends StatefulWidget {
   const ArtisanHomeScreen({super.key});
@@ -389,7 +390,15 @@ class _ArtisanHomeScreenState extends State<ArtisanHomeScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isSmall = constraints.maxWidth < 360;
-        return Container(
+        return InkWell(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SellerBulkOpportunitiesScreen()),
+            );
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
           width: double.infinity,
           padding: EdgeInsets.all(isSmall ? 10 : 14),
           decoration: BoxDecoration(
@@ -437,6 +446,7 @@ class _ArtisanHomeScreenState extends State<ArtisanHomeScreen> {
                 ),
               ),
             ],
+          ),
           ),
         );
       },

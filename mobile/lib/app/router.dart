@@ -24,6 +24,7 @@ import '../features/buyer/presentation/buyer_home_screen.dart';
 import '../features/cart/presentation/cart_screen.dart';
 import '../features/catalog/presentation/ai_pricing_screen.dart';
 import '../features/catalog/presentation/ai_image_studio_screen.dart';
+import '../features/catalog/presentation/ai_product_background_studio_screen.dart';
 import '../features/catalog/presentation/ai_product_studio_screen.dart';
 import '../features/products/screens/custom_camera_screen.dart';
 import '../features/catalog/presentation/catalog_screen.dart';
@@ -73,6 +74,7 @@ abstract final class AppRoutes {
   static const String artisanProfile = '/artisan-profile';
   static const String artisanAddProduct = '/artisan-add-product';
   static const String aiImageStudio = '/ai-image-studio';
+  static const String productBackgroundStudio = '/product-background-studio';
   static const String customCamera = '/custom-camera';
   static const String aiProductStudio = '/ai-product-studio';
   static const String smartCatalog = '/smart-catalog';
@@ -172,6 +174,29 @@ class AppRouter {
         return MaterialPageRoute(
           settings: settings,
           builder: (context) => AIImageStudioScreen(imagePath: imagePath),
+        );
+      case AppRoutes.productBackgroundStudio:
+        final args = settings.arguments;
+        String initialPath = '';
+        List<String>? additionalImages;
+        String? transparentBase64;
+        String? productCategory;
+        if (args is String) {
+          initialPath = args;
+        } else if (args is Map<String, dynamic>) {
+          initialPath = (args['initialImagePath'] ?? args['imagePath'] ?? '') as String;
+          additionalImages = args['initialAdditionalImages'] as List<String>?;
+          transparentBase64 = (args['initialTransparentBase64'] ?? args['transparentBase64']) as String?;
+          productCategory = (args['productCategory'] ?? args['category']) as String?;
+        }
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => AIProductBackgroundStudioScreen(
+            initialImagePath: initialPath,
+            initialAdditionalImages: additionalImages,
+            initialTransparentBase64: transparentBase64,
+            productCategory: productCategory,
+          ),
         );
       case AppRoutes.customCamera:
         return MaterialPageRoute(

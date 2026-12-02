@@ -14,6 +14,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/localization/language_provider.dart';
 import '../../../core/services/api_config.dart';
 import '../../../core/services/fast_catalog_extractor.dart';
 import '../models/product_draft.dart';
@@ -406,16 +407,6 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
   }
 
   void _showLanguageSheet() {
-    final languages = [
-      {'name': 'Hindi (हिन्दी)', 'locale': 'hi_IN'},
-      {'name': 'English (India)', 'locale': 'en_IN'},
-      {'name': 'Marathi (मराठी)', 'locale': 'mr_IN'},
-      {'name': 'Gujarati (ગુજરાતી)', 'locale': 'gu_IN'},
-      {'name': 'Bengali (বাংলা)', 'locale': 'bn_IN'},
-      {'name': 'Tamil (தமிழ்)', 'locale': 'ta_IN'},
-      {'name': 'Telugu (తెలుగు)', 'locale': 'te_IN'},
-    ];
-
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -436,13 +427,13 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
                 ),
               ),
               const SizedBox(height: AppDimensions.lg),
-              Text('Select Voice Language', style: AppTextStyles.titleMedium),
+              Text(LanguageProvider.of(context).t('selectVoiceLanguage'), style: AppTextStyles.titleMedium),
               const SizedBox(height: AppDimensions.md),
-              ...languages.map((lang) {
-                final isSelected = _selectedLocaleId == lang['locale'];
+              ...LanguageProvider.supportedLanguages.map((lang) {
+                final isSelected = _selectedLocaleId == lang.speechLocale;
                 return ListTile(
                   title: Text(
-                    lang['name']!,
+                    '${lang.nativeName} (${lang.name})',
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: isSelected ? AppColors.terracotta : AppColors.charcoal,
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
@@ -451,8 +442,8 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
                   trailing: isSelected ? const Icon(Icons.check, color: AppColors.terracotta) : null,
                   onTap: () {
                     setState(() {
-                      _selectedLanguage = lang['name']!.split(' ').first;
-                      _selectedLocaleId = lang['locale']!;
+                      _selectedLanguage = lang.name;
+                      _selectedLocaleId = lang.speechLocale;
                     });
                     Navigator.pop(ctx);
                   },

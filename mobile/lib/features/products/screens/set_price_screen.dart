@@ -8,9 +8,12 @@ import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/services/tts_service.dart';
-import '../../../core/widgets/wizard_exit_dialog.dart';
-import '../../../core/widgets/voice_mute_button.dart';
+import '../../../core/widgets/catalogue_step_header.dart';
 import '../models/product_draft.dart';
+import 'ready_to_publish_screen.dart';
+import 'voice_step1_details_screen.dart';
+import 'voice_step2_quantity_screen.dart';
+import 'voice_step3_story_screen.dart';
 
 class SetPriceScreen extends StatefulWidget {
   final ProductDraft draft;
@@ -40,9 +43,9 @@ class _SetPriceScreenState extends State<SetPriceScreen> {
   void _playGuidance() {
     if (!mounted) return;
     final lang = LanguageProvider.of(context);
-    final langCode = lang.langCode;
-    final text = langCode == 'hi' ? lang.t('setPriceTtsGuidanceHi') : lang.t('setPriceTtsGuidanceEn');
-    _ttsService.speak(text, language: langCode);
+    final voiceLang = lang.aiVoiceLangCode;
+    final text = lang.getTtsGuidance('setPriceTtsGuidance');
+    _ttsService.speak(text, language: voiceLang);
   }
 
   @override
@@ -150,37 +153,51 @@ class _SetPriceScreenState extends State<SetPriceScreen> {
     );
   }
 
+  void _onStepTapped(int targetStep) {
+    if (targetStep == 4) return;
+    _ttsService.stop();
+    if (targetStep == 1) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => VoiceStep1DetailsScreen(draft: widget.draft)));
+    } else if (targetStep == 2) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => VoiceStep2QuantityScreen(draft: widget.draft)));
+    } else if (targetStep == 3) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => VoiceStep3StoryScreen(draft: widget.draft)));
+    } else if (targetStep == 5) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ReadyToPublishScreen(draft: widget.draft)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.brown,
-        foregroundColor: AppColors.cream,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () async {
-            final leave = await showWizardExitDialog(context);
-            if (leave && mounted) Navigator.of(context).pop();
-          },
-        ),
-        title: Text(
-          lang.t('setYourPrice'),
-          style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream),
-        ),
-        centerTitle: true,
-        actions: [
-          VoiceMuteButton(
-            color: AppColors.cream,
-            onReplay: _playGuidance,
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppDimensions.xl),
+      body: GestureDetector(
+        onHorizontalDragEnd: (details) {
+          final velocity = details.primaryVelocity ?? 0;
+          if (velocity > 250) {
+            _ttsService.stop();
+            Navigator.of(context).pop();
+          } else if (velocity < -250) {
+            _onCheckPrice();
+          }
+        },
+        child: Column(
+          children: [
+            CatalogueStepHeader(
+              currentStep: 4,
+              productType: widget.draft.productType,
+              customTitle: lang.t('setYourPrice'),
+              onBack: () {
+                _ttsService.stop();
+                Navigator.of(context).pop();
+              },
+              onStepTapped: _onStepTapped,
+              onReplayGuidance: _playGuidance,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppDimensions.xl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -315,6 +332,9 @@ class _SetPriceScreenState extends State<SetPriceScreen> {
               ),
             ],
           ),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -717,20 +717,93 @@ def _fill_step1_defaults(data: dict, transcript: str = "") -> dict:
     }
 
 
+EXTRACTION_PROMPT_READYMADE_STEP1 = """You are a factual product catalog assistant.
+Extract ONLY the product details explicitly mentioned in the speech or clearly visible in the attached photo.
+Selected category context: "{category}"
+
+Speech: "{transcript}"
+
+IMPORTANT: The transcript may be in Hindi, Hinglish, Marathi, Gujarati, or English. ALL output values MUST be in English.
+STRICT RULES:
+- Extract ONLY what the seller actually said or what is clearly visible in the photo.
+- Do NOT invent brand names, supplier details, specifications, or claims not mentioned.
+- If a field is NOT mentioned and NOT visible in the photo, set it to null.
+- Do NOT add "Handmade" or "Handcrafted" unless the seller literally said so.
+
+Output valid JSON ONLY with these exact keys:
+{{
+  "product_name": null,
+  "category": null,
+  "brand": null,
+  "material": null,
+  "color": null,
+  "size": null,
+  "weight": null,
+  "supplier_details": null,
+  "description": null
+}}"""
+
+EXTRACTION_PROMPT_READYMADE_STEP2 = """You are a factual data extractor for ready-made / reselling products.
+Extract ONLY the stock, MOQ, and restocking details that the seller explicitly mentions.
+
+Speech: "{transcript}"
+
+IMPORTANT: Translate Hindi/Hinglish numbers and terms to English.
+- Do NOT invent or assume any information.
+- If something was NOT mentioned, set it to null.
+
+Output valid JSON ONLY with these exact keys:
+{{
+  "quantity": null,
+  "min_order_quantity": null,
+  "restocking_time": null
+}}"""
+
+EXTRACTION_PROMPT_READYMADE_STEP3 = """You are a factual data extractor for ready-made / reselling products.
+Extract ONLY the product or brand description and seller location that the seller explicitly shares.
+
+Speech: "{transcript}"
+
+IMPORTANT: Output values MUST be in English. Do NOT invent handmade origin stories or heritage claims.
+If something was NOT mentioned, set it to null.
+
+Output valid JSON ONLY with these exact keys:
+{{
+  "description": null,
+  "location": null
+}}"""
+
+def _is_readymade_type(product_type: Optional[str]) -> bool:
+    if not product_type:
+        return False
+    low = product_type.lower()
+    return "ready" in low or "resell" in low
+
+
 def extract_step1_product_details(
     transcript: str,
     image_bytes: Optional[bytes] = None,
     image_mime: Optional[str] = None,
+    product_type: Optional[str] = None,
+    category: Optional[str] = None,
 ) -> dict:
-    """Step 1: Product Name, Category, Material, Craft, Color, Size, Weight, Description.
-    Never returns an empty text field: speech first, then the product photo,
-    then realistic handicraft defaults.
+    """Step 1: Category-aware & Product-Type-aware detail extraction.
+    For Ready-made: extracts factual fields (including brand & supplier_details) without inventing missing data.
+    For Handmade: extracts product name, category, material, craft, color, size, weight, description.
     """
     logger.info(
-        f"Extract Step 1: '{transcript[:50]}...', image={'yes' if image_bytes else 'no'}"
+        f"Extract Step 1: '{transcript[:50]}...', product_type={product_type}, "
+        f"category={category}, image={'yes' if image_bytes else 'no'}"
     )
 
-    prompt = EXTRACTION_PROMPT_STEP1.format(transcript=transcript or "(no speech provided)")
+    is_readymade = _is_readymade_type(product_type)
+    if is_readymade:
+        prompt = EXTRACTION_PROMPT_READYMADE_STEP1.format(
+            transcript=transcript or "(no speech provided)",
+            category=category or "General",
+        )
+    else:
+        prompt = EXTRACTION_PROMPT_STEP1.format(transcript=transcript or "(no speech provided)")
 
     llm_data = None
     if image_bytes and 0 < len(image_bytes) <= 12 * 1024 * 1024:
@@ -747,6 +820,32 @@ def extract_step1_product_details(
     fast = extract_fast(transcript).model_dump()
     base = {k: _clean_null(v) for k, v in fast.items()}
 
+    if is_readymade:
+        result = {
+            "product_name": _clean_null(base.get("product_name")),
+            "category": category or _clean_null(base.get("category")),
+            "brand": None,
+            "material": _clean_null(base.get("material")),
+            "color": _clean_null(base.get("color")),
+            "size": _clean_null(base.get("size")),
+            "weight": _clean_null(base.get("weight")),
+            "supplier_details": None,
+            "description": _clean_null(base.get("description")),
+        }
+        if llm_data:
+            for k in ["product_name", "category", "brand", "material", "color", "supplier_details", "description"]:
+                val = _clean_null(llm_data.get(k))
+                if val is not None:
+                    result[k] = val
+            for k in ["size", "weight"]:
+                if result.get(k) is None:
+                    val = _clean_null(llm_data.get(k))
+                    if val is not None:
+                        result[k] = val
+        if category and not result.get("category"):
+            result["category"] = category
+        return result
+
     if llm_data:
         for k in ["product_name", "category", "craft", "description", "material", "color"]:
             val = _clean_null(llm_data.get(k))
@@ -759,17 +858,36 @@ def extract_step1_product_details(
                 if val is not None:
                     base[k] = val
 
-    return _fill_step1_defaults(base, transcript)
+    filled = _fill_step1_defaults(base, transcript)
+    if category:
+        filled["category"] = category
+    return filled
 
 
-def extract_step2_quantity_details(transcript: str) -> dict:
-    """Step 2: Quantity, Capacity, Making Time, Making Process.
-    Regex is primary for numbers. LLM fills gaps.
-    """
-    logger.info(f"Extract Step 2: '{transcript[:50]}...'")
+def extract_step2_quantity_details(
+    transcript: str,
+    product_type: Optional[str] = None,
+) -> dict:
+    """Step 2: Quantity, Capacity, Making Time, Making Process (Handmade) or Ready Stock, MOQ, Restocking (Ready-made)."""
+    logger.info(f"Extract Step 2: '{transcript[:50]}...', product_type={product_type}")
 
     fast = extract_fast(transcript).model_dump()
     base = {k: _clean_null(v) for k, v in fast.items()}
+
+    if _is_readymade_type(product_type):
+        prompt = EXTRACTION_PROMPT_READYMADE_STEP2.format(transcript=transcript)
+        llm_data = extract_with_llm(prompt)
+        out = {
+            "quantity": _clean_null(base.get("quantity")),
+            "min_order_quantity": None,
+            "restocking_time": None,
+        }
+        if llm_data:
+            for k in ["quantity", "min_order_quantity", "restocking_time"]:
+                val = _clean_null(llm_data.get(k))
+                if val is not None:
+                    out[k] = val
+        return out
 
     prompt = EXTRACTION_PROMPT_STEP2.format(transcript=transcript)
     llm_data = extract_with_llm(prompt)
@@ -789,14 +907,29 @@ def extract_step2_quantity_details(transcript: str) -> dict:
     }
 
 
-def extract_step3_story_details(transcript: str) -> dict:
-    """Step 3: Craft Story, Location, Artisan Intro.
-    LLM is PRIMARY. Only extracts what artisan actually shared.
-    """
-    logger.info(f"Extract Step 3: '{transcript[:50]}...'")
+def extract_step3_story_details(
+    transcript: str,
+    product_type: Optional[str] = None,
+) -> dict:
+    """Step 3: Craft Story, Location, Artisan Intro (Handmade) or Product/Brand Description (Ready-made)."""
+    logger.info(f"Extract Step 3: '{transcript[:50]}...', product_type={product_type}")
 
     fast = extract_fast(transcript).model_dump()
     base = {k: _clean_null(v) for k, v in fast.items()}
+
+    if _is_readymade_type(product_type):
+        prompt = EXTRACTION_PROMPT_READYMADE_STEP3.format(transcript=transcript)
+        llm_data = extract_with_llm(prompt)
+        out = {
+            "description": _clean_null(base.get("description")),
+            "location": _clean_null(base.get("location")),
+        }
+        if llm_data:
+            for k in ["description", "location"]:
+                val = _clean_null(llm_data.get(k))
+                if val is not None:
+                    out[k] = val
+        return out
 
     prompt = EXTRACTION_PROMPT_STEP3.format(transcript=transcript)
     llm_data = extract_with_llm(prompt)

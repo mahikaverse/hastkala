@@ -12,10 +12,14 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/services/api_config.dart';
 import '../../../core/services/deepgram_stream_service.dart';
 import '../../../core/services/tts_service.dart';
-import '../../../core/widgets/voice_mute_button.dart';
+import '../../../core/widgets/catalogue_step_header.dart';
+import '../../../core/widgets/dual_language_selector_sheet.dart';
 import '../models/product_draft.dart';
 import '../../../../core/localization/language_provider.dart';
+import 'ready_to_publish_screen.dart';
+import 'set_price_screen.dart';
 import 'voice_step2_quantity_screen.dart';
+import 'voice_step3_story_screen.dart';
 
 class VoiceStep1DetailsScreen extends StatefulWidget {
   final ProductDraft draft;
@@ -48,6 +52,25 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
   late String _selectedLanguage;
   late String _selectedLocaleId;
 
+  // Category & Product Type Selection (Handmade vs Ready-made ONLY)
+  String? _selectedCategory;
+  String _selectedProductType = 'Handmade';
+  bool _categorySelected = false;
+  bool _productTypeSelected = false;
+
+  static const List<Map<String, dynamic>> productCategories = [
+    {'id': 'Jewellery', 'icon': Icons.diamond_outlined, 'key': 'catJewellery'},
+    {'id': 'Clothing', 'icon': Icons.checkroom_rounded, 'key': 'catClothing'},
+    {'id': 'Footwear', 'icon': Icons.hiking_rounded, 'key': 'catFootwear'},
+    {'id': 'Electronics', 'icon': Icons.devices_rounded, 'key': 'catElectronics'},
+    {'id': 'Home Decor', 'icon': Icons.weekend_rounded, 'key': 'catHomeDecor'},
+    {'id': 'Accessories', 'icon': Icons.shopping_bag_outlined, 'key': 'catAccessories'},
+    {'id': 'Pottery & Ceramics', 'icon': Icons.emoji_nature_rounded, 'key': 'catPotteryCeramics'},
+    {'id': 'Art & Paintings', 'icon': Icons.palette_rounded, 'key': 'catArtPaintings'},
+    {'id': 'Wood & Bamboo Craft', 'icon': Icons.park_rounded, 'key': 'catWoodBamboo'},
+    {'id': 'Other Products', 'icon': Icons.category_rounded, 'key': 'catOtherProducts'},
+  ];
+
   // Extracted Form Controllers
   late final TextEditingController _productNameCtrl;
   late final TextEditingController _categoryCtrl;
@@ -57,6 +80,24 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
   late final TextEditingController _sizeCtrl;
   late final TextEditingController _weightCtrl;
   late final TextEditingController _descriptionCtrl;
+  late final TextEditingController _brandCtrl;
+  late final TextEditingController _supplierCtrl;
+
+  // Category-specific dynamic spec controllers
+  late final TextEditingController _jewelleryTypeCtrl;
+  late final TextEditingController _purityCtrl;
+  late final TextEditingController _designCtrl;
+  late final TextEditingController _garmentTypeCtrl;
+  late final TextEditingController _fitCtrl;
+  late final TextEditingController _shoeTypeCtrl;
+  late final TextEditingController _soleTypeCtrl;
+  late final TextEditingController _modelCtrl;
+  late final TextEditingController _specsCtrl;
+  late final TextEditingController _compatibilityCtrl;
+
+  // Handmade switches
+  bool _customizationAvailable = false;
+  bool _bulkOrderAvailable = false;
 
   // Manual text input toggle in voice mode
   bool _showManualInput = false;
@@ -87,8 +128,21 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
     };
 
     final d = widget.draft;
+    _selectedProductType = d.isReadyMade ? 'Ready-made' : 'Handmade';
+    if (d.category != null && d.category!.isNotEmpty) {
+      _selectedCategory = d.category;
+      _categorySelected = true;
+    }
+    if (d.productName != null && d.productName!.isNotEmpty) {
+      _productTypeSelected = true;
+    }
+
     _selectedLocaleId = d.voiceLanguage;
-    _selectedLanguage = _selectedLocaleId == 'en_IN' ? 'English' : 'Hindi';
+    final matchedLang = LanguageProvider.supportedLanguages.firstWhere(
+      (l) => l.speechLocale == _selectedLocaleId,
+      orElse: () => LanguageProvider.supportedLanguages.first,
+    );
+    _selectedLanguage = matchedLang.name;
     _productNameCtrl = TextEditingController(text: d.productName ?? '');
     _categoryCtrl = TextEditingController(text: d.category ?? '');
     _materialCtrl = TextEditingController(text: d.material ?? '');
@@ -97,6 +151,22 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
     _sizeCtrl = TextEditingController(text: d.size ?? '');
     _weightCtrl = TextEditingController(text: d.weight ?? '');
     _descriptionCtrl = TextEditingController(text: d.description ?? '');
+    _brandCtrl = TextEditingController(text: d.brand ?? '');
+    _supplierCtrl = TextEditingController(text: d.supplierDetails ?? '');
+
+    _jewelleryTypeCtrl = TextEditingController(text: d.categorySpecs['jewellery_type'] ?? '');
+    _purityCtrl = TextEditingController(text: d.categorySpecs['purity'] ?? '');
+    _designCtrl = TextEditingController(text: d.categorySpecs['design'] ?? '');
+    _garmentTypeCtrl = TextEditingController(text: d.categorySpecs['garment_type'] ?? '');
+    _fitCtrl = TextEditingController(text: d.categorySpecs['fit'] ?? '');
+    _shoeTypeCtrl = TextEditingController(text: d.categorySpecs['shoe_type'] ?? '');
+    _soleTypeCtrl = TextEditingController(text: d.categorySpecs['sole_type'] ?? '');
+    _modelCtrl = TextEditingController(text: d.categorySpecs['model'] ?? '');
+    _specsCtrl = TextEditingController(text: d.categorySpecs['specifications'] ?? '');
+    _compatibilityCtrl = TextEditingController(text: d.categorySpecs['compatibility'] ?? '');
+
+    _customizationAvailable = d.customizationAvailable ?? false;
+    _bulkOrderAvailable = d.bulkOrderAvailable ?? false;
 
     if (d.productName != null && d.productName!.isNotEmpty) {
       _showExtractedForm = true;
@@ -111,10 +181,15 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
   void _autoPlayGuidance() {
     if (!mounted || _ttsAutoPlayed) return;
     _ttsAutoPlayed = true;
-    final langCode = _selectedLocaleId.split('_').first;
     final lang = LanguageProvider.of(context);
-    final text = langCode == 'hi' ? lang.t('step1TtsGuidanceHi') : lang.t('step1TtsGuidanceEn');
-    _ttsService.speak(text, language: langCode);
+    final voiceLang = lang.aiVoiceLangCode;
+    final key = !_categorySelected
+        ? 'selectCategoryTts'
+        : (!_productTypeSelected
+            ? 'selectProductType'
+            : (_selectedProductType == 'Ready-made' ? 'step1ReadyMadeTts' : 'step1TtsGuidance'));
+    final text = lang.getTtsGuidance(key);
+    _ttsService.speak(text, language: voiceLang);
   }
 
   @override
@@ -132,16 +207,33 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
     _sizeCtrl.dispose();
     _weightCtrl.dispose();
     _descriptionCtrl.dispose();
+    _brandCtrl.dispose();
+    _supplierCtrl.dispose();
+    _jewelleryTypeCtrl.dispose();
+    _purityCtrl.dispose();
+    _designCtrl.dispose();
+    _garmentTypeCtrl.dispose();
+    _fitCtrl.dispose();
+    _shoeTypeCtrl.dispose();
+    _soleTypeCtrl.dispose();
+    _modelCtrl.dispose();
+    _specsCtrl.dispose();
+    _compatibilityCtrl.dispose();
     _manualInputCtrl.dispose();
     _sttService.dispose();
     super.dispose();
   }
 
   Future<void> _speakGuidance() async {
-    final langCode = _selectedLocaleId.split('_').first;
     final lang = LanguageProvider.of(context);
-    final text = langCode == 'hi' ? lang.t('step1TtsGuidanceHi') : lang.t('step1TtsGuidanceEn');
-    await _ttsService.speak(text, language: langCode);
+    final voiceLang = lang.aiVoiceLangCode;
+    final key = !_categorySelected
+        ? 'selectCategoryTts'
+        : (!_productTypeSelected
+            ? 'selectProductType'
+            : (_selectedProductType == 'Ready-made' ? 'step1ReadyMadeTts' : 'step1TtsGuidance'));
+    final text = lang.getTtsGuidance(key);
+    await _ttsService.speak(text, language: voiceLang);
   }
 
   Future<void> _pauseGuidance() async {
@@ -283,6 +375,10 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
 
       final request = http.MultipartRequest('POST', uri);
       request.fields['transcript'] = text;
+      request.fields['product_type'] = _selectedProductType;
+      if (_selectedCategory != null && _selectedCategory!.isNotEmpty) {
+        request.fields['category'] = _selectedCategory!;
+      }
 
       final imageBytes = await _loadDraftImageBytes();
       if (imageBytes != null) {
@@ -479,6 +575,8 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
     final cat = _str(data['category']);
     final mat = _str(data['material']);
     final craft = _str(data['craft']);
+    final brand = _str(data['brand']);
+    final supplier = _str(data['supplier_details']);
     final color = _str(data['color']);
     final size = _str(data['size']);
     final weight = _str(data['weight']);
@@ -488,9 +586,15 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
     if (mounted) {
       setState(() {
         if (name != null) _productNameCtrl.text = name;
-        if (cat != null) _categoryCtrl.text = cat;
+        if (_selectedCategory != null && _selectedCategory!.isNotEmpty) {
+          _categoryCtrl.text = _selectedCategory!;
+        } else if (cat != null) {
+          _categoryCtrl.text = cat;
+        }
         if (mat != null) _materialCtrl.text = mat;
-        if (craft != null) _craftCtrl.text = craft;
+        if (craft != null && _selectedProductType == 'Handmade') _craftCtrl.text = craft;
+        if (brand != null && _selectedProductType == 'Ready-made') _brandCtrl.text = brand;
+        if (supplier != null && _selectedProductType == 'Ready-made') _supplierCtrl.text = supplier;
         if (color != null) _colorCtrl.text = color;
         // Keep the size already detected from the product photo, only fill empty
         if (size != null && _sizeCtrl.text.trim().isEmpty) _sizeCtrl.text = size;
@@ -507,8 +611,18 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
   }
 
   bool _hasAnyData(Map<String, dynamic> data) {
-    return ['product_name', 'category', 'material', 'craft', 'color', 'size', 'weight', 'description']
-        .any((k) => _str(data[k]) != null);
+    return [
+      'product_name',
+      'category',
+      'material',
+      'craft',
+      'brand',
+      'supplier_details',
+      'color',
+      'size',
+      'weight',
+      'description',
+    ].any((k) => _str(data[k]) != null);
   }
 
   String? _str(dynamic v) {
@@ -518,17 +632,56 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
     return s;
   }
 
-  void _saveAndProceedToStep2() {
+  void _saveDraftFields() {
     final d = widget.draft;
+    d.setProductType(_selectedProductType);
     d.productName = _productNameCtrl.text.trim().isNotEmpty ? _productNameCtrl.text.trim() : d.productName;
-    d.category = _categoryCtrl.text.trim().isNotEmpty ? _categoryCtrl.text.trim() : d.category;
+    final cat = _categoryCtrl.text.trim().isNotEmpty ? _categoryCtrl.text.trim() : _selectedCategory;
+    d.category = (cat != null && cat.isNotEmpty) ? cat : d.category;
     d.material = _materialCtrl.text.trim().isNotEmpty ? _materialCtrl.text.trim() : d.material;
-    d.craft = _craftCtrl.text.trim().isNotEmpty ? _craftCtrl.text.trim() : d.craft;
     d.color = _colorCtrl.text.trim().isNotEmpty ? _colorCtrl.text.trim() : d.color;
     d.size = _sizeCtrl.text.trim().isNotEmpty ? _sizeCtrl.text.trim() : d.size;
     d.weight = _weightCtrl.text.trim().isNotEmpty ? _weightCtrl.text.trim() : d.weight;
     d.description = _descriptionCtrl.text.trim().isNotEmpty ? _descriptionCtrl.text.trim() : d.description;
 
+    if (_selectedProductType == 'Handmade') {
+      d.craft = _craftCtrl.text.trim().isNotEmpty ? _craftCtrl.text.trim() : d.craft;
+      d.customizationAvailable = _customizationAvailable;
+      d.bulkOrderAvailable = _bulkOrderAvailable;
+    } else {
+      d.brand = _brandCtrl.text.trim().isNotEmpty ? _brandCtrl.text.trim() : d.brand;
+      d.supplierDetails = _supplierCtrl.text.trim().isNotEmpty ? _supplierCtrl.text.trim() : d.supplierDetails;
+    }
+
+    // Save category-specific specs
+    void putSpec(String key, TextEditingController ctrl) {
+      final val = ctrl.text.trim();
+      if (val.isNotEmpty) {
+        d.categorySpecs[key] = val;
+      } else {
+        d.categorySpecs.remove(key);
+      }
+    }
+
+    if (_selectedCategory == 'Jewellery') {
+      putSpec('jewellery_type', _jewelleryTypeCtrl);
+      putSpec('purity', _purityCtrl);
+      putSpec('design', _designCtrl);
+    } else if (_selectedCategory == 'Clothing') {
+      putSpec('garment_type', _garmentTypeCtrl);
+      putSpec('fit', _fitCtrl);
+    } else if (_selectedCategory == 'Footwear') {
+      putSpec('shoe_type', _shoeTypeCtrl);
+      putSpec('sole_type', _soleTypeCtrl);
+    } else if (_selectedCategory == 'Electronics') {
+      putSpec('model', _modelCtrl);
+      putSpec('specifications', _specsCtrl);
+      putSpec('compatibility', _compatibilityCtrl);
+    }
+  }
+
+  void _saveAndProceedToStep2() {
+    _saveDraftFields();
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -537,62 +690,37 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
     );
   }
 
-  void _showLanguageSheet() {
-    final lang = LanguageProvider.of(context);
-    final languages = [
-      {'name': 'Hindi', 'locale': 'hi_IN'},
-      {'name': 'English', 'locale': 'en_IN'},
-    ];
+  void _onStepTapped(int targetStep) {
+    if (targetStep == 1) return;
+    _saveDraftFields();
+    if (targetStep == 2) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => VoiceStep2QuantityScreen(draft: widget.draft)),
+      );
+    } else if (targetStep == 3) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => VoiceStep3StoryScreen(draft: widget.draft)),
+      );
+    } else if (targetStep == 4) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => SetPriceScreen(draft: widget.draft)),
+      );
+    } else if (targetStep == 5) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ReadyToPublishScreen(draft: widget.draft)),
+      );
+    }
+  }
 
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppDimensions.radiusLG)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: AppDimensions.md),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(2)),
-              ),
-              const SizedBox(height: AppDimensions.md),
-              Text(lang.t('selectVoiceLanguage'), style: AppTextStyles.titleMedium),
-              const SizedBox(height: AppDimensions.sm),
-              ...languages.map((lang) {
-                final isSelected = _selectedLocaleId == lang['locale'];
-                return ListTile(
-                  title: Text(
-                    lang['name']!,
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: isSelected ? AppColors.terracotta : AppColors.charcoal,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    ),
-                  ),
-                  trailing: isSelected ? const Icon(Icons.check, color: AppColors.terracotta) : null,
-                  onTap: () async {
-                    await _stopSpeaking();
-                    _ttsAutoPlayTimer?.cancel();
-                    if (!ctx.mounted) return;
-                    setState(() {
-                      _selectedLanguage = lang['name']!.split(' ').first;
-                      _selectedLocaleId = lang['locale']!;
-                      widget.draft.voiceLanguage = lang['locale']!;
-                    });
-                    Navigator.pop(ctx);
-                  },
-                );
-              }),
-              const SizedBox(height: AppDimensions.md),
-            ],
-          ),
-        );
-      },
-    );
+  Future<void> _showLanguageSheet() async {
+    await _stopSpeaking();
+    _ttsAutoPlayTimer?.cancel();
+    if (!mounted) return;
+    await DualLanguageSelectorSheet.show(context);
   }
 
   String get _timerText {
@@ -601,50 +729,123 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
     return '$m:$s';
   }
 
+  Future<void> _cancelRecording() async {
+    _recordingTimer?.cancel();
+    _waveController.stop();
+    try {
+      await _sttService.stop();
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _isRecording = false;
+      });
+    }
+  }
+
+  Future<void> _handleBackStep() async {
+    if (_isRecording) {
+      await _cancelRecording();
+      return;
+    }
+    if (_isExtracting) return;
+    if (_showExtractedForm) {
+      setState(() => _showExtractedForm = false);
+      return;
+    }
+    if (_showManualInput) {
+      setState(() => _showManualInput = false);
+      return;
+    }
+    if (_productTypeSelected) {
+      setState(() => _productTypeSelected = false);
+      return;
+    }
+    if (_categorySelected) {
+      setState(() => _categorySelected = false);
+      return;
+    }
+    await _stopSpeaking();
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.brown,
-        foregroundColor: AppColors.cream,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Column(
-          children: [
-            Text(
-              lang.t('step1Title'),
-              style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              lang.t('step1SubtitleHindi'),
-              style: AppTextStyles.bodySmall.copyWith(color: AppColors.cream.withValues(alpha: 0.8), fontSize: 11),
+    final activeVoice = lang.currentAiVoiceLanguage;
+    _selectedLocaleId = activeVoice.speechLocale;
+    _selectedLanguage = activeVoice.name;
+    widget.draft.voiceLanguage = activeVoice.speechLocale;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBackStep();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: GestureDetector(
+          onHorizontalDragEnd: (details) {
+            if (_isRecording || _isExtracting) return;
+            final velocity = details.primaryVelocity ?? 0;
+            if (velocity > 250) {
+              _handleBackStep();
+            } else if (velocity < -250 && _categorySelected && _productTypeSelected) {
+              _saveAndProceedToStep2();
+            }
+          },
+          child: Column(
+            children: [
+              CatalogueStepHeader(
+                currentStep: 1,
+                productType: _selectedProductType,
+                onBack: _handleBackStep,
+                onStepTapped: _onStepTapped,
+                onReplayGuidance: _speakGuidance,
+              ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppDimensions.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (widget.draft.imagePath != null) ...[
+                      Row(
+                        children: [
+                          _buildProductThumbnail(),
+                          const SizedBox(width: AppDimensions.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _showExtractedForm
+                                      ? lang.t('reviewProductDetails')
+                                      : lang.t('tellAboutYourProduct'),
+                                  style: AppTextStyles.titleSmall.copyWith(fontWeight: FontWeight.bold),
+                                ),
+                                Text(
+                                  _showExtractedForm
+                                      ? lang.t('aiExtractedDetails')
+                                      : lang.t('speakNaturally'),
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppDimensions.md),
+                    ],
+                    _showExtractedForm ? _buildExtractedFormView() : _buildVoiceInputView(),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
-        centerTitle: true,
-        actions: [
-          VoiceMuteButton(
-            color: AppColors.cream,
-            onReplay: _speakGuidance,
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
-      body: Column(
-        children: [
-          _buildStepProgressHeader(),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppDimensions.lg),
-              child: _showExtractedForm ? _buildExtractedFormView() : _buildVoiceInputView(),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -766,29 +967,522 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
   // ═══════════════════════════════════════════════════════════════════════════
 
   Widget _buildVoiceInputView() {
+    final lang = LanguageProvider.of(context);
     return Column(
       children: [
-        _buildGuidingQuestionsCard(),
-        const SizedBox(height: AppDimensions.lg),
-        _buildLanguageChip(),
-        const SizedBox(height: AppDimensions.xl),
-        if (_isExtracting) ...[
-          _buildExtractingIndicator(),
-        ] else if (_isRecording) ...[
-          _buildLiveCaptionActiveView(),
-        ] else ...[
-          _buildMicButton(),
-          const SizedBox(height: AppDimensions.xl),
-          if (_liveCaption.isNotEmpty) _buildCaptionPreview(),
+        _buildCategorySelector(lang),
+        const SizedBox(height: AppDimensions.md),
+        if (_categorySelected) ...[
+          _buildProductTypeSelector(lang),
           const SizedBox(height: AppDimensions.md),
-          _buildManualToggle(),
-          if (_showManualInput) ...[
-            const SizedBox(height: AppDimensions.md),
-            _buildManualInputSection(),
+        ],
+        if (_categorySelected && _productTypeSelected) ...[
+          _buildGuidingQuestionsCard(),
+          const SizedBox(height: AppDimensions.lg),
+          if (_isExtracting) ...[
+            _buildExtractingIndicator(),
+          ] else if (_isRecording) ...[
+            _buildLanguageChip(),
+            const SizedBox(height: AppDimensions.lg),
+            _buildLiveCaptionActiveView(),
+          ] else ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.borderLight),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.brown.withValues(alpha: 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _buildLanguageChip(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: AppColors.oliveGreen.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.auto_awesome, size: 13, color: AppColors.oliveGreen),
+                            const SizedBox(width: 4),
+                            Text(
+                              'AI Voice',
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.oliveGreen,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppDimensions.xl),
+                  _buildMicButton(),
+                  if (_liveCaption.isNotEmpty) ...[
+                    const SizedBox(height: AppDimensions.lg),
+                    _buildCaptionPreview(),
+                  ],
+                  const SizedBox(height: AppDimensions.lg),
+                  const Divider(height: 1),
+                  const SizedBox(height: AppDimensions.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => setState(() => _showManualInput = !_showManualInput),
+                          icon: Icon(
+                            _showManualInput ? Icons.keyboard_hide_rounded : Icons.keyboard_rounded,
+                            size: 17,
+                          ),
+                          label: Text(
+                            _showManualInput ? lang.t('hideTypingInput') : lang.t('orTypeDetails'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.brown,
+                            side: const BorderSide(color: AppColors.borderLight),
+                            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => setState(() => _showExtractedForm = true),
+                          icon: const Icon(Icons.edit_note_rounded, size: 18),
+                          label: Text(
+                            lang.t('fillManuallyInstead'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.terracotta,
+                            side: BorderSide(color: AppColors.terracotta.withValues(alpha: 0.4)),
+                            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_showManualInput) ...[
+                    const SizedBox(height: AppDimensions.md),
+                    _buildManualInputSection(),
+                  ],
+                ],
+              ),
+            ),
           ],
         ],
       ],
     );
+  }
+
+  Widget _buildCategorySelector(LanguageProvider lang) {
+    if (_categorySelected && _selectedCategory != null) {
+      final matched = productCategories.firstWhere(
+        (c) => c['id'] == _selectedCategory,
+        orElse: () => {'id': _selectedCategory, 'icon': Icons.category_rounded, 'key': ''},
+      );
+      final label = (matched['key'] as String).isNotEmpty
+          ? lang.t(matched['key'] as String)
+          : _selectedCategory!;
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+          border: Border.all(color: AppColors.terracotta.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          children: [
+            Icon(matched['icon'] as IconData, color: AppColors.terracotta, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    lang.t('selectedCategory'),
+                    style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+                  ),
+                  Text(
+                    label,
+                    style: AppTextStyles.titleSmall.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.charcoal,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () => setState(() => _categorySelected = false),
+              child: Text(lang.t('change'), style: const TextStyle(color: AppColors.terracotta)),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          lang.t('selectProductCategory'),
+          style: AppTextStyles.titleMedium.copyWith(
+            fontWeight: FontWeight.bold,
+            color: AppColors.charcoal,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          lang.t('selectProductCategoryDesc'),
+          style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: AppDimensions.md),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: productCategories.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 2.5,
+          ),
+          itemBuilder: (ctx, i) {
+            final cat = productCategories[i];
+            final id = cat['id'] as String;
+            final isSelected = _selectedCategory == id;
+            return InkWell(
+              onTap: () {
+                setState(() {
+                  _selectedCategory = id;
+                  _categoryCtrl.text = id;
+                  widget.draft.category = id;
+                  _categorySelected = true;
+                  _ttsAutoPlayed = false;
+                });
+                _autoPlayGuidance();
+              },
+              borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppColors.terracotta.withValues(alpha: 0.1)
+                      : AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+                  border: Border.all(
+                    color: isSelected ? AppColors.terracotta : AppColors.borderLight,
+                    width: isSelected ? 1.5 : 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(cat['icon'] as IconData, color: AppColors.terracotta, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        lang.t(cat['key'] as String),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.charcoal,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProductTypeSelector(LanguageProvider lang) {
+    if (_productTypeSelected) {
+      final isReadyMade = _selectedProductType == 'Ready-made';
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.terracotta.withValues(alpha: 0.35)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.terracotta.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                isReadyMade ? Icons.storefront_rounded : Icons.handyman_rounded,
+                color: AppColors.terracotta,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    lang.t('selectProductType'),
+                    style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+                  ),
+                  Text(
+                    isReadyMade ? lang.t('readyMadeReselling') : lang.t('handmadeSelfMade'),
+                    style: AppTextStyles.titleSmall.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.charcoal,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => setState(() => _productTypeSelected = false),
+              icon: const Icon(Icons.swap_horiz_rounded, size: 16, color: AppColors.terracotta),
+              label: Text(
+                lang.t('change'),
+                style: const TextStyle(color: AppColors.terracotta, fontWeight: FontWeight.w600),
+              ),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          lang.t('selectProductType'),
+          style: AppTextStyles.titleMedium.copyWith(
+            fontWeight: FontWeight.bold,
+            color: AppColors.charcoal,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          lang.t('selectProductCategoryDesc'),
+          style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 12),
+        _buildTypeChip(
+          value: 'Handmade',
+          label: lang.t('handmadeSelfMade'),
+          subtitle: lang.t('productTypeHandmadeDesc'),
+          icon: Icons.handyman_rounded,
+          accentColor: AppColors.terracotta,
+        ),
+        const SizedBox(height: 10),
+        _buildTypeChip(
+          value: 'Ready-made',
+          label: lang.t('readyMadeReselling'),
+          subtitle: lang.t('productTypeReadyMadeDesc'),
+          icon: Icons.storefront_rounded,
+          accentColor: AppColors.oliveGreen,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTypeChip({
+    required String value,
+    required String label,
+    required String subtitle,
+    required IconData icon,
+    required Color accentColor,
+  }) {
+    final isSelected = _productTypeSelected && _selectedProductType == value;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _selectedProductType = value;
+            _productTypeSelected = true;
+            widget.draft.setProductType(value);
+            _ttsAutoPlayed = false;
+          });
+          _autoPlayGuidance();
+        },
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isSelected ? accentColor.withValues(alpha: 0.08) : AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isSelected ? accentColor : AppColors.borderLight,
+              width: isSelected ? 1.8 : 1.0,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, size: 24, color: accentColor),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: AppTextStyles.titleSmall.copyWith(
+                        color: AppColors.charcoal,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                isSelected ? Icons.check_circle_rounded : Icons.arrow_forward_ios_rounded,
+                size: isSelected ? 22 : 16,
+                color: isSelected ? accentColor : AppColors.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<String> _getDynamicQuestions(LanguageProvider lang) {
+    final isReadyMade = _selectedProductType == 'Ready-made';
+    switch (_selectedCategory) {
+      case 'Jewellery':
+        return isReadyMade
+            ? [
+                lang.t('qJewelleryType'),
+                lang.t('qBrandSupplier'),
+                lang.t('qPurityWeight'),
+                lang.t('qDesignColor'),
+              ]
+            : [
+                lang.t('qJewelleryType'),
+                lang.t('qCraftMaterial'),
+                lang.t('qPurityWeight'),
+                lang.t('qDesignColor'),
+              ];
+      case 'Clothing':
+        return isReadyMade
+            ? [
+                lang.t('qGarmentType'),
+                lang.t('qBrandSupplier'),
+                lang.t('qFabricSizes'),
+                lang.t('qColorsFit'),
+              ]
+            : [
+                lang.t('qGarmentType'),
+                lang.t('qCraftFabric'),
+                lang.t('qSizesFit'),
+                lang.t('qColorsDesign'),
+              ];
+      case 'Footwear':
+        return isReadyMade
+            ? [
+                lang.t('qShoeType'),
+                lang.t('qBrandSupplier'),
+                lang.t('qMaterialSole'),
+                lang.t('qSizesColors'),
+              ]
+            : [
+                lang.t('qShoeType'),
+                lang.t('qCraftMaterial'),
+                lang.t('qSoleType'),
+                lang.t('qSizesColors'),
+              ];
+      case 'Electronics':
+        return [
+          lang.t('qBrandModel'),
+          lang.t('qSpecifications'),
+          lang.t('qCompatibility'),
+          lang.t('qSupplierWarranty'),
+        ];
+      default:
+        return isReadyMade
+            ? [
+                lang.t('qProductNameBrand'),
+                lang.t('qMaterialColor'),
+                lang.t('qSizeWeight'),
+                lang.t('qSupplierSpecs'),
+              ]
+            : [
+                lang.t('step1GuidingQ1'),
+                lang.t('step1GuidingQ2'),
+                lang.t('step1GuidingQ3'),
+                lang.t('step1GuidingQ4'),
+              ];
+    }
   }
 
   Widget _buildGuidingQuestionsCard() {
@@ -898,12 +1592,7 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
             ],
           ),
           const SizedBox(height: AppDimensions.sm),
-          ...[
-            lang.t('step1GuidingQ1'),
-            lang.t('step1GuidingQ2'),
-            lang.t('step1GuidingQ3'),
-            lang.t('step1GuidingQ4'),
-          ].map((q) => Padding(
+          ..._getDynamicQuestions(lang).map((q) => Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -955,32 +1644,54 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
         GestureDetector(
           onTap: _startRecording,
           child: Container(
-            width: 90,
-            height: 90,
+            width: 104,
+            height: 104,
             decoration: BoxDecoration(
-              color: AppColors.terracotta.withValues(alpha: 0.12),
+              color: AppColors.terracotta.withValues(alpha: 0.1),
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.terracotta.withValues(alpha: 0.4), width: 3),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.terracotta.withValues(alpha: 0.15),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              border: Border.all(
+                color: AppColors.terracotta.withValues(alpha: 0.25),
+                width: 2,
+              ),
             ),
-            child: const Icon(Icons.mic, color: AppColors.terracotta, size: 44),
+            child: Center(
+              child: Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.terracotta, Color(0xFF9E3D22)],
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.terracotta.withValues(alpha: 0.35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.mic_rounded, color: Colors.white, size: 38),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: AppDimensions.md),
         Text(
           lang.t('tapToSpeakDetails'),
-          style: AppTextStyles.titleMedium.copyWith(color: AppColors.terracotta, fontWeight: FontWeight.bold),
+          style: AppTextStyles.titleMedium.copyWith(
+            color: AppColors.charcoal,
+            fontWeight: FontWeight.bold,
+          ),
+          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 4),
         Text(
           lang.t('bolnaShuru'),
           style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+          textAlign: TextAlign.center,
         ),
       ],
     );
@@ -1247,15 +1958,67 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
 
         const SizedBox(height: AppDimensions.lg),
 
-        _buildFormField(lang.t('productTitle'), _productNameCtrl, Icons.shopping_bag_outlined, lang.t('hintProductTitle')),
+        _buildCategorySelector(lang),
+        const SizedBox(height: AppDimensions.sm),
+        _buildProductTypeSelector(lang),
         const SizedBox(height: AppDimensions.md),
-        _buildFormField(lang.t('description'), _descriptionCtrl, Icons.description_outlined, lang.t('hintDescription'), maxLines: 12, minLines: 2),
+
+        _buildFormField(lang.t('productTitle'), _productNameCtrl, Icons.shopping_bag_outlined, lang.t('hintProductTitle')),
         const SizedBox(height: AppDimensions.md),
         _buildFormField(lang.t('category'), _categoryCtrl, Icons.category_outlined, lang.t('hintCategory')),
         const SizedBox(height: AppDimensions.md),
+
+        // Product-Type Specific Primary Fields
+        if (_selectedProductType == 'Ready-made') ...[
+          _buildFormField(lang.t('brandName'), _brandCtrl, Icons.verified_outlined, lang.t('hintBrandName')),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('supplierDetails'), _supplierCtrl, Icons.local_shipping_outlined, lang.t('hintSupplierDetails')),
+          const SizedBox(height: AppDimensions.md),
+        ] else ...[
+          _buildFormField(lang.t('craftTechnique'), _craftCtrl, Icons.handyman_outlined, lang.t('hintCraft')),
+          const SizedBox(height: AppDimensions.md),
+        ],
+
+        // Category-Specific Dynamic Fields
+        if (_selectedCategory == 'Jewellery') ...[
+          _buildFormField(lang.t('jewelleryType'), _jewelleryTypeCtrl, Icons.diamond_outlined, lang.t('hintJewelleryType')),
+          const SizedBox(height: AppDimensions.md),
+          Row(
+            children: [
+              Expanded(child: _buildFormField(lang.t('purityCarat'), _purityCtrl, Icons.workspace_premium_outlined, lang.t('hintPurity'))),
+              const SizedBox(width: AppDimensions.md),
+              Expanded(child: _buildFormField(lang.t('designStyle'), _designCtrl, Icons.auto_awesome_outlined, lang.t('hintDesign'))),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.md),
+        ] else if (_selectedCategory == 'Clothing') ...[
+          Row(
+            children: [
+              Expanded(child: _buildFormField(lang.t('garmentType'), _garmentTypeCtrl, Icons.checkroom_rounded, lang.t('hintGarmentType'))),
+              const SizedBox(width: AppDimensions.md),
+              Expanded(child: _buildFormField(lang.t('fitStyle'), _fitCtrl, Icons.straighten_rounded, lang.t('hintFit'))),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.md),
+        ] else if (_selectedCategory == 'Footwear') ...[
+          Row(
+            children: [
+              Expanded(child: _buildFormField(lang.t('shoeType'), _shoeTypeCtrl, Icons.hiking_rounded, lang.t('hintShoeType'))),
+              const SizedBox(width: AppDimensions.md),
+              Expanded(child: _buildFormField(lang.t('soleType'), _soleTypeCtrl, Icons.layers_outlined, lang.t('hintSoleType'))),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.md),
+        ] else if (_selectedCategory == 'Electronics') ...[
+          _buildFormField(lang.t('modelNumber'), _modelCtrl, Icons.devices_outlined, lang.t('hintModel')),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('specifications'), _specsCtrl, Icons.tune_rounded, lang.t('hintSpecifications'), maxLines: 3, minLines: 1),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('compatibility'), _compatibilityCtrl, Icons.usb_rounded, lang.t('hintCompatibility')),
+          const SizedBox(height: AppDimensions.md),
+        ],
+
         _buildFormField(lang.t('material'), _materialCtrl, Icons.texture_outlined, lang.t('hintMaterial')),
-        const SizedBox(height: AppDimensions.md),
-        _buildFormField(lang.t('craftTechnique'), _craftCtrl, Icons.handyman_outlined, lang.t('hintCraft')),
         const SizedBox(height: AppDimensions.md),
         _buildFormField(lang.t('colors'), _colorCtrl, Icons.palette_outlined, lang.t('hintColors')),
         const SizedBox(height: AppDimensions.md),
@@ -1266,29 +2029,62 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
             Expanded(child: _buildFormField(lang.t('weight'), _weightCtrl, Icons.scale_outlined, lang.t('hintWeight'))),
           ],
         ),
-        const SizedBox(height: AppDimensions.xxl),
+        const SizedBox(height: AppDimensions.md),
+        _buildFormField(lang.t('description'), _descriptionCtrl, Icons.description_outlined, lang.t('hintDescription'), maxLines: 6, minLines: 2),
 
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: ElevatedButton(
-            onPressed: _saveAndProceedToStep2,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.terracotta,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusFull)),
-              elevation: 4,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  lang.t('saveAndContinueStep2'),
-                  style: AppTextStyles.buttonLarge.copyWith(color: Colors.white),
-                ),
-              ],
-            ),
+        if (_selectedProductType == 'Handmade') ...[
+          const SizedBox(height: AppDimensions.md),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(lang.t('customizationAvailable'), style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
+            activeThumbColor: AppColors.terracotta,
+            value: _customizationAvailable,
+            onChanged: (v) => setState(() => _customizationAvailable = v),
           ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(lang.t('bulkOrderAvailable'), style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
+            activeThumbColor: AppColors.terracotta,
+            value: _bulkOrderAvailable,
+            onChanged: (v) => setState(() => _bulkOrderAvailable = v),
+          ),
+        ],
+        const SizedBox(height: AppDimensions.xl),
+
+        Row(
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+              label: Text(lang.t('previous')),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.charcoal,
+                side: const BorderSide(color: AppColors.border),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusFull)),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: SizedBox(
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: _saveAndProceedToStep2,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.terracotta,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusFull)),
+                    elevation: 4,
+                  ),
+                  child: Text(
+                    lang.t('saveAndContinueStep2'),
+                    style: AppTextStyles.buttonMedium.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: AppDimensions.lg),
       ],

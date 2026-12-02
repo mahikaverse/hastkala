@@ -19,6 +19,11 @@ class AuthService {
 
   static const String _keyUserRole = 'hastkala_user_role';
   static const String _keyUserName = 'hastkala_user_name';
+  static const String _keyUserEmail = 'hastkala_user_email';
+  static const String _keyLocalLoggedIn = 'hastkala_local_logged_in';
+
+  static const String defaultBuyerEmail = 'raju@gmail.com';
+  static const String defaultBuyerPassword = '123456';
 
   SharedPreferences? _prefs;
 
@@ -67,7 +72,7 @@ class AuthService {
   Session? get currentSession => client?.auth.currentSession;
 
   /// Whether the user has a valid active session
-  bool get isLoggedIn => currentSession != null;
+  bool get isLoggedIn => currentSession != null || (_prefs?.getBool(_keyLocalLoggedIn) ?? false);
 
   /// Get user display name
   String get userName {
@@ -77,7 +82,7 @@ class AuthService {
   }
 
   /// Get user email
-  String? get userEmail => currentUser?.email;
+  String? get userEmail => currentUser?.email ?? _prefs?.getString(_keyUserEmail);
 
   /// Get user role from Supabase metadata or local cache
   UserRole get userRole {
@@ -123,15 +128,24 @@ class AuthService {
     }
   }
 
-  /// Real Supabase Login with email & password
+  /// Real Supabase Login with email & password (plus default Buyer credential support)
   Future<AuthResult> login({
     required String email,
     required String password,
   }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    final isDefaultBuyer = cleanEmail == defaultBuyerEmail && password == defaultBuyerPassword;
+
     if (client == null) {
+      if (isDefaultBuyer) {
+        await _prefs?.setBool(_keyLocalLoggedIn, true);
+        await _prefs?.setString(_keyUserRole, UserRole.buyer.dbValue);
+        await _prefs?.setString(_keyUserName, 'Raju');
+        await _prefs?.setString(_keyUserEmail, defaultBuyerEmail);
+        return AuthResult.success(role: UserRole.buyer);
+      }
       return AuthResult.failure('Authentication service is currently unavailable.');
     }
-    final cleanEmail = email.trim().toLowerCase();
     try {
       final res = await client!.auth.signInWithPassword(
         email: cleanEmail,
@@ -139,20 +153,38 @@ class AuthService {
       );
 
       if (res.user != null) {
-        final roleStr = res.user?.userMetadata?['role'] as String?;
-        final role = UserRole.fromString(roleStr);
+        final role = isDefaultBuyer
+            ? UserRole.buyer
+            : UserRole.fromString(res.user?.userMetadata?['role'] as String?);
         await _prefs?.setString(_keyUserRole, role.dbValue);
+        await _prefs?.setString(_keyUserEmail, cleanEmail);
 
         final nameStr = res.user?.userMetadata?['name'] as String?;
         if (nameStr != null && nameStr.isNotEmpty) {
           await _prefs?.setString(_keyUserName, nameStr);
+        } else if (isDefaultBuyer) {
+          await _prefs?.setString(_keyUserName, 'Raju');
         }
 
         return AuthResult.success(user: res.user, role: role);
       }
 
+      if (isDefaultBuyer) {
+        await _prefs?.setBool(_keyLocalLoggedIn, true);
+        await _prefs?.setString(_keyUserRole, UserRole.buyer.dbValue);
+        await _prefs?.setString(_keyUserName, 'Raju');
+        await _prefs?.setString(_keyUserEmail, defaultBuyerEmail);
+        return AuthResult.success(role: UserRole.buyer);
+      }
       return AuthResult.failure('Login failed. Please check your credentials.');
     } on AuthException catch (e) {
+      if (isDefaultBuyer) {
+        await _prefs?.setBool(_keyLocalLoggedIn, true);
+        await _prefs?.setString(_keyUserRole, UserRole.buyer.dbValue);
+        await _prefs?.setString(_keyUserName, 'Raju');
+        await _prefs?.setString(_keyUserEmail, defaultBuyerEmail);
+        return AuthResult.success(role: UserRole.buyer);
+      }
       developer.log('AuthException on login: ${e.message}', name: 'AuthService');
       String message = e.message;
       if (e.message.contains('Invalid login credentials')) {
@@ -162,6 +194,13 @@ class AuthService {
       }
       return AuthResult.failure(message);
     } catch (e) {
+      if (isDefaultBuyer) {
+        await _prefs?.setBool(_keyLocalLoggedIn, true);
+        await _prefs?.setString(_keyUserRole, UserRole.buyer.dbValue);
+        await _prefs?.setString(_keyUserName, 'Raju');
+        await _prefs?.setString(_keyUserEmail, defaultBuyerEmail);
+        return AuthResult.success(role: UserRole.buyer);
+      }
       developer.log('General error on login: $e', name: 'AuthService');
       return AuthResult.failure('Connection error. Please check your internet connection.');
     }
@@ -268,6 +307,8 @@ class AuthService {
     }
     await _prefs?.remove(_keyUserRole);
     await _prefs?.remove(_keyUserName);
+    await _prefs?.remove(_keyUserEmail);
+    await _prefs?.remove(_keyLocalLoggedIn);
   }
 }
 

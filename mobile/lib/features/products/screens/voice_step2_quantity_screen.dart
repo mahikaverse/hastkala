@@ -12,10 +12,12 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/services/api_config.dart';
 import '../../../core/services/deepgram_stream_service.dart';
 import '../../../core/services/tts_service.dart';
-import '../../../core/widgets/wizard_exit_dialog.dart';
-import '../../../core/widgets/voice_mute_button.dart';
+import '../../../core/widgets/catalogue_step_header.dart';
+import '../../../core/widgets/dual_language_selector_sheet.dart';
 import '../models/product_draft.dart';
 import '../../../../core/localization/language_provider.dart';
+import 'ready_to_publish_screen.dart';
+import 'set_price_screen.dart';
 import 'voice_step3_story_screen.dart';
 
 class VoiceStep2QuantityScreen extends StatefulWidget {
@@ -48,11 +50,14 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
   late String _selectedLanguage;
   late String _selectedLocaleId;
 
-  // Extracted Form Controllers
+  // Extracted Form Controllers (Handmade & Ready-made)
   late final TextEditingController _quantityCtrl;
   late final TextEditingController _capacityCtrl;
   late final TextEditingController _makingTimeCtrl;
   late final TextEditingController _makingProcessCtrl;
+  late final TextEditingController _moqCtrl;
+  late final TextEditingController _restockingTimeCtrl;
+  bool _reorderAvailable = true;
 
   // Manual input toggle
   bool _showManualInput = false;
@@ -84,13 +89,20 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
 
     final d = widget.draft;
     _selectedLocaleId = d.voiceLanguage;
-    _selectedLanguage = _selectedLocaleId == 'en_IN' ? 'English' : 'Hindi';
+    final matchedLang = LanguageProvider.supportedLanguages.firstWhere(
+      (l) => l.speechLocale == _selectedLocaleId,
+      orElse: () => LanguageProvider.supportedLanguages.first,
+    );
+    _selectedLanguage = matchedLang.name;
     _quantityCtrl = TextEditingController(text: d.quantity?.toString() ?? '');
     _capacityCtrl = TextEditingController(text: d.productionCapacity ?? '');
     _makingTimeCtrl = TextEditingController(text: d.makingTime ?? '');
     _makingProcessCtrl = TextEditingController(text: d.makingProcess ?? '');
+    _moqCtrl = TextEditingController(text: d.minOrderQuantity?.toString() ?? '');
+    _restockingTimeCtrl = TextEditingController(text: d.restockingTime ?? '');
+    _reorderAvailable = d.reorderAvailable ?? true;
 
-    if (d.quantity != null || d.makingTime != null) {
+    if (d.quantity != null || d.makingTime != null || d.minOrderQuantity != null || d.restockingTime != null) {
       _showExtractedForm = true;
     }
 
@@ -103,9 +115,10 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
     if (!mounted || _ttsAutoPlayed) return;
     _ttsAutoPlayed = true;
     final lang = LanguageProvider.of(context);
-    final langCode = _selectedLocaleId.split('_').first;
-    final text = langCode == 'hi' ? lang.t('step2TtsGuidanceHi') : lang.t('step2TtsGuidanceEn');
-    _ttsService.speak(text, language: langCode);
+    final voiceLang = lang.aiVoiceLangCode;
+    final key = widget.draft.isReadyMade ? 'step2ReadyMadeTts' : 'step2TtsGuidance';
+    final text = lang.getTtsGuidance(key);
+    _ttsService.speak(text, language: voiceLang);
   }
 
   @override
@@ -119,6 +132,8 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
     _capacityCtrl.dispose();
     _makingTimeCtrl.dispose();
     _makingProcessCtrl.dispose();
+    _moqCtrl.dispose();
+    _restockingTimeCtrl.dispose();
     _manualInputCtrl.dispose();
     _sttService.dispose();
     super.dispose();
@@ -126,9 +141,10 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
 
   Future<void> _speakGuidance() async {
     final lang = LanguageProvider.of(context);
-    final langCode = _selectedLocaleId.split('_').first;
-    final text = langCode == 'hi' ? lang.t('step2TtsGuidanceHi') : lang.t('step2TtsGuidanceEn');
-    await _ttsService.speak(text, language: langCode);
+    final voiceLang = lang.aiVoiceLangCode;
+    final key = widget.draft.isReadyMade ? 'step2ReadyMadeTts' : 'step2TtsGuidance';
+    final text = lang.getTtsGuidance(key);
+    await _ttsService.speak(text, language: voiceLang);
   }
 
   Future<void> _pauseGuidance() async {
@@ -264,7 +280,10 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
       final resp = await http.post(
         uri,
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'transcript': text}),
+        body: jsonEncode({
+          'transcript': text,
+          'product_type': widget.draft.productType ?? 'Handmade',
+        }),
       ).timeout(const Duration(seconds: 20));
 
       debugPrint('[Step2] HTTP status: ${resp.statusCode}');
@@ -386,16 +405,33 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
       _makingProcessCtrl.text = data['making_process'].toString().trim();
       any = true;
     }
+    if (data['min_order_quantity'] != null && data['min_order_quantity'].toString().trim().isNotEmpty) {
+      _moqCtrl.text = data['min_order_quantity'].toString().trim();
+      any = true;
+    }
+    if (data['restocking_time'] != null && data['restocking_time'].toString().trim().isNotEmpty) {
+      _restockingTimeCtrl.text = data['restocking_time'].toString().trim();
+      any = true;
+    }
     return any;
   }
 
-  void _saveAndProceedToStep3() {
+  void _saveDraftFields() {
     final d = widget.draft;
     d.quantity = int.tryParse(_quantityCtrl.text.trim()) ?? d.quantity;
-    d.productionCapacity = _capacityCtrl.text.trim().isNotEmpty ? _capacityCtrl.text.trim() : d.productionCapacity;
-    d.makingTime = _makingTimeCtrl.text.trim().isNotEmpty ? _makingTimeCtrl.text.trim() : d.makingTime;
-    d.makingProcess = _makingProcessCtrl.text.trim().isNotEmpty ? _makingProcessCtrl.text.trim() : d.makingProcess;
+    if (d.isReadyMade) {
+      d.minOrderQuantity = int.tryParse(_moqCtrl.text.trim()) ?? d.minOrderQuantity;
+      d.restockingTime = _restockingTimeCtrl.text.trim().isNotEmpty ? _restockingTimeCtrl.text.trim() : d.restockingTime;
+      d.reorderAvailable = _reorderAvailable;
+    } else {
+      d.productionCapacity = _capacityCtrl.text.trim().isNotEmpty ? _capacityCtrl.text.trim() : d.productionCapacity;
+      d.makingTime = _makingTimeCtrl.text.trim().isNotEmpty ? _makingTimeCtrl.text.trim() : d.makingTime;
+      d.makingProcess = _makingProcessCtrl.text.trim().isNotEmpty ? _makingProcessCtrl.text.trim() : d.makingProcess;
+    }
+  }
 
+  void _saveAndProceedToStep3() {
+    _saveDraftFields();
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -404,49 +440,25 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
     );
   }
 
-  void _showLanguageSheet() {
-    final lang = LanguageProvider.of(context);
-    final languages = [
-      {'name': 'Hindi', 'locale': 'hi_IN'},
-      {'name': 'English', 'locale': 'en_IN'},
-    ];
+  void _onStepTapped(int targetStep) {
+    if (targetStep == 2) return;
+    _saveDraftFields();
+    if (targetStep < 2) {
+      Navigator.pop(context);
+    } else if (targetStep == 3) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => VoiceStep3StoryScreen(draft: widget.draft)));
+    } else if (targetStep == 4) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => SetPriceScreen(draft: widget.draft)));
+    } else if (targetStep == 5) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ReadyToPublishScreen(draft: widget.draft)));
+    }
+  }
 
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppDimensions.radiusLG))),
-      builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: AppDimensions.md),
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(2))),
-              const SizedBox(height: AppDimensions.md),
-              Text(lang.t('selectVoiceLanguage'), style: AppTextStyles.titleMedium),
-              const SizedBox(height: AppDimensions.sm),
-              ...languages.map((langItem) {
-                final isSelected = _selectedLocaleId == langItem['locale'];
-                return ListTile(
-                  title: Text(langItem['name']!, style: AppTextStyles.bodyMedium.copyWith(color: isSelected ? AppColors.terracotta : AppColors.charcoal)),
-                  trailing: isSelected ? const Icon(Icons.check, color: AppColors.terracotta) : null,
-                  onTap: () async {
-                    await _stopSpeaking();
-                    _ttsAutoPlayTimer?.cancel();
-                    if (!ctx.mounted) return;
-                    setState(() {
-                      _selectedLanguage = langItem['name']!.split(' ').first;
-                      _selectedLocaleId = langItem['locale']!;
-                      widget.draft.voiceLanguage = langItem['locale']!;
-                    });
-                    Navigator.pop(ctx);
-                  },
-                );
-              }),
-            ],
-          ),
-        );
-      },
-    );
+  Future<void> _showLanguageSheet() async {
+    await _stopSpeaking();
+    _ttsAutoPlayTimer?.cancel();
+    if (!mounted) return;
+    await DualLanguageSelectorSheet.show(context);
   }
 
   String get _timerText {
@@ -455,47 +467,78 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
     return '$m:$s';
   }
 
+  Future<void> _cancelRecording() async {
+    _recordingTimer?.cancel();
+    _waveController.stop();
+    try {
+      await _sttService.stop();
+    } catch (_) {}
+    if (mounted) {
+      setState(() => _isRecording = false);
+    }
+  }
+
+  Future<void> _handleBackStep() async {
+    if (_isRecording) {
+      await _cancelRecording();
+      return;
+    }
+    if (_isExtracting) return;
+    if (_showExtractedForm) {
+      setState(() => _showExtractedForm = false);
+      return;
+    }
+    if (_showManualInput) {
+      setState(() => _showManualInput = false);
+      return;
+    }
+    _saveDraftFields();
+    await _stopSpeaking();
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.brown,
-        foregroundColor: AppColors.cream,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () async {
-            final leave = await showWizardExitDialog(context);
-            if (leave && mounted) Navigator.of(context).pop();
+    final activeVoice = lang.currentAiVoiceLanguage;
+    _selectedLocaleId = activeVoice.speechLocale;
+    _selectedLanguage = activeVoice.name;
+    widget.draft.voiceLanguage = activeVoice.speechLocale;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBackStep();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: GestureDetector(
+          onHorizontalDragEnd: (details) {
+            if (_isRecording || _isExtracting) return;
+            final velocity = details.primaryVelocity ?? 0;
+            if (velocity > 250) {
+              _handleBackStep();
+            } else if (velocity < -250) {
+              _saveAndProceedToStep3();
+            }
           },
-        ),
-        title: Column(
-          children: [
-            Text(lang.t('step2Title'), style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
-            const SizedBox(height: 2),
-            Text(lang.t('step2SubtitleHindi'), style: AppTextStyles.bodySmall.copyWith(color: AppColors.cream.withValues(alpha: 0.8), fontSize: 11)),
-          ],
-        ),
-        centerTitle: true,
-        actions: [
-          VoiceMuteButton(
-            color: AppColors.cream,
-            onReplay: _speakGuidance,
+          child: Column(
+            children: [
+              CatalogueStepHeader(
+                currentStep: 2,
+                productType: widget.draft.productType,
+                onBack: _handleBackStep,
+                onStepTapped: _onStepTapped,
+                onReplayGuidance: _speakGuidance,
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppDimensions.lg),
+                  child: _showExtractedForm ? _buildExtractedFormView() : _buildVoiceInputView(),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Column(
-        children: [
-          _buildStepProgressHeader(),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppDimensions.lg),
-              child: _showExtractedForm ? _buildExtractedFormView() : _buildVoiceInputView(),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -617,26 +660,126 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
   // ═══════════════════════════════════════════════════════════════════════════
 
   Widget _buildVoiceInputView() {
+    final lang = LanguageProvider.of(context);
     return Column(
       children: [
         _buildGuidingQuestionsCard(),
         const SizedBox(height: AppDimensions.lg),
-        _buildLanguageChip(),
-        const SizedBox(height: AppDimensions.xl),
         if (_isExtracting) ...[
           _buildExtractingIndicator(),
         ] else if (_isRecording) ...[
+          _buildLanguageChip(),
+          const SizedBox(height: AppDimensions.lg),
           _buildLiveCaptionActiveView(),
         ] else ...[
-          _buildMicButton(),
-          const SizedBox(height: AppDimensions.xl),
-          if (_liveCaption.isNotEmpty) _buildCaptionPreview(),
-          const SizedBox(height: AppDimensions.md),
-          _buildManualToggle(),
-          if (_showManualInput) ...[
-            const SizedBox(height: AppDimensions.md),
-            _buildManualInputSection(),
-          ],
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.borderLight),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.brown.withValues(alpha: 0.05),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _buildLanguageChip(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: AppColors.oliveGreen.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.auto_awesome, size: 13, color: AppColors.oliveGreen),
+                          const SizedBox(width: 4),
+                          Text(
+                            'AI Voice',
+                            style: AppTextStyles.caption.copyWith(
+                              color: AppColors.oliveGreen,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppDimensions.xl),
+                _buildMicButton(),
+                if (_liveCaption.isNotEmpty) ...[
+                  const SizedBox(height: AppDimensions.lg),
+                  _buildCaptionPreview(),
+                ],
+                const SizedBox(height: AppDimensions.lg),
+                const Divider(height: 1),
+                const SizedBox(height: AppDimensions.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => setState(() => _showManualInput = !_showManualInput),
+                        icon: Icon(
+                          _showManualInput ? Icons.keyboard_hide_rounded : Icons.keyboard_rounded,
+                          size: 17,
+                        ),
+                        label: Text(
+                          _showManualInput ? lang.t('hideTypingInput') : lang.t('orTypeQuantity'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.brown,
+                          side: const BorderSide(color: AppColors.borderLight),
+                          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => setState(() => _showExtractedForm = true),
+                        icon: const Icon(Icons.edit_note_rounded, size: 18),
+                        label: Text(
+                          lang.t('fillManuallyInstead'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.terracotta,
+                          side: BorderSide(color: AppColors.terracotta.withValues(alpha: 0.4)),
+                          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_showManualInput) ...[
+                  const SizedBox(height: AppDimensions.md),
+                  _buildManualInputSection(),
+                ],
+              ],
+            ),
+          ),
         ],
       ],
     );
@@ -805,23 +948,55 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
         GestureDetector(
           onTap: _startRecording,
           child: Container(
-            width: 90,
-            height: 90,
+            width: 104,
+            height: 104,
             decoration: BoxDecoration(
-              color: AppColors.terracotta.withValues(alpha: 0.12),
+              color: AppColors.terracotta.withValues(alpha: 0.1),
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.terracotta.withValues(alpha: 0.4), width: 3),
-              boxShadow: [
-                BoxShadow(color: AppColors.terracotta.withValues(alpha: 0.15), blurRadius: 16, offset: const Offset(0, 4)),
-              ],
+              border: Border.all(
+                color: AppColors.terracotta.withValues(alpha: 0.25),
+                width: 2,
+              ),
             ),
-            child: const Icon(Icons.mic, color: AppColors.terracotta, size: 44),
+            child: Center(
+              child: Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.terracotta, Color(0xFF9E3D22)],
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.terracotta.withValues(alpha: 0.35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.mic_rounded, color: Colors.white, size: 38),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: AppDimensions.md),
-        Text(lang.t('tapToSpeakQuantity'), style: AppTextStyles.titleMedium.copyWith(color: AppColors.terracotta, fontWeight: FontWeight.bold)),
+        Text(
+          lang.t('tapToSpeakQuantity'),
+          style: AppTextStyles.titleMedium.copyWith(
+            color: AppColors.charcoal,
+            fontWeight: FontWeight.bold,
+          ),
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 4),
-        Text(lang.t('stockCapacity'), style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary)),
+        Text(
+          lang.t('stockCapacity'),
+          style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+          textAlign: TextAlign.center,
+        ),
       ],
     );
   }
@@ -981,27 +1156,6 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
     );
   }
 
-  Widget _buildManualToggle() {
-    final lang = LanguageProvider.of(context);
-    return GestureDetector(
-      onTap: () => setState(() => _showManualInput = !_showManualInput),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppDimensions.sm),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(_showManualInput ? Icons.keyboard_hide : Icons.keyboard, size: 18, color: AppColors.terracotta),
-            const SizedBox(width: 6),
-            Text(
-              _showManualInput ? lang.t('hideTypingInput') : lang.t('orTypeQuantity'),
-              style: AppTextStyles.labelMedium.copyWith(color: AppColors.terracotta, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildManualInputSection() {
     final lang = LanguageProvider.of(context);
     return Column(
@@ -1089,35 +1243,66 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
 
         _buildFormField(lang.t('readyStockQty'), _quantityCtrl, Icons.inventory_2_outlined, lang.t('hintReadyStock'), keyboardType: TextInputType.number),
         const SizedBox(height: AppDimensions.md),
-        _buildFormField(lang.t('productionCapacity'), _capacityCtrl, Icons.precision_manufacturing_outlined, lang.t('hintCapacity')),
-        const SizedBox(height: AppDimensions.md),
-        _buildFormField(lang.t('makingTime'), _makingTimeCtrl, Icons.timer_outlined, lang.t('hintMakingTime')),
-        const SizedBox(height: AppDimensions.md),
-        _buildFormField(lang.t('makingProcess'), _makingProcessCtrl, Icons.handyman_outlined, lang.t('hintMakingProcess'), maxLines: 6, minLines: 2),
+
+        if (widget.draft.isReadyMade) ...[
+          _buildFormField(lang.t('minOrderQty'), _moqCtrl, Icons.shopping_cart_checkout_rounded, lang.t('hintMoq'), keyboardType: TextInputType.number),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('restockingTime'), _restockingTimeCtrl, Icons.local_shipping_outlined, lang.t('hintRestockingTime')),
+          const SizedBox(height: AppDimensions.md),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(lang.t('reorderAvailable'), style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
+            activeThumbColor: AppColors.terracotta,
+            value: _reorderAvailable,
+            onChanged: (v) => setState(() => _reorderAvailable = v),
+          ),
+        ] else ...[
+          _buildFormField(lang.t('productionCapacity'), _capacityCtrl, Icons.precision_manufacturing_outlined, lang.t('hintCapacity')),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('makingTime'), _makingTimeCtrl, Icons.timer_outlined, lang.t('hintMakingTime')),
+          const SizedBox(height: AppDimensions.md),
+          _buildFormField(lang.t('makingProcess'), _makingProcessCtrl, Icons.handyman_outlined, lang.t('hintMakingProcess'), maxLines: 6, minLines: 2),
+        ],
         const SizedBox(height: AppDimensions.xxl),
 
-        // Save & Next Button
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: ElevatedButton(
-            onPressed: _saveAndProceedToStep3,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.terracotta,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusFull)),
-              elevation: 4,
+        // Previous & Next Buttons
+        Row(
+          children: [
+            OutlinedButton.icon(
+              onPressed: () {
+                _saveDraftFields();
+                Navigator.pop(context);
+              },
+              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+              label: Text(lang.t('previous')),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.charcoal,
+                side: const BorderSide(color: AppColors.border),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusFull)),
+              ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  lang.t('saveAndContinueStep3'),
-                  style: AppTextStyles.buttonLarge.copyWith(color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(
+              child: SizedBox(
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: _saveAndProceedToStep3,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.terracotta,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusFull)),
+                    elevation: 4,
+                  ),
+                  child: Text(
+                    lang.t('saveAndContinueStep3'),
+                    style: AppTextStyles.buttonMedium.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
         const SizedBox(height: AppDimensions.lg),
       ],

@@ -18,6 +18,8 @@ class B2BRequirement {
   final String? customization;
   final RequirementStatus status;
   final int enquiriesCount;
+  final String? acceptedById;
+  final String? acceptedByName;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -37,6 +39,8 @@ class B2BRequirement {
     this.customization,
     this.status = RequirementStatus.active,
     this.enquiriesCount = 0,
+    this.acceptedById,
+    this.acceptedByName,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -81,6 +85,8 @@ class B2BRequirement {
     String? customization,
     RequirementStatus? status,
     int? enquiriesCount,
+    String? acceptedById,
+    String? acceptedByName,
   }) {
     return B2BRequirement(
       id: id,
@@ -98,6 +104,8 @@ class B2BRequirement {
       customization: customization ?? this.customization,
       status: status ?? this.status,
       enquiriesCount: enquiriesCount ?? this.enquiriesCount,
+      acceptedById: acceptedById ?? this.acceptedById,
+      acceptedByName: acceptedByName ?? this.acceptedByName,
       createdAt: createdAt,
       updatedAt: DateTime.now(),
     );
@@ -120,6 +128,8 @@ class B2BRequirement {
       'customization': customization,
       'status': status.name,
       'enquiries_count': enquiriesCount,
+      if (acceptedById != null) 'accepted_by_id': acceptedById,
+      if (acceptedByName != null) 'accepted_by_name': acceptedByName,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -145,6 +155,8 @@ class B2BRequirement {
         orElse: () => RequirementStatus.active,
       ),
       enquiriesCount: map['enquiries_count'] ?? 0,
+      acceptedById: map['accepted_by_id']?.toString(),
+      acceptedByName: map['accepted_by_name']?.toString(),
       createdAt: DateTime.tryParse(map['created_at'] ?? '') ?? DateTime.now(),
       updatedAt: DateTime.tryParse(map['updated_at'] ?? '') ?? DateTime.now(),
     );

@@ -9,7 +9,8 @@ import '../../../core/services/auth_service.dart';
 import '../../../core/widgets/hastkala_bottom_nav.dart';
 
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+  final bool embeddedInShell;
+  const ProfileScreen({super.key, this.embeddedInShell = false});
 
   @override
   Widget build(BuildContext context) {
@@ -20,10 +21,14 @@ class ProfileScreen extends StatelessWidget {
         title: Text(lang.t('navProfile'), style: AppTextStyles.headlineSmall.copyWith(color: AppColors.cream)),
         backgroundColor: AppColors.brown,
         foregroundColor: AppColors.cream,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () => Navigator.pop(context),
-        ),
+        automaticallyImplyLeading: !embeddedInShell,
+        centerTitle: embeddedInShell,
+        leading: embeddedInShell
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                onPressed: () => Navigator.pop(context),
+              ),
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -37,7 +42,7 @@ class ProfileScreen extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: _buildBottomNav(context),
+      bottomNavigationBar: embeddedInShell ? null : _buildBottomNav(context),
     );
   }
 
@@ -54,7 +59,10 @@ class ProfileScreen extends StatelessWidget {
             child: Icon(Icons.person, size: 40, color: AppColors.brown),
           ),
           const SizedBox(height: AppDimensions.md),
-          Text('Ananya Sharma', style: AppTextStyles.headlineMedium),
+          Text(
+            AuthService().userName == 'Artisan' ? 'Raju' : AuthService().userName,
+            style: AppTextStyles.headlineMedium,
+          ),
           const SizedBox(height: 4),
           GestureDetector(
             onTap: () {},

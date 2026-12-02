@@ -5,6 +5,12 @@ import 'package:flutter/material.dart';
 /// Colors inspired by Indian traditional aesthetics:
 /// earthy browns, warm terracotta, rich gold, and natural greens.
 abstract final class AppColors {
+  // Premium palette (HastKala design system)
+  static const Color frenchPorcelain = Color(0xFFF5F4F7);
+  static const Color hudson = Color(0xFFEBDBD3);
+  static const Color countryRubble = Color(0xFFD0BEA3);
+  static const Color umbra = Color(0xFF1F1F1F);
+
   // Primary Palette
   static const Color brown = Color(0xFF4A2518);
   static const Color terracotta = Color(0xFFB84E2F);

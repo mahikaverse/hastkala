@@ -6,6 +6,7 @@ import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/models/models.dart';
 import '../../../../core/services/data_service.dart';
 import '../../../../core/widgets/adaptive_product_image.dart';
+import '../../../../core/widgets/full_screen_image_viewer.dart';
 
 class SellerProductDetailScreen extends StatefulWidget {
   final String productId;
@@ -178,13 +179,26 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
                       style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary)),
                   ],
                   const SizedBox(height: AppDimensions.md),
-                  _buildDetailGrid(product),
-                  if (product.description.isNotEmpty) ...[
-                    const SizedBox(height: AppDimensions.lg),
-                    _buildSectionTitle('Description'),
-                    const SizedBox(height: AppDimensions.sm),
-                    Text(product.description, style: AppTextStyles.bodyMedium.copyWith(height: 1.5)),
+                  if (product.imageUrls.length > 1) ...[
+                    SizedBox(
+                      height: 60,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: product.imageUrls.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (_, idx) => ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: SizedBox(
+                            width: 60,
+                            height: 60,
+                            child: AdaptiveProductImage(imageUrl: product.imageUrls[idx], fit: BoxFit.cover),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.md),
                   ],
+                  _buildAllDetailSections(product),
                   if (product.tags.isNotEmpty) ...[
                     const SizedBox(height: AppDimensions.lg),
                     _buildSectionTitle('Tags'),
@@ -216,7 +230,29 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
   Widget _buildImageSection(MarketplaceProduct product) {
     final hasImage = product.imageUrls.isNotEmpty && !product.imageUrls.first.startsWith('assets/');
     return GestureDetector(
-      onTap: _changeImage,
+      onTap: hasImage
+          ? () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => FullScreenImageViewer(
+                    imageUrl: product.imageUrls.first,
+                    onImageCropped: (croppedPath) async {
+                      final updated = await Navigator.pushNamed(
+                        context,
+                        '/edit-product',
+                        arguments: {
+                          'productId': widget.productId,
+                          'newImagePath': croppedPath,
+                        },
+                      );
+                      if (updated == true && mounted) setState(() {});
+                    },
+                  ),
+                ),
+              );
+            }
+          : null,
       child: Stack(
         children: [
           Container(
@@ -227,30 +263,19 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
                 ? AdaptiveProductImage(imageUrl: product.imageUrls.first, fit: BoxFit.cover)
                 : const Center(child: Icon(Icons.image_outlined, size: 64, color: AppColors.textSecondary)),
           ),
-          Positioned(
-            bottom: 12,
-            right: 12,
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.5),
-                shape: BoxShape.circle,
+          if (hasImage)
+            Positioned(
+              bottom: 12,
+              right: 12,
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.5),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.zoom_out_map_rounded, size: 18, color: Colors.white),
               ),
-              child: const Icon(Icons.camera_alt_rounded, size: 18, color: Colors.white),
             ),
-          ),
-          Positioned(
-            bottom: 12,
-            left: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Text('Tap image to change', style: TextStyle(color: Colors.white, fontSize: 12)),
-            ),
-          ),
         ],
       ),
     );
@@ -288,40 +313,176 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
     );
   }
 
-  Widget _buildDetailGrid(MarketplaceProduct product) {
-    final fields = <MapEntry<String, String>>[];
-    if (product.category.isNotEmpty) fields.add(MapEntry('Category', product.category));
-    if (product.material != null && product.material!.isNotEmpty) fields.add(MapEntry('Material', product.material!));
-    if (product.craftType != null && product.craftType!.isNotEmpty) fields.add(MapEntry('Craft Type', product.craftType!));
-    if (product.dimensions != null && product.dimensions!.isNotEmpty) fields.add(MapEntry('Size / Dimensions', product.dimensions!));
-    if (product.weight != null && product.weight!.isNotEmpty) fields.add(MapEntry('Weight', product.weight!));
-    fields.add(MapEntry('Stock', '${product.stockQuantity}'));
-    fields.add(MapEntry('Price', '₹${product.effectivePrice.toInt()}'));
-    if (product.shippingInfo != null && product.shippingInfo!.isNotEmpty) fields.add(MapEntry('Shipping', product.shippingInfo!));
+  String _valOrDash(dynamic val) {
+    final s = val?.toString().trim() ?? '';
+    return s.isEmpty ? '—' : s;
+  }
 
-    if (fields.isEmpty) return const SizedBox.shrink();
+  String _boolOrDash(dynamic val) {
+    if (val is! bool) return '—';
+    return val ? 'Yes' : 'No';
+  }
 
+  String _formatSpecLabel(String key) {
+    return key
+        .replaceAll('_', ' ')
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .map((w) => w[0].toUpperCase() + w.substring(1))
+        .join(' ');
+  }
+
+  Widget _buildAllDetailSections(MarketplaceProduct product) {
+    final Map<String, dynamic> meta = product.metadata ?? const <String, dynamic>{};
+    final productType = (meta['productType'] ?? (product.subcategory.isNotEmpty ? product.subcategory : 'Handmade')).toString();
+    final isReadyMade = productType.toLowerCase().contains('ready') || productType.toLowerCase().contains('resell');
+    final categorySpecs = meta['categorySpecs'] is Map
+        ? Map<String, dynamic>.from(meta['categorySpecs'] as Map)
+        : const <String, dynamic>{};
+
+    return Column(
+      children: [
+        _buildDetailCard(
+          title: 'Product Details',
+          icon: Icons.inventory_2_outlined,
+          rows: [
+            MapEntry('Product Name', _valOrDash(product.name)),
+            MapEntry('Product Type', _valOrDash(productType)),
+            MapEntry('Category', _valOrDash(product.category)),
+            if (isReadyMade) ...[
+              MapEntry('Brand Name', _valOrDash(meta['brand'])),
+              MapEntry('Supplier Details', _valOrDash(meta['supplierDetails'])),
+            ] else
+              MapEntry('Craft Technique', _valOrDash(product.craftType)),
+            MapEntry('Material', _valOrDash(product.material)),
+            MapEntry('Colors', _valOrDash(meta['color'])),
+            MapEntry('Size / Dimensions', _valOrDash(product.dimensions)),
+            MapEntry('Weight', _valOrDash(product.weight)),
+            ...categorySpecs.entries.map(
+              (e) => MapEntry(_formatSpecLabel(e.key), _valOrDash(e.value)),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppDimensions.md),
+        _buildDetailCard(
+          title: 'Quantity & Orders',
+          icon: Icons.warehouse_outlined,
+          rows: [
+            MapEntry('Ready Stock Qty', '${product.stockQuantity}'),
+            if (isReadyMade) ...[
+              MapEntry('Min Order Qty', _valOrDash(meta['minOrderQuantity'])),
+              MapEntry('Restocking Time', _valOrDash(meta['restockingTime'])),
+              MapEntry('Reorder Available', _boolOrDash(meta['reorderAvailable'])),
+            ] else ...[
+              MapEntry('Production Capacity', _valOrDash(meta['productionCapacity'])),
+              MapEntry('Making Time', _valOrDash(meta['makingTime'])),
+              MapEntry('Making Process', _valOrDash(meta['makingProcess'])),
+            ],
+            MapEntry('Custom Orders', _boolOrDash(meta['customizationAvailable'])),
+            MapEntry('Bulk Orders', _boolOrDash(meta['bulkOrderAvailable'])),
+          ],
+        ),
+        const SizedBox(height: AppDimensions.md),
+        _buildDetailCard(
+          title: isReadyMade ? 'Product & Brand Description' : 'Story, Heritage & Artisan',
+          icon: Icons.auto_stories_outlined,
+          rows: [
+            MapEntry('Description', _valOrDash(product.description)),
+            if (!isReadyMade) ...[
+              MapEntry('Craft Origin & Heritage', _valOrDash(meta['craftStory'])),
+              MapEntry('Cultural Significance', _valOrDash(meta['culturalSignificance'])),
+            ],
+            MapEntry('Location', _valOrDash(meta['location'])),
+            MapEntry('Artisan Name', _valOrDash(meta['artisanName'])),
+            if (!isReadyMade)
+              MapEntry('Craft', _valOrDash(meta['artisanCraft'])),
+            MapEntry('Artisan Location', _valOrDash(meta['artisanLocation'])),
+            MapEntry('Artisan Intro', _valOrDash(meta['artisanIntro'])),
+          ],
+        ),
+        const SizedBox(height: AppDimensions.md),
+        _buildDetailCard(
+          title: 'Price & Shipping',
+          icon: Icons.currency_rupee_rounded,
+          rows: [
+            MapEntry('Final Price', '₹${product.effectivePrice.toInt()}'),
+            if (product.shippingInfo != null && product.shippingInfo!.trim().isNotEmpty)
+              MapEntry('Shipping', product.shippingInfo!.trim()),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDetailCard({
+    required String title,
+    required IconData icon,
+    required List<MapEntry<String, String>> rows,
+  }) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppDimensions.md),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderLight),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.brown.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (int i = 0; i < fields.length; i++) ...[
-            if (i > 0) const Divider(height: 16),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AppColors.terracotta.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, size: 16, color: AppColors.terracotta),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: AppTextStyles.titleSmall.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.brown,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 16),
+          for (int i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: 110,
-                  child: Text(fields[i].key, style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w500)),
+                  width: 125,
+                  child: Text(
+                    rows[i].key,
+                    style: AppTextStyles.caption.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(fields[i].value, style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
+                  child: Text(
+                    rows[i].value,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: rows[i].value == '—' ? AppColors.textSecondary : AppColors.charcoal,
+                      fontWeight: rows[i].value == '—' ? FontWeight.normal : FontWeight.w500,
+                      height: 1.35,
+                    ),
+                  ),
                 ),
               ],
             ),

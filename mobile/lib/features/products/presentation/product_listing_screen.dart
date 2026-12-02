@@ -5,11 +5,13 @@ import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/product_model.dart';
+import '../../../core/services/data_service.dart';
 import '../../../core/widgets/product_card.dart';
 import 'product_details_screen.dart';
 
 class ProductListingScreen extends StatefulWidget {
-  const ProductListingScreen({super.key});
+  final bool embeddedInShell;
+  const ProductListingScreen({super.key, this.embeddedInShell = false});
 
   @override
   State<ProductListingScreen> createState() => _ProductListingScreenState();
@@ -18,12 +20,51 @@ class ProductListingScreen extends StatefulWidget {
 class _ProductListingScreenState extends State<ProductListingScreen> {
   int _selectedCategory = 0;
   String _selectedSort = 'Recommended';
+  String _searchQuery = '';
   final Set<int> _wishlist = {};
 
   final List<String> _categories = ['All', 'Pottery', 'Textiles', 'Woodwork', 'Jewellery', 'Home Decor'];
 
   List<Product> get _filteredProducts {
-    var list = MockProducts.byCategory(_categories[_selectedCategory]);
+    final data = DataService();
+    final published = data.publishedProducts;
+    var list = published.isNotEmpty
+        ? published.map((mp) {
+            final artisan = data.getArtisanProfile(mp.artisanId);
+            return Product.fromMarketplaceProduct(
+              mp,
+              artisanName: artisan?.name,
+              artisanLocation: artisan?.location,
+            );
+          }).toList()
+        : List<Product>.from(MockProducts.all);
+
+    final selectedCat = _categories[_selectedCategory].toLowerCase();
+    if (selectedCat != 'all') {
+      list = list.where((p) {
+        final cat = p.category.toLowerCase();
+        if (selectedCat == 'jewellery') {
+          return cat.contains('jewel');
+        }
+        if (selectedCat == 'textiles') {
+          return cat.contains('textile') || cat.contains('saree') || cat.contains('handloom') || cat.contains('apparel');
+        }
+        if (selectedCat == 'woodwork') {
+          return cat.contains('wood');
+        }
+        return cat.contains(selectedCat);
+      }).toList();
+    }
+
+    if (_searchQuery.trim().isNotEmpty) {
+      final q = _searchQuery.trim().toLowerCase();
+      list = list.where((p) =>
+          p.name.toLowerCase().contains(q) ||
+          p.category.toLowerCase().contains(q) ||
+          p.artisan.toLowerCase().contains(q) ||
+          p.description.toLowerCase().contains(q)).toList();
+    }
+
     switch (_selectedSort) {
       case 'Price: Low to High':
         list = List.from(list)..sort((a, b) => a.price.compareTo(b.price));
@@ -46,10 +87,14 @@ class _ProductListingScreenState extends State<ProductListingScreen> {
         title: Text(lang.t('buyerAllProducts'), style: AppTextStyles.headlineSmall.copyWith(color: AppColors.cream)),
         backgroundColor: AppColors.brown,
         foregroundColor: AppColors.cream,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () => Navigator.pop(context),
-        ),
+        automaticallyImplyLeading: !widget.embeddedInShell,
+        centerTitle: widget.embeddedInShell,
+        leading: widget.embeddedInShell
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                onPressed: () => Navigator.pop(context),
+              ),
         actions: [
           IconButton(onPressed: () {}, icon: const Icon(Icons.tune, size: 20)),
         ],
@@ -69,6 +114,7 @@ class _ProductListingScreenState extends State<ProductListingScreen> {
     return Padding(
       padding: const EdgeInsets.all(AppDimensions.lg),
       child: TextField(
+        onChanged: (v) => setState(() => _searchQuery = v),
         decoration: InputDecoration(
           hintText: lang.t('buyerSearchProducts'),
           hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),

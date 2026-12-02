@@ -1,17 +1,99 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/b2b_models.dart';
 import '../../../core/models/marketplace_product.dart';
 import '../../../core/models/artisan_profile.dart';
 import '../../../core/services/api_config.dart';
+import '../../../core/services/data_service.dart';
 
 class B2BService {
   SupabaseClient get _client => Supabase.instance.client;
+  static const _acceptedPrefsKey = 'b2b_accepted_opportunities';
+  static const _rejectedPrefsKey = 'b2b_rejected_opportunities';
+
+  static final Map<String, Map<String, String>> _acceptedCache = {};
+  static final Set<String> _rejectedCache = {};
+  static bool _cacheLoaded = false;
+
+  Future<void> _ensureCacheLoaded() async {
+    if (_cacheLoaded) return;
+    _cacheLoaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final accStr = prefs.getString(_acceptedPrefsKey);
+      if (accStr != null && accStr.isNotEmpty) {
+        final decoded = jsonDecode(accStr) as Map<String, dynamic>;
+        decoded.forEach((k, v) {
+          if (v is Map) {
+            _acceptedCache[k] = {
+              'id': (v['id'] ?? '').toString(),
+              'name': (v['name'] ?? '').toString(),
+            };
+          }
+        });
+      }
+      final rejList = prefs.getStringList(_rejectedPrefsKey) ?? const [];
+      _rejectedCache.addAll(rejList);
+    } catch (_) {}
+  }
+
+  Future<void> acceptOpportunity(
+    B2BRequirement req, {
+    required String artisanId,
+    required String artisanName,
+  }) async {
+    await _ensureCacheLoaded();
+    _rejectedCache.remove(req.id);
+    _acceptedCache[req.id] = {'id': artisanId, 'name': artisanName};
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_acceptedPrefsKey, jsonEncode(_acceptedCache));
+      await prefs.setStringList(_rejectedPrefsKey, _rejectedCache.toList());
+    } catch (_) {}
+
+    if (!req.id.startsWith('sample-')) {
+      try {
+        await _client.from('b2b_requirements').update({
+          'status': RequirementStatus.fulfilled.name,
+          'accepted_by_id': artisanId,
+          'accepted_by_name': artisanName,
+        }).eq('id', req.id);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> rejectOpportunity(String requirementId) async {
+    await _ensureCacheLoaded();
+    _rejectedCache.add(requirementId);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_rejectedPrefsKey, _rejectedCache.toList());
+    } catch (_) {}
+  }
+
+  Future<Set<String>> getAcceptedIds() async {
+    await _ensureCacheLoaded();
+    return Set<String>.from(_acceptedCache.keys);
+  }
+
+  Future<Set<String>> getRejectedIds() async {
+    await _ensureCacheLoaded();
+    return Set<String>.from(_rejectedCache);
+  }
+
+  Future<String?> getAcceptedArtisanName(String requirementId) async {
+    await _ensureCacheLoaded();
+    final name = _acceptedCache[requirementId]?['name'];
+    return (name != null && name.isNotEmpty) ? name : null;
+  }
 
   // ==================== REQUIREMENTS ====================
 
   Future<List<B2BRequirement>> getRequirements({String? buyerId, String? status}) async {
+    await _ensureCacheLoaded();
     try {
       var query = _client.from('b2b_requirements').select();
       if (buyerId != null && buyerId.isNotEmpty) {
@@ -21,7 +103,18 @@ class B2BService {
         query = query.eq('status', status);
       }
       final data = await query.order('created_at', ascending: false).timeout(const Duration(seconds: 8));
-      return (data as List).map((e) => B2BRequirement.fromMap(e)).toList();
+      return (data as List).map((e) {
+        final req = B2BRequirement.fromMap(e);
+        final cached = _acceptedCache[req.id];
+        if (cached != null && (req.acceptedByName == null || req.acceptedByName!.isEmpty)) {
+          return req.copyWith(
+            status: RequirementStatus.fulfilled,
+            acceptedById: cached['id'],
+            acceptedByName: cached['name'],
+          );
+        }
+        return req;
+      }).toList();
     } catch (e) {
       return [];
     }
@@ -363,6 +456,42 @@ class B2BService {
         .whenComplete(() => _exploreInFlight.remove(key));
   }
 
+  List<MarketplaceProduct> _filterLocalPublishedProducts({
+    String? category,
+    String? craftType,
+    String? material,
+    double? minPrice,
+    double? maxPrice,
+    String? search,
+  }) {
+    final published = DataService().publishedProducts;
+    return published.where((p) {
+      if (!p.isPublished) return false;
+      if (category != null && category.isNotEmpty && p.category.toLowerCase() != category.toLowerCase()) {
+        return false;
+      }
+      if (craftType != null && craftType.isNotEmpty) {
+        final ct = (p.craftType ?? '').toLowerCase();
+        if (!ct.contains(craftType.toLowerCase())) return false;
+      }
+      if (material != null && material.isNotEmpty) {
+        final m = (p.material ?? '').toLowerCase();
+        if (!m.contains(material.toLowerCase())) return false;
+      }
+      if (minPrice != null && p.effectivePrice < minPrice) return false;
+      if (maxPrice != null && p.effectivePrice > maxPrice) return false;
+      if (search != null && search.isNotEmpty) {
+        final q = search.toLowerCase();
+        final match = p.name.toLowerCase().contains(q) ||
+            p.description.toLowerCase().contains(q) ||
+            (p.craftType ?? '').toLowerCase().contains(q) ||
+            p.category.toLowerCase().contains(q);
+        if (!match) return false;
+      }
+      return true;
+    }).toList();
+  }
+
   Future<List<MarketplaceProduct>> _fetchExplore(
     String key,
     String? category,
@@ -372,6 +501,14 @@ class B2BService {
     double? maxPrice,
     String? search,
   ) async {
+    final localPublished = _filterLocalPublishedProducts(
+      category: category,
+      craftType: craftType,
+      material: material,
+      minPrice: minPrice,
+      maxPrice: maxPrice,
+      search: search,
+    );
     try {
       var query = _client
           .from('products')
@@ -398,17 +535,29 @@ class B2BService {
       }
       final data =
           await query.order('created_at', ascending: false).limit(50).timeout(const Duration(seconds: 8));
-      final list = (data as List)
+      final remoteList = (data as List)
           .map((e) => MarketplaceProduct.fromMap(_productToCamel(e as Map<String, dynamic>)))
+          .where((p) => p.isPublished)
           .toList();
-      _exploreCache[key] = list;
-      return list;
+      final seenIds = <String>{for (final p in localPublished) p.id};
+      final merged = <MarketplaceProduct>[
+        ...localPublished,
+        ...remoteList.where((p) => seenIds.add(p.id)),
+      ];
+      _exploreCache[key] = merged;
+      return merged;
     } catch (e) {
+      if (localPublished.isNotEmpty) {
+        _exploreCache[key] = localPublished;
+        return localPublished;
+      }
       return _exploreCache[key] ?? [];
     }
   }
 
   Future<MarketplaceProduct?> getProduct(String productId) async {
+    final local = DataService().getProduct(productId);
+    if (local != null && local.isPublished) return local;
     try {
       final data = await _client
           .from('products')
@@ -416,7 +565,8 @@ class B2BService {
           .eq('id', productId)
           .single()
           .timeout(const Duration(seconds: 6));
-      return MarketplaceProduct.fromMap(_productToCamel(data));
+      final mp = MarketplaceProduct.fromMap(_productToCamel(data));
+      return mp.isPublished ? mp : null;
     } catch (e) {
       return null;
     }

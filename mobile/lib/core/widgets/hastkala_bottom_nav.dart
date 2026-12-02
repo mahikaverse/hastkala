@@ -216,11 +216,6 @@ abstract class HastKalaNavItems {
         label: lang.t('navSchemes'),
       ),
       HastKalaBottomNavItem(
-        icon: Icons.storefront_outlined,
-        activeIcon: Icons.storefront_rounded,
-        label: lang.t('navMarket'),
-      ),
-      HastKalaBottomNavItem(
         icon: Icons.person_outline,
         activeIcon: Icons.person_rounded,
         label: lang.t('navProfile'),

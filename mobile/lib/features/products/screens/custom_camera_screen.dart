@@ -9,6 +9,7 @@ import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/services/tts_service.dart';
+import '../../../core/widgets/image_crop_screen.dart';
 import '../../../core/widgets/voice_mute_button.dart';
 
 class CustomCameraScreen extends StatefulWidget {
@@ -58,9 +59,9 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
   void _playGuidance() {
     if (!mounted) return;
     final lang = LanguageProvider.of(context);
-    final langCode = lang.langCode;
-    final text = langCode == 'hi' ? lang.t('cameraTtsGuidanceHi') : lang.t('cameraTtsGuidanceEn');
-    _ttsService.speak(text, language: langCode);
+    final voiceLang = lang.aiVoiceLangCode;
+    final text = lang.getTtsGuidance('cameraTtsGuidance');
+    _ttsService.speak(text, language: voiceLang);
   }
 
   /// Calculates detected height in cm at typical holding distance (~30cm)
@@ -163,11 +164,20 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
             ? double.parse(detectedHeight.toStringAsFixed(1))
             : null;
 
-        Navigator.pop(context, {
-          'imagePath': photo.path,
-          'height': heightStr,
-          'heightValue': heightVal,
-        });
+        setState(() => _showProcessing = false);
+        final croppedPath = await Navigator.push<String>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ImageCropScreen(imagePath: photo.path),
+          ),
+        );
+        if (croppedPath != null && mounted) {
+          Navigator.pop(context, {
+            'imagePath': croppedPath,
+            'height': heightStr,
+            'heightValue': heightVal,
+          });
+        }
       }
     } catch (e) {
       setState(() {
@@ -209,11 +219,19 @@ class _CustomCameraScreenState extends State<CustomCameraScreen> with SingleTick
         imageQuality: 85,
       );
       if (image != null && mounted) {
-        Navigator.pop(context, {
-          'imagePath': image.path,
-          'height': null,
-          'heightValue': null,
-        });
+        final croppedPath = await Navigator.push<String>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ImageCropScreen(imagePath: image.path),
+          ),
+        );
+        if (croppedPath != null && mounted) {
+          Navigator.pop(context, {
+            'imagePath': croppedPath,
+            'height': null,
+            'heightValue': null,
+          });
+        }
       }
     } catch (e) {
       if (mounted) {

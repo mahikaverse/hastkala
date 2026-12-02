@@ -46,7 +46,11 @@ class Settings(BaseSettings):
 
     DEEPGRAM_API_KEY: str = ""
 
-    model_config = {"env_file": str(ENV_FILE), "env_file_encoding": "utf-8"}
+    model_config = {
+        "env_file": str(ENV_FILE),
+        "env_file_encoding": "utf-8",
+        "extra": "ignore",
+    }
 
     @property
     def cors_origin_list(self) -> list[str]:

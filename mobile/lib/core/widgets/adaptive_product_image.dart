@@ -36,21 +36,23 @@ class AdaptiveProductImage extends StatelessWidget {
   }
 
   Widget _fallbackOrPlaceholder() {
-    // Never show a blank box: custom placeholder if provided, else Unsplash.
-    if (placeholder != null) return placeholder!;
+    // Always try a category-matched verified Unsplash photo first;
+    // only show placeholder/grey box if offline / network fails.
     return Image.network(
-      unsplashFallbackUrl(seed: imageUrl ?? 'hastkala', category: category),
+      unsplashFallbackUrl(seed: '${imageUrl ?? ''}_${category ?? 'hastkala'}', category: category),
       fit: fit,
       width: width,
       height: height,
-      errorBuilder: (_, __, ___) => Container(
-        width: width,
-        height: height,
-        color: AppColors.warmBeige,
-        child: const Center(
-          child: Icon(Icons.image_outlined, color: AppColors.textSecondary, size: 28),
-        ),
-      ),
+      errorBuilder: (_, __, ___) =>
+          placeholder ??
+          Container(
+            width: width,
+            height: height,
+            color: AppColors.warmBeige,
+            child: const Center(
+              child: Icon(Icons.image_outlined, color: AppColors.textSecondary, size: 28),
+            ),
+          ),
     );
   }
 

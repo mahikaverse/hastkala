@@ -6,9 +6,15 @@ import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/product_model.dart';
+import '../../../core/services/auth_service.dart';
+import '../../../core/services/data_service.dart';
 import '../../../core/widgets/adaptive_product_image.dart';
 import '../../../core/widgets/hastkala_bottom_nav.dart';
+import '../../cart/presentation/cart_screen.dart';
+import '../../orders/presentation/order_tracking_screen.dart';
 import '../../products/presentation/product_details_screen.dart';
+import '../../products/presentation/product_listing_screen.dart';
+import '../../profile/presentation/profile_screen.dart';
 
 class BuyerHomeScreen extends StatefulWidget {
   const BuyerHomeScreen({super.key});
@@ -19,88 +25,104 @@ class BuyerHomeScreen extends StatefulWidget {
 
 class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
   int _bannerIndex = 0;
+  int _currentNavIndex = 0;
 
   static const _bannerImages = [
-    'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=600&h=400&fit=crop',
-    'https://images.unsplash.com/photo-1612196808214-b8e1d6145a8c?w=600&h=400&fit=crop',
-    'https://images.unsplash.com/photo-1513519245088-0e12902e35ca?w=600&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=800&h=500&fit=crop',
+    'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=800&h=500&fit=crop',
+    'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=800&h=500&fit=crop',
   ];
 
   static const _categoryImages = [
-    'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=150&h=150&fit=crop',
-    'https://images.unsplash.com/photo-1583391733956-6c78276477e2?w=150&h=150&fit=crop',
-    'https://images.unsplash.com/photo-1582561833406-b5cf8b6e381f?w=150&h=150&fit=crop',
-    'https://images.unsplash.com/photo-1515562141589-67f0d89d5432?w=150&h=150&fit=crop',
-    'https://images.unsplash.com/photo-1513519245088-0e12902e35ca?w=150&h=150&fit=crop',
+    'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=300&h=300&fit=crop', // Pottery
+    'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=300&h=300&fit=crop', // Textiles
+    'https://images.unsplash.com/photo-1610701596007-11502861dcfa?w=300&h=300&fit=crop', // Woodwork
+    'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?w=300&h=300&fit=crop', // Jewelry
+    'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=300&h=300&fit=crop', // Home Decor
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.xxl, vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Center(
-                      child: Image.asset(
-                        'assets/horizontal-logo.png',
-                        height: 36,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Text('HastKala', style: AppTextStyles.headlineLarge.copyWith(color: AppColors.brown, fontWeight: FontWeight.w800));
-                        },
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () {},
-                    icon: Icon(Icons.notifications_outlined, color: AppColors.charcoal),
-                  ),
-                  IconButton(
-                    onPressed: () {},
-                    icon: Icon(Icons.location_on_outlined, color: AppColors.charcoal),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1, color: AppColors.divider),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildGreeting(),
-                    _buildSearchSection(),
-                    _buildAskHastKala(),
-                    _buildHeroBanner(),
-                    _buildExploreByCraft(),
-                    _buildCuratedForYou(),
-                    _buildCraftOfTheWeek(),
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+      body: IndexedStack(
+        index: _currentNavIndex,
+        children: [
+          _buildHomeBody(),
+          const ProductListingScreen(embeddedInShell: true),
+          const CartScreen(embeddedInShell: true),
+          const OrderTrackingScreen(embeddedInShell: true),
+          const ProfileScreen(embeddedInShell: true),
+        ],
       ),
       bottomNavigationBar: _buildBottomNav(),
     );
   }
 
+  Widget _buildHomeBody() {
+    return SafeArea(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppDimensions.xxl, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: Image.asset(
+                      'assets/horizontal-logo.png',
+                      height: 36,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Text('HastKala', style: AppTextStyles.headlineLarge.copyWith(color: AppColors.brown, fontWeight: FontWeight.w800));
+                      },
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () {},
+                  icon: Icon(Icons.notifications_outlined, color: AppColors.charcoal),
+                ),
+                IconButton(
+                  onPressed: () {},
+                  icon: Icon(Icons.location_on_outlined, color: AppColors.charcoal),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: AppColors.divider),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildGreeting(),
+                  _buildSearchSection(),
+                  _buildAskHastKala(),
+                  _buildHeroBanner(),
+                  _buildExploreByCraft(),
+                  _buildCuratedForYou(),
+                  _buildCraftOfTheWeek(),
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildGreeting() {
     final lang = LanguageProvider.of(context);
+    final rawName = AuthService().userName.trim();
+    final buyerName = rawName.isEmpty || rawName == 'Artisan' ? 'Raju' : rawName;
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppDimensions.lg, AppDimensions.md, AppDimensions.lg, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${lang.t('buyerNamaste')}Ananya', style: AppTextStyles.headlineMedium.copyWith(color: AppColors.charcoal)),
+          Text('${lang.t('buyerNamaste')}$buyerName', style: AppTextStyles.headlineMedium.copyWith(color: AppColors.charcoal)),
           const SizedBox(height: 2),
           Text(lang.t('buyerSubtitle'), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
         ],
@@ -421,18 +443,31 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
             ),
           ),
           const SizedBox(height: AppDimensions.md),
-          SizedBox(
-            height: 220,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg),
-              scrollDirection: Axis.horizontal,
-              itemCount: 3,
-              separatorBuilder: (_, _) => const SizedBox(width: AppDimensions.md),
-              itemBuilder: (context, index) {
-                final product = MockProducts.all[index];
-                return _curatedCard(product);
-              },
-            ),
+          Builder(
+            builder: (context) {
+              final data = DataService();
+              final published = data.publishedProducts;
+              final buyerProducts = published.isNotEmpty
+                  ? published.take(10).map((mp) {
+                      final artisan = data.getArtisanProfile(mp.artisanId);
+                      return Product.fromMarketplaceProduct(
+                        mp,
+                        artisanName: artisan?.name,
+                        artisanLocation: artisan?.location,
+                      );
+                    }).toList()
+                  : MockProducts.all;
+              return SizedBox(
+                height: 220,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: buyerProducts.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: AppDimensions.md),
+                  itemBuilder: (context, index) => _curatedCard(buyerProducts[index]),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -503,7 +538,15 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
 
   Widget _buildCraftOfTheWeek() {
     final lang = LanguageProvider.of(context);
-    final product = MockProducts.all[0];
+    final data = DataService();
+    final published = data.publishedProducts;
+    final product = published.isNotEmpty
+        ? Product.fromMarketplaceProduct(
+            published.first,
+            artisanName: data.getArtisanProfile(published.first.artisanId)?.name,
+            artisanLocation: data.getArtisanProfile(published.first.artisanId)?.location,
+          )
+        : MockProducts.all[0];
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppDimensions.lg, AppDimensions.xxl, AppDimensions.lg, 0),
       child: Column(
@@ -523,16 +566,14 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.vertical(top: Radius.circular(AppDimensions.radiusMD)),
-                  child: Image.network(
-                    product.imageUrl,
+                  child: AdaptiveProductImage(
+                    imageUrl: product.imageUrl,
                     width: double.infinity,
-                    height: 160,
+                    height: 180,
                     fit: BoxFit.cover,
-                    cacheWidth: 500,
-                    cacheHeight: 250,
-                    errorBuilder: (_, __, ___) => Container(
+                    placeholder: Container(
                       width: double.infinity,
-                      height: 160,
+                      height: 180,
                       color: AppColors.warmBeige,
                       child: Icon(Icons.image_outlined, color: AppColors.textSecondary),
                     ),
@@ -587,18 +628,9 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
 
   Widget _buildBottomNav() {
     return HastKalaBottomNavigation(
-      currentIndex: 0,
+      currentIndex: _currentNavIndex,
       onTap: (i) {
-        final routes = [
-          null,
-          AppRoutes.productListing,
-          AppRoutes.cart,
-          AppRoutes.orderTracking,
-          AppRoutes.profile,
-        ];
-        if (routes[i] != null) {
-          Navigator.pushNamed(context, routes[i]!);
-        }
+        setState(() => _currentNavIndex = i);
       },
       items: HastKalaNavItems.buyer(context),
     );

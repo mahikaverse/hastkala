@@ -31,17 +31,32 @@ class ProductCreatePayload(BaseModel):
     name: str
     price: float
     original_price: Optional[float] = None
+    product_type: Optional[str] = "Handmade"
     category: Optional[str] = "Handcrafted"
     craft: Optional[str] = ""
     material: Optional[str] = ""
+    brand: Optional[str] = ""
+    supplier_details: Optional[str] = ""
     color: Optional[str] = ""
+    size: Optional[str] = ""
+    weight: Optional[str] = ""
     artisan_name: Optional[str] = "Artisan"
     artisan_id: Optional[str] = "ap_1"
     store_id: Optional[str] = "st_1"
     location: Optional[str] = "India"
     description: Optional[str] = ""
     craft_story: Optional[str] = ""
+    artisan_intro: Optional[str] = ""
+    cultural_significance: Optional[str] = ""
     making_time: Optional[str] = ""
+    making_process: Optional[str] = ""
+    production_capacity: Optional[str] = ""
+    min_order_quantity: Optional[int] = None
+    restocking_time: Optional[str] = ""
+    customization_available: Optional[bool] = None
+    bulk_order_available: Optional[bool] = None
+    reorder_available: Optional[bool] = None
+    specifications: Optional[Dict[str, Any]] = None
     tags: Optional[List[str]] = Field(default_factory=list)
     image_base64: Optional[str] = None
     image_url: Optional[str] = None
@@ -131,17 +146,32 @@ def create_product(payload: ProductCreatePayload):
         "name": payload.name,
         "price": payload.price,
         "original_price": payload.original_price or payload.price,
+        "product_type": payload.product_type or "Handmade",
         "category": payload.category or "Handcrafted",
         "craft": payload.craft or "",
         "material": payload.material or "",
+        "brand": payload.brand or "",
+        "supplier_details": payload.supplier_details or "",
         "color": payload.color or "",
+        "size": payload.size or "",
+        "weight": payload.weight or "",
         "artisan_name": payload.artisan_name or "Artisan",
         "artisan_id": payload.artisan_id or "ap_1",
         "store_id": payload.store_id or "st_1",
         "location": payload.location or "India",
         "description": payload.description or "",
         "craft_story": payload.craft_story or "",
+        "artisan_intro": payload.artisan_intro or "",
+        "cultural_significance": payload.cultural_significance or "",
         "making_time": payload.making_time or "",
+        "making_process": payload.making_process or "",
+        "production_capacity": payload.production_capacity or "",
+        "min_order_quantity": payload.min_order_quantity,
+        "restocking_time": payload.restocking_time or "",
+        "customization_available": payload.customization_available,
+        "bulk_order_available": payload.bulk_order_available,
+        "reorder_available": payload.reorder_available,
+        "specifications": payload.specifications or {},
         "tags": payload.tags or [],
         "image_url": final_image_url,
         "stock": payload.stock or 10,

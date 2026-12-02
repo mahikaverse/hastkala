@@ -183,8 +183,12 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
 
   void _openCamera() async {
     final result = await Navigator.pushNamed(context, AppRoutes.customCamera);
-    if (result != null) {
-      if (result is Map<String, dynamic>) {
+    if (!mounted) return;
+    if (result == null) {
+      Navigator.pop(context);
+      return;
+    }
+    if (result is Map<String, dynamic>) {
         final String? imagePath = result['imagePath'] as String?;
         final double? height = result['heightValue'] is num
             ? (result['heightValue'] as num).toDouble()
@@ -200,7 +204,6 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
       } else if (result is String) {
         _navigateToImageStudio(result);
       }
-    }
   }
 
   void _navigateToImageStudio(
@@ -225,7 +228,11 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
     if (!mounted) return;
 
     if (result != null && result is Map<String, dynamic>) {
-      final String? returnedPath = result['imagePath'] as String?;
+      final String? returnedPath =
+          (result['primaryImagePath'] ?? result['imagePath']) as String?;
+      final List<String>? allPaths = (result['allImagePaths'] as List<dynamic>?)
+          ?.map((e) => e.toString())
+          .toList();
       final bool useEnhanced = result['useEnhanced'] == true;
 
       if (returnedPath != null) {
@@ -236,7 +243,11 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
 
         final draft = ProductDraft(
           imagePath: returnedPath,
+          additionalImages: allPaths != null && allPaths.length > 1
+              ? allPaths.sublist(1)
+              : const [],
           useEnhanced: useEnhanced,
+          voiceLanguage: lang.currentAiVoiceLanguage.speechLocale,
           size: finalSize,
         );
 

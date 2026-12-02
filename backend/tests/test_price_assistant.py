@@ -43,9 +43,9 @@ class TestPricingCalculations:
             comparables=[],
         )
         assert res["comparables_found"] == 0
-        assert res["suggested_price"] == artisan_expected
+        assert res["suggested_price"] > artisan_expected
         assert res["recommended_min"] <= res["suggested_price"] <= res["recommended_max"]
-        assert "couldn't find enough similar products" in res["reason"].lower()
+        assert "margin" in res["reason"].lower()
 
     def test_suggest_price_service(self):
         req = PriceSuggestionRequest(
