@@ -212,7 +212,7 @@ class AppRouter {
       case AppRoutes.marketLinkage:
         return _buildRoute(const MarketLinkageScreen(), settings: settings);
       case AppRoutes.manageProducts:
-        return _buildRoute(const ManageProductsScreen(), settings: settings);
+        return _buildRoute(const MyProductsScreen(), settings: settings);
       case AppRoutes.artisanOrders:
         return _buildRoute(const ArtisanOrdersScreen(), settings: settings);
       case AppRoutes.publishProduct:

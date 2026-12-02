@@ -132,7 +132,7 @@ class _ReadyToPublishScreenState extends State<ReadyToPublishScreen> {
         ),
       );
       Navigator.of(context).pushNamedAndRemoveUntil(
-        AppRoutes.manageProducts,
+        AppRoutes.myProducts,
         (route) => route.isFirst,
       );
     } catch (e) {
@@ -161,7 +161,7 @@ class _ReadyToPublishScreenState extends State<ReadyToPublishScreen> {
           ),
         );
         Navigator.of(context).pushNamedAndRemoveUntil(
-          AppRoutes.manageProducts,
+          AppRoutes.myProducts,
           (route) => route.isFirst,
         );
       }
@@ -174,7 +174,7 @@ class _ReadyToPublishScreenState extends State<ReadyToPublishScreen> {
           ),
         );
         Navigator.of(context).pushNamedAndRemoveUntil(
-          AppRoutes.manageProducts,
+          AppRoutes.myProducts,
           (route) => route.isFirst,
         );
       }
