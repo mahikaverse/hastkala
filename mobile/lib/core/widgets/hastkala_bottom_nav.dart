@@ -224,9 +224,9 @@ abstract class HastKalaNavItems {
         label: lang.t('navSchemes'),
       ),
       HastKalaBottomNavItem(
-        icon: Icons.inventory_2_outlined,
-        activeIcon: Icons.inventory_2_rounded,
-        label: lang.t('navProducts'),
+        icon: Icons.storefront_outlined,
+        activeIcon: Icons.storefront_rounded,
+        label: lang.t('navMarket'),
       ),
       HastKalaBottomNavItem(
         icon: Icons.person_outline,
@@ -245,9 +245,9 @@ abstract class HastKalaNavItems {
         label: lang.t('navHome'),
       ),
       HastKalaBottomNavItem(
-        icon: Icons.inventory_2_outlined,
-        activeIcon: Icons.inventory_2_rounded,
-        label: lang.t('navProducts'),
+        icon: Icons.storefront_outlined,
+        activeIcon: Icons.storefront_rounded,
+        label: lang.t('navMarket'),
       ),
       HastKalaBottomNavItem(
         icon: Icons.receipt_long_outlined,

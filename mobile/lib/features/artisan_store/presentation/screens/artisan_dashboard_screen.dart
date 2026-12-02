@@ -13,6 +13,7 @@ import '../../../../core/widgets/dual_language_selector_sheet.dart';
 import '../../../../core/widgets/hastkala_bottom_nav.dart';
 import 'my_products_screen.dart';
 import 'schemes_events_screen.dart';
+import 'marketplace_hub_screen.dart';
 import 'artisan_profile_new_screen.dart';
 import 'seller_bulk_opportunities_screen.dart';
 
@@ -109,7 +110,7 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
           : _currentNavIndex == 1
               ? const SchemesEventsScreen()
               : _currentNavIndex == 2
-                  ? const MyProductsScreen(embeddedInShell: true)
+                  ? const MarketplaceHubScreen()
                   : const ArtisanProfileNewScreen(),
       bottomNavigationBar: _buildBottomNav(),
     );
