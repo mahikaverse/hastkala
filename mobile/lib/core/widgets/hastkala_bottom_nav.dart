@@ -62,16 +62,22 @@ class HastKalaBottomNavigation extends StatelessWidget {
         children: [
           Container(
             margin: EdgeInsets.only(top: centerOverhang),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.borderLight, width: 1),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border, width: 1.4),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.07),
-                  blurRadius: 20,
-                  offset: const Offset(0, 6),
+                  color: Colors.black.withValues(alpha: 0.22),
+                  blurRadius: 26,
+                  spreadRadius: 1,
+                  offset: const Offset(0, 10),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.10),
+                  blurRadius: 6,
+                  offset: const Offset(0, 3),
                 ),
               ],
             ),
@@ -106,7 +112,7 @@ class HastKalaBottomNavigation extends StatelessWidget {
 
     return [
       ...leftItems,
-      SizedBox(width: 72),
+      const SizedBox(width: 78),
       ...rightItems,
     ];
   }
@@ -125,26 +131,26 @@ class HastKalaBottomNavigation extends StatelessWidget {
         children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.all(7),
             decoration: isSelected
                 ? BoxDecoration(
-                    color: AppColors.terracotta.withValues(alpha: 0.1),
+                    color: AppColors.terracotta.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   )
                 : null,
             child: Icon(
               isSelected ? item.activeIcon : item.icon,
-              size: 22,
+              size: item.icon == Icons.home_outlined ? 28 : 25,
               color: isSelected ? AppColors.terracotta : AppColors.textSecondary,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 3),
           Text(
             item.label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 10.5,
               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
               color: isSelected ? AppColors.terracotta : AppColors.textSecondary,
             ),
@@ -156,6 +162,7 @@ class HastKalaBottomNavigation extends StatelessWidget {
 
   Widget _buildFloatingCenterButton() {
     final btn = centerButton!;
+    final isCameraButton = btn.icon == Icons.camera_alt_rounded;
     return Positioned(
       top: -4,
       child: GestureDetector(
@@ -164,8 +171,8 @@ class HastKalaBottomNavigation extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 48,
-              height: 48,
+              width: isCameraButton ? 58 : 54,
+              height: isCameraButton ? 58 : 54,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [AppColors.terracotta, AppColors.brown],
@@ -175,21 +182,22 @@ class HastKalaBottomNavigation extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.terracotta.withValues(alpha: 0.35),
-                    blurRadius: 14,
-                    offset: const Offset(0, 5),
+                    color: AppColors.terracotta.withValues(alpha: 0.45),
+                    blurRadius: 20,
+                    spreadRadius: 1,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
-              child: Icon(btn.icon, size: 24, color: Colors.white),
+              child: Icon(btn.icon, size: isCameraButton ? 30 : 26, color: Colors.white),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               btn.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 10,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w700,
                 color: AppColors.terracotta,
               ),
@@ -214,6 +222,11 @@ abstract class HastKalaNavItems {
         icon: Icons.festival_outlined,
         activeIcon: Icons.festival_rounded,
         label: lang.t('navSchemes'),
+      ),
+      HastKalaBottomNavItem(
+        icon: Icons.inventory_2_outlined,
+        activeIcon: Icons.inventory_2_rounded,
+        label: lang.t('navProducts'),
       ),
       HastKalaBottomNavItem(
         icon: Icons.person_outline,

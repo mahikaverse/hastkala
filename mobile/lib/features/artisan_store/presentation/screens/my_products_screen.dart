@@ -7,7 +7,8 @@ import '../../../../core/services/data_service.dart';
 import '../../../../core/widgets/adaptive_product_image.dart';
 
 class MyProductsScreen extends StatefulWidget {
-  const MyProductsScreen({super.key});
+  final bool embeddedInShell;
+  const MyProductsScreen({super.key, this.embeddedInShell = false});
 
   @override
   State<MyProductsScreen> createState() => _MyProductsScreenState();
@@ -38,6 +39,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.brown,
         foregroundColor: AppColors.cream,
+        automaticallyImplyLeading: !widget.embeddedInShell,
         title: Text('My Products', style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
         centerTitle: true,
         actions: [

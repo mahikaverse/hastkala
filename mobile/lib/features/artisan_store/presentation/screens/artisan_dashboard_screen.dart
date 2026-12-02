@@ -108,7 +108,9 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
           ? _buildHomeTab()
           : _currentNavIndex == 1
               ? const SchemesEventsScreen()
-              : const ArtisanProfileNewScreen(),
+              : _currentNavIndex == 2
+                  ? const MyProductsScreen(embeddedInShell: true)
+                  : const ArtisanProfileNewScreen(),
       bottomNavigationBar: _buildBottomNav(),
     );
   }
