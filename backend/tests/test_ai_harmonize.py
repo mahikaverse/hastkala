@@ -247,3 +247,35 @@ def test_remove_enclosed_shadowed_hole_restored_from_raw_alpha():
     refined = _remove_enclosed_background_holes(orig_rgb, matted_alpha, raw_alpha=raw_alpha)
     assert refined[120, 150] == 0
     assert refined[92, 150] >= 200
+
+
+def test_real_isnet_handbag_and_validation():
+    import cv2
+    from app.api.ai import remove_background_from_pil, validate_cutout_alpha
+
+    # Realistic textured beige studio background with a leather handbag & circular handle
+    rng = np.random.default_rng(12)
+    bg = np.full((420, 420, 3), (232, 224, 212), dtype=np.int16)
+    bg += rng.integers(-6, 7, bg.shape)
+    img_arr = np.clip(bg, 0, 255).astype(np.uint8)
+
+    # Handbag body + circular handle
+    cv2.rectangle(img_arr, (110, 200), (310, 360), (95, 48, 24), thickness=-1)
+    cv2.circle(img_arr, (210, 200), 68, (95, 48, 24), thickness=20)
+
+    out_rgba = remove_background_from_pil(Image.fromarray(img_arr, mode="RGB"))
+    out_arr = np.array(out_rgba)
+    alpha = out_arr[:, :, 3]
+
+    val = validate_cutout_alpha(alpha)
+    assert val["valid"] is True
+    assert val["confidence"] >= 0.7
+
+    # Outer corner must be transparent; center of bag must be opaque
+    assert alpha[2, 2] == 0
+    assert alpha[out_arr.shape[0] - 30, out_arr.shape[1] // 2] > 200
+
+    # Validation must reject an unremoved all-opaque frame
+    bad_val = validate_cutout_alpha(np.full((100, 100), 255, dtype=np.uint8))
+    assert bad_val["valid"] is False
+    assert bad_val["warning"] is not None

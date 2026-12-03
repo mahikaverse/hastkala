@@ -44,6 +44,8 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
   String? _detectedCategory;
   String? _recommendedBackgroundId;
   String? _qualityWarning;
+  String? _segmentationWarning;
+  bool _bgRemovedValid = true;
   List<String> _completedSteps = [];
   int _currentStepIndex = 0;
   bool _hasNavigatedBack = false;
@@ -149,6 +151,8 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
           final detCat = data['detected_category']?.toString();
           final recBgId = data['recommended_background_id']?.toString();
           final qWarn = data['quality_warning']?.toString();
+          final segWarn = data['segmentation_warning']?.toString();
+          final bgValid = data['bg_removed_valid'] != false;
           final steps = List<String>.from(data['processing_steps'] ?? []);
 
           if (!mounted) return;
@@ -159,7 +163,9 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
             _autoSceneBgPath = null;
             _detectedCategory = detCat;
             _recommendedBackgroundId = recBgId;
-            _qualityWarning = qWarn;
+            _qualityWarning = qWarn ?? segWarn;
+            _segmentationWarning = segWarn;
+            _bgRemovedValid = bgValid;
             _completedSteps = steps;
             _showEnhanced = true;
             _showBackgrounds = false;
@@ -1074,6 +1080,13 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
       secondaryAction = _generateAISceneWithAI;
       tertiaryLabel = 'Retake Photo';
       tertiaryAction = _retakePhoto;
+    } else if (_showEnhanced && (!_bgRemovedValid || _segmentationWarning != null)) {
+      primaryLabel = 'Manual Mask Correction';
+      primaryAction = () => _openBackgroundStudio(autoHarmonize: false);
+      secondaryLabel = 'Retake Photo';
+      secondaryAction = _retakePhoto;
+      tertiaryLabel = 'Keep Original Photo';
+      tertiaryAction = _keepOriginal;
     } else if (_showEnhanced && (_autoStudioBytes != null || hasEnhanced)) {
       primaryLabel = 'Approve & Continue';
       primaryAction = _approveAutoStudioPhoto;

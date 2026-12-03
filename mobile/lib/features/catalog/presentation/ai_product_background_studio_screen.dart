@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -162,6 +163,8 @@ class _AIProductBackgroundStudioScreenState
   bool _isSaving = false;
   bool _showPositionControls = false;
   bool _showLightingControls = false;
+  bool _isEraserMode = false;
+  bool _isErasingFrame = false;
 
   @override
   void initState() {
@@ -321,6 +324,75 @@ class _AIProductBackgroundStudioScreenState
           bg.id.contains('shoe') ||
           bg.id.contains('commercial');
     });
+  }
+
+  Future<void> _eraseCutoutAt(Offset localPos, double canvasSide) async {
+    final item = _activeItem;
+    if (item.transparentBytes == null || _isErasingFrame) return;
+    _isErasingFrame = true;
+    try {
+      final codec = await ui.instantiateImageCodec(item.transparentBytes!);
+      final frame = await codec.getNextFrame();
+      final img = frame.image;
+      final raw = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+      if (raw == null) return;
+
+      final w = img.width;
+      final h = img.height;
+      final bytes = raw.buffer.asUint8List();
+
+      // Map canvas tap coordinate into cutout image pixel space
+      final targetMax = canvasSide * 0.80 * item.scale;
+      final fit = (targetMax / w) < (targetMax / h) ? (targetMax / w) : (targetMax / h);
+      final drawW = w * fit;
+      final drawH = h * fit;
+      final drawX = (canvasSide - drawW) / 2.0 + item.position.dx;
+      final drawY = (canvasSide - drawH) / 2.0 + item.position.dy;
+
+      final imgX = ((localPos.dx - drawX) / fit).round();
+      final imgY = ((localPos.dy - drawY) / fit).round();
+      final radius = (18.0 / fit).round().clamp(4, 60);
+
+      bool changed = false;
+      for (int dy = -radius; dy <= radius; dy++) {
+        final py = imgY + dy;
+        if (py < 0 || py >= h) continue;
+        for (int dx = -radius; dx <= radius; dx++) {
+          if (dx * dx + dy * dy > radius * radius) continue;
+          final px = imgX + dx;
+          if (px < 0 || px >= w) continue;
+          final idx = (py * w + px) * 4;
+          if (bytes[idx + 3] != 0) {
+            bytes[idx] = 0;
+            bytes[idx + 1] = 0;
+            bytes[idx + 2] = 0;
+            bytes[idx + 3] = 0;
+            changed = true;
+          }
+        }
+      }
+
+      if (changed) {
+        final completer = ui.ImageDescriptor.raw(
+          await ui.ImmutableBuffer.fromUint8List(bytes),
+          width: w,
+          height: h,
+          pixelFormat: ui.PixelFormat.rgba8888,
+        );
+        final reCodec = await completer.instantiateCodec();
+        final reFrame = await reCodec.getNextFrame();
+        final pngData = await reFrame.image.toByteData(format: ui.ImageByteFormat.png);
+        if (pngData != null && mounted) {
+          setState(() {
+            item.transparentBytes = pngData.buffer.asUint8List();
+            item.harmonizedPreviewBytes = null;
+          });
+        }
+      }
+    } catch (_) {
+    } finally {
+      _isErasingFrame = false;
+    }
   }
 
   Offset _normalizedOffsetForOutput(Offset pos) {
@@ -909,35 +981,39 @@ class _AIProductBackgroundStudioScreenState
                       ),
                     ),
 
-                  // 3. Interactive Product Subject Layer (Smooth Drag / Pinch Zoom / Rotate)
+                  // 3. Interactive Product Subject Layer (Drag/Zoom/Rotate OR Manual Mask Eraser)
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onScaleStart: (details) {
-                      item.recordSnapshot();
-                      _gestureStartScale = item.scale;
-                      _gestureStartRotation = item.rotation;
-                    },
-                    onScaleUpdate: (details) {
-                      setState(() {
-                        item.harmonizedPreviewBytes = null;
-                        final maxOffset = canvasSide * 0.45;
-                        final nextPos = item.position + details.focalPointDelta;
-                        item.position = Offset(
-                          nextPos.dx.clamp(-maxOffset, maxOffset),
-                          nextPos.dy.clamp(-maxOffset, maxOffset),
-                        );
-                        if (details.pointerCount >= 2 ||
-                            (details.scale - 1.0).abs() > 0.01) {
-                          final dampedScale = 1.0 + (details.scale - 1.0) * 0.75;
-                          item.scale = (_gestureStartScale * dampedScale)
-                              .clamp(_minScale, _maxScale);
-                        }
-                        if (details.pointerCount >= 2 &&
-                            details.rotation.abs() > 0.02) {
-                          item.rotation = _gestureStartRotation + details.rotation;
-                        }
-                      });
-                    },
+                    onScaleStart: _isEraserMode
+                        ? (details) => _eraseCutoutAt(details.localFocalPoint, canvasSide)
+                        : (details) {
+                            item.recordSnapshot();
+                            _gestureStartScale = item.scale;
+                            _gestureStartRotation = item.rotation;
+                          },
+                    onScaleUpdate: _isEraserMode
+                        ? (details) => _eraseCutoutAt(details.localFocalPoint, canvasSide)
+                        : (details) {
+                            setState(() {
+                              item.harmonizedPreviewBytes = null;
+                              final maxOffset = canvasSide * 0.45;
+                              final nextPos = item.position + details.focalPointDelta;
+                              item.position = Offset(
+                                nextPos.dx.clamp(-maxOffset, maxOffset),
+                                nextPos.dy.clamp(-maxOffset, maxOffset),
+                              );
+                              if (details.pointerCount >= 2 ||
+                                  (details.scale - 1.0).abs() > 0.01) {
+                                final dampedScale = 1.0 + (details.scale - 1.0) * 0.75;
+                                item.scale = (_gestureStartScale * dampedScale)
+                                    .clamp(_minScale, _maxScale);
+                              }
+                              if (details.pointerCount >= 2 &&
+                                  details.rotation.abs() > 0.02) {
+                                item.rotation = _gestureStartRotation + details.rotation;
+                              }
+                            });
+                          },
                     child: Center(
                   child: Transform.translate(
                     offset: item.position,
@@ -1108,6 +1184,13 @@ class _AIProductBackgroundStudioScreenState
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                _buildToolbarChip(
+                  icon: Icons.cleaning_services_outlined,
+                  label: 'Mask Eraser',
+                  active: _isEraserMode,
+                  onTap: () => setState(() => _isEraserMode = !_isEraserMode),
+                ),
+                const SizedBox(width: 6),
                 _buildToolbarChip(
                   icon: Icons.open_with_rounded,
                   label: 'Position',

@@ -27,9 +27,14 @@ def get_remove_session():
     global _rem_bg_session
     if _rem_bg_session is None:
         from rembg import new_session
-        logger.info("[BG REMOVE] Initializing rembg u2net session...")
-        _rem_bg_session = new_session("u2net")
-        logger.info("[BG REMOVE] rembg model loaded successfully")
+        for model_name in ("isnet-general-use", "u2net"):
+            try:
+                logger.info(f"[BG REMOVE] Initializing rembg {model_name} session...")
+                _rem_bg_session = new_session(model_name)
+                logger.info(f"[BG REMOVE] rembg {model_name} loaded successfully")
+                break
+            except Exception as e:
+                logger.warning(f"[BG REMOVE] Failed to load {model_name}: {e}")
     return _rem_bg_session
 
 
@@ -219,11 +224,14 @@ def _remove_enclosed_background_holes(
             continue
         mean_rim_dist = float(dist_map[rim].mean())
 
-        # Carve if raw u2net saw background (< 165) OR colour matches bg with distinct foreground rim
-        is_raw_hole = raw_alpha is not None and mean_raw_a < 165.0 and mean_hole_dist <= max(35.0, bg_spread * 2.2)
+        # Carve if raw model saw background (< 165) OR hole is clearly closer to bg than its rim
+        is_raw_hole = raw_alpha is not None and mean_raw_a < 165.0 and mean_hole_dist <= max(38.0, bg_spread * 2.4)
         is_color_hole = (
-            mean_hole_dist <= max(18.0, bg_spread * 1.25)
-            and mean_rim_dist > max(20.0, bg_spread * 1.55)
+            mean_hole_dist <= max(20.0, bg_spread * 1.35)
+            and (
+                mean_rim_dist > max(20.0, bg_spread * 1.55)
+                or mean_rim_dist > (mean_hole_dist * 1.65 + 8.0)
+            )
         )
         if is_raw_hole or is_color_hole:
             out_alpha[comp > 0] = 0
@@ -273,6 +281,34 @@ def remove_background_from_pil(img: Image.Image) -> Image.Image:
     result = _refine_and_tight_crop_rgba(result, pad=6)
     logger.info(f"[BG REMOVE] Cleaned size: {result.size}, completed in {time.time() - t0:.2f}s")
     return result
+
+
+def validate_cutout_alpha(alpha: np.ndarray) -> dict:
+    """
+    Validate generated transparent cutout alpha channel before applying any new background.
+    Detects empty cutouts, unremoved backgrounds, or severe border leakage.
+    """
+    if alpha.size == 0:
+        return {"valid": False, "confidence": 0.0, "warning": "Empty cutout image."}
+    fg_ratio = float((alpha > 128).mean())
+    bg_ratio = float((alpha < 25).mean())
+    border = np.concatenate([alpha[0, :], alpha[-1, :], alpha[:, 0], alpha[:, -1]])
+    border_fg_ratio = float((border > 180).mean())
+
+    if fg_ratio < 0.02:
+        return {
+            "valid": False,
+            "confidence": 0.1,
+            "warning": "Product could not be detected clearly. Please retake against a clearer background or use manual correction.",
+        }
+    if bg_ratio < 0.04 or border_fg_ratio > 0.78:
+        return {
+            "valid": False,
+            "confidence": 0.25,
+            "warning": "Background removal confidence is low. Please retake photo or use manual mask correction before generating a scene.",
+        }
+    confidence = round(min(0.99, max(0.5, 0.7 + 0.3 * (1.0 - border_fg_ratio))), 2)
+    return {"valid": True, "confidence": confidence, "warning": None}
 
 
 def place_on_white(fg: Image.Image) -> Image.Image:
@@ -564,13 +600,30 @@ async def enhance_image(file: UploadFile = File(...)):
     enhanced_b64 = base64.b64encode(enhanced_buf.getvalue()).decode("utf-8")
     logger.info(f"[BG REMOVE] Enhanced JPEG bytes: {len(enhanced_buf.getvalue())}")
 
-    # --- Encode transparent PNG (RGBA, actual background removed) ---
+    # --- Validate transparent cutout alpha before returning ---
+    seg_validation = {"valid": False, "confidence": 0.0, "warning": "Background removal failed."}
+    if bg_removed_rgba is not None:
+        raw_cutout_arr = np.array(bg_removed_rgba.split()[3])
+        seg_validation = validate_cutout_alpha(raw_cutout_arr)
+
+    # --- Encode transparent PNG (RGBA, actual background removed) & save cutout separately ---
     transparent_b64 = None
+    cutout_url = None
     if bg_removed_rgba is not None:
         transparent_buf = io.BytesIO()
         bg_removed_rgba.save(transparent_buf, format="PNG")
-        transparent_b64 = base64.b64encode(transparent_buf.getvalue()).decode("utf-8")
-        logger.info(f"[BG REMOVE] Transparent PNG bytes: {len(transparent_buf.getvalue())}")
+        transparent_bytes = transparent_buf.getvalue()
+        transparent_b64 = base64.b64encode(transparent_bytes).decode("utf-8")
+        logger.info(f"[BG REMOVE] Transparent PNG bytes: {len(transparent_bytes)}")
+        try:
+            from pathlib import Path
+            cutouts_dir = Path(__file__).resolve().parents[2] / "data" / "uploads" / "cutouts"
+            cutouts_dir.mkdir(parents=True, exist_ok=True)
+            cutout_name = f"cutout_{int(time.time() * 1000)}.png"
+            (cutouts_dir / cutout_name).write_bytes(transparent_bytes)
+            cutout_url = f"/uploads/cutouts/{cutout_name}"
+        except Exception as ce:
+            logger.warning(f"[BG REMOVE] Could not persist cutout file: {ce}")
 
     total_time = time.time() - total_start
     logger.info(f"[BG REMOVE] Response sent. Total time: {total_time:.2f}s")
@@ -582,7 +635,11 @@ async def enhance_image(file: UploadFile = File(...)):
         "transparent_image": (
             f"data:image/png;base64,{transparent_b64}" if transparent_b64 else None
         ),
+        "cutout_url": cutout_url,
         "bg_removed": bg_removed_rgba is not None,
+        "bg_removed_valid": seg_validation["valid"],
+        "segmentation_confidence": seg_validation["confidence"],
+        "segmentation_warning": seg_validation["warning"],
         "detected_category": detection["detected_category"],
         "recommended_background_id": detection["recommended_background_id"],
         "quality_warning": quality.get("quality_warning"),
@@ -1143,6 +1200,9 @@ async def generate_scene_endpoint(
     if subj_img.mode != "RGBA" or subj_img.split()[3].getextrema() == (255, 255):
         subj_img = resize_if_large(subj_img)
         subj_img = remove_background_from_pil(subj_img)
+        seg_val = validate_cutout_alpha(np.array(subj_img.split()[3]))
+        if not seg_val["valid"]:
+            raise HTTPException(status_code=422, detail=seg_val["warning"])
     else:
         subj_img = _refine_and_tight_crop_rgba(subj_img, pad=6)
 
