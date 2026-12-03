@@ -1663,169 +1663,301 @@ class _FinalPhotoPreviewScreenState extends State<_FinalPhotoPreviewScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.umbra,
         foregroundColor: AppColors.frenchPorcelain,
+        elevation: 0,
         title: const Text(
-          'Final Product Photo Preview',
+          'Final Photo Preview',
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         actions: [
-          TextButton.icon(
-            onPressed: () => setState(() => _showOriginal = !_showOriginal),
-            icon: Icon(
-              _showOriginal ? Icons.auto_awesome : Icons.compare_rounded,
-              color: Colors.white,
-              size: 18,
-            ),
-            label: Text(
-              _showOriginal ? 'Final' : 'Original',
-              style: const TextStyle(color: Colors.white, fontSize: 12),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: ActionChip(
+              onPressed: () => setState(() => _showOriginal = !_showOriginal),
+              backgroundColor: Colors.white.withValues(alpha: 0.14),
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+              avatar: Icon(
+                _showOriginal ? Icons.auto_awesome : Icons.compare_rounded,
+                color: Colors.white,
+                size: 16,
+              ),
+              label: Text(
+                _showOriginal ? 'Show Final' : 'Compare Original',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ],
       ),
       body: Column(
         children: [
+          // Spacious 1:1 Studio Preview Area
           Expanded(
             child: Center(
               child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: AspectRatio(
-                  aspectRatio: 1.0,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: _showOriginal
-                          ? Image.file(File(widget.originalPath), fit: BoxFit.contain)
-                          : (widget.previewBytes != null
-                              ? Image.memory(widget.previewBytes!, fit: BoxFit.cover)
-                        : Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              CustomPaint(
-                                painter: ProductBackgroundPainter(
-                                  background: widget.background,
-                                ),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: AspectRatio(
+                        aspectRatio: 1.0,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.borderLight),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.10),
+                                blurRadius: 20,
+                                offset: const Offset(0, 8),
                               ),
-                              if (!widget.background.isTransparent &&
-                                  !widget.background.isOriginal &&
-                                  widget.shadowIntensity > 0)
-                                CustomPaint(
-                                  painter: ProductContactShadowPainter(
-                                    intensity: widget.shadowIntensity,
-                                    scale: widget.scale,
-                                    offset: widget.position,
-                                  ),
-                                ),
-                              Center(
-                                child: Transform.translate(
-                                  offset: widget.position,
-                                  child: Transform.rotate(
-                                    angle: widget.rotation,
-                                    child: Transform.scale(
-                                      scale: widget.scale,
-                                      child: FractionallySizedBox(
-                                        widthFactor: 0.75,
-                                        heightFactor: 0.75,
-                                        child: widget.transparentBytes != null &&
-                                                !widget.background.isOriginal
-                                            ? ColorFiltered(
-                                                colorFilter: ImageCompositionService
-                                                    .buildLightingColorFilter(
-                                                  lightingIntensity:
-                                                      widget.lightingIntensity,
-                                                  warmth: widget.warmth,
-                                                  background: widget.background,
-                                                  lightingPreset:
-                                                      widget.lightingPreset,
-                                                ),
-                                                child: Image.memory(
-                                                  widget.transparentBytes!,
-                                                  fit: BoxFit.contain,
-                                                ),
-                                              )
-                                            : Image.file(
-                                                File(widget.originalPath),
-                                                fit: BoxFit.contain,
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (_showOriginal)
+                                  Image.file(
+                                    File(widget.originalPath),
+                                    fit: BoxFit.contain,
+                                  )
+                                else if (widget.previewBytes != null)
+                                  Image.memory(
+                                    widget.previewBytes!,
+                                    fit: BoxFit.cover,
+                                  )
+                                else
+                                  Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      if (widget.background.isCustomImage)
+                                        Image.file(
+                                          File(widget.background.customImagePath!),
+                                          fit: BoxFit.cover,
+                                        )
+                                      else
+                                        CustomPaint(
+                                          painter: ProductBackgroundPainter(
+                                            background: widget.background,
+                                          ),
+                                        ),
+                                      if (!widget.background.isTransparent &&
+                                          !widget.background.isOriginal &&
+                                          widget.shadowIntensity > 0)
+                                        CustomPaint(
+                                          painter: ProductContactShadowPainter(
+                                            intensity: widget.shadowIntensity,
+                                            scale: widget.scale,
+                                            offset: widget.position,
+                                          ),
+                                        ),
+                                      Center(
+                                        child: Transform.translate(
+                                          offset: widget.position,
+                                          child: Transform.rotate(
+                                            angle: widget.rotation,
+                                            child: Transform.scale(
+                                              scale: widget.scale,
+                                              child: FractionallySizedBox(
+                                                widthFactor: 0.80,
+                                                heightFactor: 0.80,
+                                                child: widget.transparentBytes != null &&
+                                                        !widget.background.isOriginal
+                                                    ? ColorFiltered(
+                                                        colorFilter: ImageCompositionService
+                                                            .buildLightingColorFilter(
+                                                          lightingIntensity:
+                                                              widget.lightingIntensity,
+                                                          warmth: widget.warmth,
+                                                          background: widget.background,
+                                                          lightingPreset:
+                                                              widget.lightingPreset,
+                                                        ),
+                                                        child: Image.memory(
+                                                          widget.transparentBytes!,
+                                                          fit: BoxFit.contain,
+                                                        ),
+                                                      )
+                                                    : Image.file(
+                                                        File(widget.originalPath),
+                                                        fit: BoxFit.contain,
+                                                      ),
                                               ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                Positioned(
+                                  top: 10,
+                                  left: 10,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.62),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      _showOriginal ? 'Original Photo' : 'AI Studio Final',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          )),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${widget.background.name} • 1080×1080 HD',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(context, 'background'),
-                  icon: const Icon(Icons.wallpaper_rounded, size: 16),
-                  label: const Text('Change Background', style: TextStyle(fontSize: 12)),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(context, 'lighting'),
-                  icon: const Icon(Icons.tune_rounded, size: 16),
-                  label: const Text('Adjust Lighting', style: TextStyle(fontSize: 12)),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(context, 'enhance'),
-                  icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
-                  label: const Text('Enhance Again', style: TextStyle(fontSize: 12)),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(context, 'retake'),
-                  icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                  label: const Text('Retake / Replace', style: TextStyle(fontSize: 12)),
+
+          // Organized Bottom Action Sheet (2x2 Grid + Approve CTA)
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 14,
+                  offset: const Offset(0, -4),
                 ),
               ],
             ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-              child: SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton.icon(
-                  onPressed: () => Navigator.pop(context, 'approve'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.umbra,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildPreviewActionBtn(
+                            icon: Icons.wallpaper_rounded,
+                            label: 'Change Background',
+                            onTap: () => Navigator.pop(context, 'background'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _buildPreviewActionBtn(
+                            icon: Icons.tune_rounded,
+                            label: 'Adjust Lighting',
+                            onTap: () => Navigator.pop(context, 'lighting'),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  icon: const Icon(Icons.check_circle_rounded, size: 20),
-                  label: const Text(
-                    'Approve & Continue',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildPreviewActionBtn(
+                            icon: Icons.auto_fix_high_rounded,
+                            label: 'Enhance Again',
+                            onTap: () => Navigator.pop(context, 'enhance'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _buildPreviewActionBtn(
+                            icon: Icons.camera_alt_outlined,
+                            label: 'Retake / Replace',
+                            onTap: () => Navigator.pop(context, 'retake'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton.icon(
+                        onPressed: () => Navigator.pop(context, 'approve'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.umbra,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.check_circle_rounded, size: 20),
+                        label: const Flexible(
+                          child: Text(
+                            'Approve & Continue',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPreviewActionBtn({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.umbra,
+        backgroundColor: AppColors.frenchPorcelain,
+        side: BorderSide(color: AppColors.borderLight),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      icon: Icon(icon, size: 16),
+      label: Flexible(
+        child: Text(
+          label,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
       ),
     );
   }

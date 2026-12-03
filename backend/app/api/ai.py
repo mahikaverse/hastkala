@@ -656,29 +656,29 @@ def harmonize_scene_pil(
         contrast_gain = 1.10
         cool_bias = 0.02
 
-    # White balance / ambient tint toward scene background (subtle 12% so product stays true)
+    # Subtle white balance harmony (5% so product never merges into background)
     neutral = float(bg_mean.mean()) + 1e-5
-    wb_scale = np.clip(bg_mean / neutral, 0.88, 1.12)
-    ambient_blend = 0.14
+    wb_scale = np.clip(bg_mean / neutral, 0.92, 1.08)
+    ambient_blend = 0.05
     rgb = rgb * ((1.0 - ambient_blend) + ambient_blend * wb_scale[None, None, :])
 
     # Warm / Cool slider (-1.0 to +1.0)
     eff_warmth = float(np.clip(warmth + cool_bias, -1.0, 1.0))
-    rgb[:, :, 0] *= (1.0 + eff_warmth * 0.10)  # Red
-    rgb[:, :, 2] *= (1.0 - eff_warmth * 0.10)  # Blue
+    rgb[:, :, 0] *= (1.0 + eff_warmth * 0.08)  # Red
+    rgb[:, :, 2] *= (1.0 - eff_warmth * 0.08)  # Blue
 
     # Directional studio key-light gradient (soft top-to-bottom falloff) + lighting intensity
     sh, sw = rgb.shape[:2]
-    y_grad = np.linspace(1.05, 0.94, sh, dtype=np.float32)[:, None, None]
+    y_grad = np.linspace(1.04, 0.96, sh, dtype=np.float32)[:, None, None]
     li = float(np.clip(lighting_intensity, 0.5, 1.5))
     rgb = rgb * (y_grad * li)
 
     # Contrast around midtone 128
     rgb = (rgb - 128.0) * contrast_gain + 128.0
 
-    # Subtle floor bounce light on bottom 14% of product
-    bounce_y = np.clip((np.linspace(0.0, 1.0, sh, dtype=np.float32) - 0.86) / 0.14, 0.0, 1.0)[:, None, None]
-    rgb = rgb * (1.0 - bounce_y * 0.10) + floor_mean[None, None, :] * (bounce_y * 0.10)
+    # Subtle floor bounce light on bottom 10% of product (kept gentle to preserve separation)
+    bounce_y = np.clip((np.linspace(0.0, 1.0, sh, dtype=np.float32) - 0.90) / 0.10, 0.0, 1.0)[:, None, None]
+    rgb = rgb * (1.0 - bounce_y * 0.03) + floor_mean[None, None, :] * (bounce_y * 0.03)
 
     harmonized_subj = np.dstack([
         np.clip(rgb, 0, 255).astype(np.uint8),
