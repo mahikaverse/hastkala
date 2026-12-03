@@ -235,7 +235,7 @@ def detect_product_category(rgba_img: Image.Image) -> dict:
     elif aspect > 1.35 and fill_ratio < 0.65:
         cat, bg = "footwear", "luxury_shoe_showcase"
     elif mean_val < 95.0 and mean_sat < 65.0 and fill_ratio > 0.62:
-        cat, bg = "electronics", "modern_neutral_studio"
+        cat, bg = "home_decor", "wooden_lifestyle_display"
     elif 0.55 <= aspect <= 0.85 and fill_ratio > 0.55 and mean_sat > 55.0:
         cat, bg = "clothing", "luxury_nude_curtain_studio"
     elif 0.85 <= aspect <= 1.25 and fill_ratio > 0.55 and mean_val > 140.0 and high_spec_ratio > 0.12:

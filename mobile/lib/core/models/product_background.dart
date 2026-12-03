@@ -166,7 +166,7 @@ class ProductBackground {
       description: 'Natural oak wooden tabletop with warm neutral wall and soft daylight',
       colors: [Color(0xFFECE6DC), Color(0xFFA8865C)],
       shadowIntensity: 0.7,
-      recommendedCategories: ['home decor', 'home', 'decor', 'electronics', 'pottery', 'handicrafts', 'lifestyle'],
+      recommendedCategories: ['home decor', 'home', 'decor', 'pottery', 'handicrafts', 'lifestyle'],
     ),
 
     // 9. Modern Concrete Studio
@@ -177,7 +177,7 @@ class ProductBackground {
       description: 'Architectural light-grey concrete wall with plinth platform and directional shadows',
       colors: [Color(0xFFDCDFE3), Color(0xFFB2B7BE)],
       shadowIntensity: 0.75,
-      recommendedCategories: ['shoes', 'footwear', 'electronics', 'gadgets', 'watches', 'modern'],
+      recommendedCategories: ['shoes', 'footwear', 'watches', 'modern'],
     ),
 
     // 10. Luxury Black Display Studio
@@ -188,7 +188,7 @@ class ProductBackground {
       description: 'Deep charcoal textured backdrop with matte black platform and studio spotlight',
       colors: [Color(0xFF1E1E22), Color(0xFF111113)],
       shadowIntensity: 0.85,
-      recommendedCategories: ['jewellery', 'jewelry', 'watches', 'electronics', 'shoes', 'luxury'],
+      recommendedCategories: ['jewellery', 'jewelry', 'watches', 'shoes', 'luxury'],
     ),
 
     // 11. Premium Glass Display
@@ -210,7 +210,7 @@ class ProductBackground {
       description: 'Built-in architectural display shelf niche with multi-level depth & soft shadow',
       colors: [Color(0xFFEFECE6), Color(0xFFDDD8D0)],
       shadowIntensity: 0.7,
-      recommendedCategories: ['home decor', 'home', 'decor', 'pottery', 'ceramics', 'lifestyle', 'electronics'],
+      recommendedCategories: ['home decor', 'home', 'decor', 'pottery', 'ceramics', 'lifestyle'],
     ),
   ];
 

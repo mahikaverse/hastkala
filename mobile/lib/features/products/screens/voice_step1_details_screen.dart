@@ -62,7 +62,6 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
     {'id': 'Jewellery', 'icon': Icons.diamond_outlined, 'key': 'catJewellery'},
     {'id': 'Clothing', 'icon': Icons.checkroom_rounded, 'key': 'catClothing'},
     {'id': 'Footwear', 'icon': Icons.hiking_rounded, 'key': 'catFootwear'},
-    {'id': 'Electronics', 'icon': Icons.devices_rounded, 'key': 'catElectronics'},
     {'id': 'Home Decor', 'icon': Icons.weekend_rounded, 'key': 'catHomeDecor'},
     {'id': 'Accessories', 'icon': Icons.shopping_bag_outlined, 'key': 'catAccessories'},
     {'id': 'Pottery & Ceramics', 'icon': Icons.emoji_nature_rounded, 'key': 'catPotteryCeramics'},
@@ -673,10 +672,6 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
     } else if (_selectedCategory == 'Footwear') {
       putSpec('shoe_type', _shoeTypeCtrl);
       putSpec('sole_type', _soleTypeCtrl);
-    } else if (_selectedCategory == 'Electronics') {
-      putSpec('model', _modelCtrl);
-      putSpec('specifications', _specsCtrl);
-      putSpec('compatibility', _compatibilityCtrl);
     }
   }
 
@@ -1461,13 +1456,6 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
                 lang.t('qSoleType'),
                 lang.t('qSizesColors'),
               ];
-      case 'Electronics':
-        return [
-          lang.t('qBrandModel'),
-          lang.t('qSpecifications'),
-          lang.t('qCompatibility'),
-          lang.t('qSupplierWarranty'),
-        ];
       default:
         return isReadyMade
             ? [
@@ -2008,13 +1996,6 @@ class _VoiceStep1DetailsScreenState extends State<VoiceStep1DetailsScreen>
               Expanded(child: _buildFormField(lang.t('soleType'), _soleTypeCtrl, Icons.layers_outlined, lang.t('hintSoleType'))),
             ],
           ),
-          const SizedBox(height: AppDimensions.md),
-        ] else if (_selectedCategory == 'Electronics') ...[
-          _buildFormField(lang.t('modelNumber'), _modelCtrl, Icons.devices_outlined, lang.t('hintModel')),
-          const SizedBox(height: AppDimensions.md),
-          _buildFormField(lang.t('specifications'), _specsCtrl, Icons.tune_rounded, lang.t('hintSpecifications'), maxLines: 3, minLines: 1),
-          const SizedBox(height: AppDimensions.md),
-          _buildFormField(lang.t('compatibility'), _compatibilityCtrl, Icons.usb_rounded, lang.t('hintCompatibility')),
           const SizedBox(height: AppDimensions.md),
         ],
 

@@ -94,11 +94,11 @@ void main() {
     });
 
     test('categorySpecs stores category-specific attributes', () {
-      final draft = ProductDraft(category: 'Electronics', productType: 'Ready-made');
-      draft.categorySpecs['model'] = 'Pro X2';
-      draft.categorySpecs['compatibility'] = 'USB-C';
-      expect(draft.categorySpecs['model'], 'Pro X2');
-      expect(draft.categorySpecs['compatibility'], 'USB-C');
+      final draft = ProductDraft(category: 'Footwear', productType: 'Ready-made');
+      draft.categorySpecs['shoe_type'] = 'Mojari';
+      draft.categorySpecs['sole_type'] = 'Leather';
+      expect(draft.categorySpecs['shoe_type'], 'Mojari');
+      expect(draft.categorySpecs['sole_type'], 'Leather');
     });
   });
 }

@@ -20,7 +20,7 @@ def _make_synthetic_product(color: tuple[int, int, int], size: int = 400) -> Ima
         ("shoes", (45, 55, 72), "soft_studio", True),
         ("handbags", (139, 69, 19), "soft_studio", False),
         ("clothing", (180, 50, 65), "natural_daylight", False),
-        ("electronics", (35, 35, 40), "commercial", True),
+        ("home_decor", (110, 85, 60), "soft_studio", False),
         ("cosmetics", (235, 190, 200), "soft_studio", True),
     ],
 )
@@ -86,4 +86,5 @@ def test_quality_assessment_and_enhancement():
     shoe_cutout = _make_synthetic_product((40, 50, 65), size=300)
     det = detect_product_category(shoe_cutout)
     assert det["detected_category"]
+    assert det["detected_category"] != "electronics"
     assert det["recommended_background_id"]
