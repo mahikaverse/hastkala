@@ -4,26 +4,14 @@ from typing import Optional
 
 import httpx
 
+from app.ai.token_tracker import record_groq_usage
 from app.core.config import settings
 
 logger = logging.getLogger("hastkala.ai.marketing")
 
-MARKETING_PROMPT_EN = """You are a creative marketing copywriter for Indian handcrafted products.
-Write a short, attractive marketing message (3-5 sentences max) for this product. Use emojis naturally. Mention price with ₹. End with a call-to-action. Return ONLY the message text.
-
-Product: {product_name}
-Description: {description}
-Material: {material}
-Craft: {craft_type}
-Category: {category}
-Price: ₹{price}
-Artisan: {artisan_name}
-Location: {location}
-Tags: {tags}"""
-
-TRANSLATE_TO_HI = """You are a professional Hindi translator. Translate the given English marketing message to natural, fluent conversational Hindi (like how a Indian person would casually share on WhatsApp). Use Devanagari script only. Keep emojis in the same positions. Do NOT add any English words in the output. Return ONLY the Hindi translation, nothing else."""
-
-TRANSLATE_TO_EN = """Translate the following Hindi marketing message to natural English. Keep emojis in the same positions. Return ONLY the English translation, nothing else."""
+MARKETING_PROMPT_DIRECT = """Write a short, attractive WhatsApp marketing message (3-4 sentences max, natural emojis, include ₹{price}, end with CTA) in {target_lang} ONLY.
+Product: {product_name} | Material: {material} | Craft: {craft_type} | Category: {category} | Artisan: {artisan_name} ({location}) | Tags: {tags}
+Return ONLY the message text."""
 
 
 def _has_devanagari(text: str) -> bool:
@@ -33,19 +21,24 @@ def _has_devanagari(text: str) -> bool:
     return False
 
 
-def _build_prompt(data: dict) -> str:
-    fields = {
-        "product_name": data.get("product_name") or "N/A",
-        "description": data.get("description") or "N/A",
-        "material": data.get("material") or "N/A",
-        "craft_type": data.get("craft_type") or "N/A",
-        "category": data.get("category") or "N/A",
-        "price": data.get("price") or "N/A",
-        "tags": ", ".join(data.get("tags") or []) or "N/A",
-        "artisan_name": data.get("artisan_name") or "N/A",
-        "location": data.get("location") or "N/A",
+def _build_prompt(data: dict, language: str = "en") -> str:
+    lang_map = {
+        "hi": "natural conversational Hindi (Devanagari script only)",
+        "gu": "natural Gujarati",
+        "mr": "natural Marathi",
     }
-    return MARKETING_PROMPT_EN.format(**fields)
+    fields = {
+        "target_lang": lang_map.get(language, "English"),
+        "product_name": data.get("product_name") or "Craft Item",
+        "material": data.get("material") or "Handmade",
+        "craft_type": data.get("craft_type") or "Artisan Craft",
+        "category": data.get("category") or "Handicraft",
+        "price": data.get("price") or "0",
+        "tags": ", ".join((data.get("tags") or [])[:5]) or "handmade",
+        "artisan_name": data.get("artisan_name") or "Artisan",
+        "location": data.get("location") or "India",
+    }
+    return MARKETING_PROMPT_DIRECT.format(**fields)
 
 
 def _call_llm(system_msg: str, user_msg: str, temperature: float = 0.7, max_tokens: int = 400) -> Optional[str]:
@@ -109,6 +102,7 @@ def _call_groq(system_msg: str, user_msg: str, temperature: float = 0.7, max_tok
             temperature=temperature,
             max_tokens=max_tokens,
         )
+        record_groq_usage("marketing", model_to_use, getattr(resp, "usage", None))
         text = (resp.choices[0].message.content or "").strip()
         if text:
             logger.info("Marketing: Groq succeeded!")
@@ -119,29 +113,9 @@ def _call_groq(system_msg: str, user_msg: str, temperature: float = 0.7, max_tok
 
 
 def generate_marketing_message(data: dict, language: str = "en") -> Optional[str]:
-    """Two-step: always generate English first, then translate if needed."""
-    en_prompt = _build_prompt(data)
-
-    # Step 1: Generate English message
-    en_message = _call_llm("", en_prompt, temperature=0.7, max_tokens=400)
-    if not en_message:
-        return None
-
-    # If English requested, verify it's actually English
-    if language != "hi":
-        if _has_devanagari(en_message):
-            # Model returned Hindi for English request — translate to English
-            translated = _call_llm(TRANSLATE_TO_EN, en_message, temperature=0.3, max_tokens=500)
-            if translated:
-                return translated
-        return en_message
-
-    # Step 2: Hindi requested — translate English to Hindi
-    hi_message = _call_llm(TRANSLATE_TO_HI, en_message, temperature=0.3, max_tokens=500)
-    if hi_message and not _is_english_only(hi_message):
-        return hi_message
-
-    return en_message
+    """Single-call direct generation in the requested language (cuts token usage ~50%)."""
+    prompt = _build_prompt(data, language=language)
+    return _call_llm("", prompt, temperature=0.7, max_tokens=260)
 
 
 def _is_english_only(text: str) -> bool:

@@ -5,11 +5,13 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from app.ai.catalog_extractor import (
+    extract_consolidated_product_details,
     extract_product_details,
     extract_step1_product_details,
     extract_step2_quantity_details,
     extract_step3_story_details,
 )
+from app.ai.token_tracker import get_usage_summary, reset_usage
 from app.schemas.catalog import ExtractionResponse, TranscriptRequest
 
 logger = logging.getLogger("hastkala.ai.extract")
@@ -120,3 +122,63 @@ async def extract_step3(req: TranscriptRequest):
     except Exception as e:
         logger.error(f"Step 3 extraction error: {e}")
         return StepExtractionResponse(success=False, data={}, error=str(e))
+
+
+@router.post("/extract-consolidated", response_model=StepExtractionResponse)
+async def extract_consolidated(request: Request):
+    """Consolidated single-call extraction for Step 1 + Step 2 + Step 3."""
+    transcript = ""
+    product_type = None
+    category = None
+    image_bytes = None
+    image_mime = None
+
+    content_type = request.headers.get("content-type", "")
+    if content_type.startswith("multipart/form-data"):
+        form = await request.form()
+        transcript = str(form.get("transcript") or "").strip()
+        product_type = str(form.get("product_type") or "").strip() or None
+        category = str(form.get("category") or "").strip() or None
+        image = form.get("image")
+        if image is not None and hasattr(image, "read"):
+            image_bytes = await image.read()
+            image_mime = getattr(image, "content_type", None) or "image/jpeg"
+            if not image_bytes:
+                image_bytes = None
+    else:
+        try:
+            body = await request.json()
+            transcript = str(body.get("transcript") or "").strip()
+            product_type = body.get("product_type")
+            category = body.get("category")
+        except Exception:
+            transcript = ""
+
+    if not transcript and not image_bytes:
+        return StepExtractionResponse(
+            success=False, data={}, error="No transcript or image provided"
+        )
+    try:
+        data = extract_consolidated_product_details(
+            transcript,
+            image_bytes=image_bytes,
+            image_mime=image_mime,
+            product_type=product_type,
+            category=category,
+        )
+        return StepExtractionResponse(success=True, data=data)
+    except Exception as e:
+        logger.error(f"Consolidated extraction error: {e}")
+        return StepExtractionResponse(success=False, data={}, error=str(e))
+
+
+@router.get("/token-usage")
+async def token_usage_endpoint():
+    """Return per-feature Groq LLM token usage (excludes Deepgram STT)."""
+    return {"success": True, **get_usage_summary()}
+
+
+@router.post("/token-usage/reset")
+async def token_usage_reset_endpoint():
+    reset_usage()
+    return {"success": True}

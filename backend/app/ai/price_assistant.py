@@ -3,6 +3,7 @@ import logging
 import re
 from typing import List, Optional
 
+from app.ai.token_tracker import record_groq_usage
 from app.core.config import settings
 from app.schemas.pricing import ComparableProduct, PriceSuggestionRequest, PriceSuggestionResponse
 
@@ -178,10 +179,8 @@ def _query_groq_comparables(req: PriceSuggestionRequest) -> List[ComparableProdu
     item_summary = ", ".join(query_parts) or "Handmade Indian handicraft product"
 
     prompt = (
-        f"Estimate accurate, realistic Indian online retail prices for 3 comparable products sold in India for: {item_summary}. "
-        "Base your prices on real listings from Indian stores like Amazon India, Flipkart, Jaypore, Itokri, Okhai, Craftsvilla, Amazon Karigar. "
-        "Output ONLY a JSON array with title, price (integer in INR), and source platform. Format: "
-        '[{"title": "Product Title", "price": 850, "source": "Store Name"}]'
+        f"3 realistic Indian retail prices (INR) for: {item_summary}. "
+        'JSON ONLY: {"items":[{"title":"","price":850,"source":"Amazon India"}]}'
     )
 
     candidate_models = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
@@ -189,21 +188,38 @@ def _query_groq_comparables(req: PriceSuggestionRequest) -> List[ComparableProdu
     for model_name in candidate_models:
         try:
             logger.info(f"Querying Groq model {model_name} for price research...")
-            chat = client.chat.completions.create(
-                model=model_name,
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=400,
-                timeout=8.0,
-            )
+            try:
+                chat = client.chat.completions.create(
+                    model=model_name,
+                    messages=[{"role": "user", "content": prompt}],
+                    max_tokens=220,
+                    response_format={"type": "json_object"},
+                    timeout=8.0,
+                )
+            except Exception:
+                chat = client.chat.completions.create(
+                    model=model_name,
+                    messages=[{"role": "user", "content": prompt}],
+                    max_tokens=220,
+                    timeout=8.0,
+                )
+            record_groq_usage("price_assistant", model_name, getattr(chat, "usage", None))
             raw_content = chat.choices[0].message.content or ""
             logger.info(f"Groq {model_name} responded ({len(raw_content)} chars)")
 
-            # Parse JSON
             raw_content = raw_content.strip()
-            match = re.search(r"\[\s*\{.*\}\s*\]", raw_content, re.DOTALL)
-            json_str = match.group(0) if match else raw_content
-
-            parsed_list = json.loads(json_str)
+            parsed_obj = None
+            try:
+                parsed_obj = json.loads(raw_content)
+            except Exception:
+                match = re.search(r"(\{.*\}|\[.*\])", raw_content, re.DOTALL)
+                if match:
+                    parsed_obj = json.loads(match.group(0))
+            parsed_list = (
+                parsed_obj.get("items", [])
+                if isinstance(parsed_obj, dict)
+                else (parsed_obj if isinstance(parsed_obj, list) else [])
+            )
             if isinstance(parsed_list, list) and len(parsed_list) > 0:
                 comparables = []
                 for item in parsed_list:

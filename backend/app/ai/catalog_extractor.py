@@ -5,6 +5,7 @@ from typing import Optional
 
 import httpx
 
+from app.ai.token_tracker import record_groq_usage
 from app.core.config import settings
 from app.schemas.catalog import ProductDetails
 
@@ -16,85 +17,21 @@ _client: Optional[httpx.Client] = None
 # LLM PROMPTS — Factual extraction only. No invention allowed.
 # ──────────────────────────────────────────────────────────────
 
-EXTRACTION_PROMPT_ALL = """You are a factual product data extractor for Indian artisans.
-Extract ONLY the facts explicitly stated or clearly implied by the artisan in the transcript below.
-
+EXTRACTION_PROMPT_ALL = """Extract factual Indian product details from transcript (Hindi/Hinglish/English -> English JSON).
 Transcript: "{transcript}"
+Rules: Extract ONLY stated facts; use null if omitted; no filler words ("premium","traditional","handcrafted") unless spoken.
+JSON keys: {{"product_name":null,"category":null,"material":null,"craft":null,"color":null,"size":null,"weight":null,"quantity":null,"production_capacity":null,"making_time":null,"making_process":null,"location":null,"price":null,"description":null,"craft_story":null,"artisan_intro":null}}"""
 
-IMPORTANT: The transcript may be in Hindi, Hinglish, or English. ALL output values MUST be in English.
-Translate Hindi/Hinglish terms to English naturally. Examples:
-- "bamboo ki tokri" → material: "Bamboo", product_name: "Bamboo Basket"
-- "mitti ke diye" → material: "Clay", product_name: "Clay Diya"
-- "brown colour hai" → color: "Brown"
-- "baarah inch" → size: "12 inch"
-
-STRICT RULES:
-- Extract ONLY what the artisan actually said.
-- Do NOT invent, assume, or embellish any information.
-- If the artisan did NOT mention something, set it to null.
-- Do NOT use words like "handcrafted", "handmade", "traditional", "premium", "ancient", "heritage" unless the artisan literally said those words.
-- Product name must be derived from the actual product described (e.g. "Bamboo Basket", "Clay Diya").
-- Category must be inferred from the actual product/material (e.g. Bamboo & Cane, Pottery & Ceramics).
-- description: MUST contain at least 2 factual sentences based ONLY on what was said. Do NOT add words like "premium", "traditional", "handcrafted" unless the artisan literally said them. Each sentence must be based on verified information.
-
-Output valid JSON ONLY with these exact keys:
-{{
-  "product_name": null,
-  "category": null,
-  "material": null,
-  "craft": null,
-  "color": null,
-  "size": null,
-  "weight": null,
-  "quantity": null,
-  "production_capacity": null,
-  "making_time": null,
-  "making_process": null,
-  "location": null,
-  "price": null,
-  "description": null,
-  "craft_story": null,
-  "artisan_intro": null
-}}"""
-
-EXTRACTION_PROMPT_STEP1 = """You are a product catalog assistant for Indian artisans.
-Build a COMPLETE product listing from the artisan's speech below. A product photo may also be attached.
-
+CONSOLIDATED_EXTRACTION_PROMPT = """Extract complete Indian product catalog JSON (English) from speech/image.
 Speech: "{transcript}"
+Type: {product_type} | Category hint: {category}
+Rules: Translate Hindi/Hinglish to English. Prefer speech facts; use photo only for missing visual details; never invent prices/brands.
+JSON keys: {{"product_name":"","category":"","brand":null,"material":"","craft":"","color":"","size":"","weight":"","description":"","quantity":null,"production_capacity":null,"making_time":null,"making_process":null,"min_order_quantity":null,"restocking_time":null,"craft_story":null,"location":null,"artisan_intro":null,"supplier_details":null}}"""
 
-IMPORTANT: The transcript may be in Hindi, Hinglish, or English. ALL output values MUST be in English.
-Translate Hindi/Hinglish naturally. Examples:
-- "bamboo ki tokri" → material: "Bamboo", product_name: "Bamboo Basket"
-- "mitti ke diye" → material: "Clay", product_name: "Clay Diya"
-- "baarah inch" → size: "12 inch"
-
-You MUST fill EVERY field with a real value — never null, empty, or "unknown".
-Use this priority for each field:
-1. What the artisan explicitly said in the speech.
-2. What you can observe in the product photo, if one is attached.
-3. A realistic, sensible value for an Indian handicraft product of this kind.
-
-FIELD RULES:
-- product_name: EXACTLY the product the artisan named, in natural English Title Case (e.g. they say "blue pottery vase" -> "Blue Pottery Vase", "bamboo ki tokri" -> "Bamboo Basket"). Never add "Handmade", "Craft", "Item" or "Product" to the name.
-- category: exactly one of: Bamboo & Cane, Pottery & Ceramics, Textiles & Handloom, Metal Craft, Woodwork, Jewelry & Accessories, Paintings & Art, Leather Craft, Stone Craft, Other Crafts.
-- material: main material (Bamboo, Clay, Terracotta, Brass, Copper, Wood, Cotton, Silk, Marble, Leather, ...). From speech first, else from the photo.
-- craft: making technique (Hand-painted, Hand-carved, Wheel-turned, Handloom woven, Hand-stitched, Block-printed, Lacquered, ...). Infer from the product type if not stated.
-- color: main colour(s) spoken or clearly visible in the photo (e.g. "Brown", "Blue and White", "Multicolour").
-- size: use what the artisan said (e.g. "12 inch", "Medium"). Otherwise estimate a realistic size for this product from the photo (e.g. "Approx. 20 inch").
-- weight: use what the artisan said. Otherwise give a realistic approximate weight for this product (e.g. "Approx. 350 g").
-- description: 2 to 3 SEO-friendly English sentences for buyers — start from the product name and naturally include material, craft, colour and size/use keywords (e.g. "home decor", "gifting"). Plain honest language; NEVER use filler like "premium", "luxury", "world-class", "exquisite".
-
-Output valid JSON ONLY with these exact keys:
-{{
-  "product_name": "",
-  "category": "",
-  "material": "",
-  "craft": "",
-  "color": "",
-  "size": "",
-  "weight": "",
-  "description": ""
-}}"""
+EXTRACTION_PROMPT_STEP1 = """Extract Indian product catalog Step 1 JSON in English from speech (and photo if attached).
+Speech: "{transcript}"
+Rules: Translate Hindi/Hinglish to English. Fill all keys from speech first, else photo, else realistic craft default. No filler words.
+JSON keys: {{"product_name":"","category":"","material":"","craft":"","color":"","size":"","weight":"","description":""}}"""
 
 EXTRACTION_PROMPT_STEP2 = """You are a factual data extractor for Indian artisans.
 Extract ONLY the quantity and production details that the artisan explicitly mentions.
@@ -207,6 +144,7 @@ def _call_groq_messages(
     messages: list,
     timeout: float = 8.0,
     max_tokens: int = 350,
+    feature: str = "catalog_extraction",
 ) -> Optional[dict]:
     """Primary LLM: Groq API (ultra-fast cloud LPU). Accepts plain text or multimodal messages."""
     if not settings.GROQ_API_KEY:
@@ -218,7 +156,6 @@ def _call_groq_messages(
         logger.warning("groq package not installed.")
         return None
 
-    # Try the configured model first, then known-good fallbacks.
     models: list = []
     for m in [settings.GROQ_MODEL, "qwen/qwen3.8-27b", "openai/gpt-oss-120b", "allam-2-7b"]:
         if m and not str(m).startswith("groq/") and m not in models:
@@ -229,12 +166,22 @@ def _call_groq_messages(
         try:
             logger.info(f"Calling Groq (model={model})...")
             groq_client = groq.Groq(api_key=settings.GROQ_API_KEY, timeout=timeout)
-            resp = groq_client.chat.completions.create(
-                model=model,
-                messages=messages,
-                temperature=0.1,
-                max_tokens=max_tokens,
-            )
+            try:
+                resp = groq_client.chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    temperature=0.1,
+                    max_tokens=max_tokens,
+                    response_format={"type": "json_object"},
+                )
+            except Exception:
+                resp = groq_client.chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    temperature=0.1,
+                    max_tokens=max_tokens,
+                )
+            record_groq_usage(feature, model, getattr(resp, "usage", None))
             raw_text = resp.choices[0].message.content or ""
             parsed = _safe_parse_json(raw_text)
             if parsed and isinstance(parsed, dict):
@@ -253,8 +200,8 @@ def _call_groq_messages(
     return None
 
 
-def _call_groq(prompt: str, timeout: float = 8.0) -> Optional[dict]:
-    return _call_groq_messages([{"role": "user", "content": prompt}], timeout=timeout)
+def _call_groq(prompt: str, timeout: float = 8.0, feature: str = "catalog_extraction") -> Optional[dict]:
+    return _call_groq_messages([{"role": "user", "content": prompt}], timeout=timeout, feature=feature)
 
 
 def _call_groq_vision(
@@ -262,6 +209,7 @@ def _call_groq_vision(
     image_bytes: bytes,
     image_mime: str = "image/jpeg",
     timeout: float = 15.0,
+    feature: str = "catalog_extraction_vision",
 ) -> Optional[dict]:
     """Multimodal extraction: transcript + product photo via Groq vision."""
     import base64
@@ -279,7 +227,7 @@ def _call_groq_vision(
             ],
         }
     ]
-    return _call_groq_messages(messages, timeout=timeout, max_tokens=500)
+    return _call_groq_messages(messages, timeout=timeout, max_tokens=420, feature=feature)
 
 
 def extract_with_llm(prompt: str) -> Optional[dict]:
@@ -805,8 +753,30 @@ def extract_step1_product_details(
     else:
         prompt = EXTRACTION_PROMPT_STEP1.format(transcript=transcript or "(no speech provided)")
 
+    # Regex facts from speech FIRST so we only invoke Vision when key fields are missing
+    fast = extract_fast(transcript).model_dump()
+    base = {k: _clean_null(v) for k, v in fast.items()}
+
+    needs_vision = (
+        image_bytes is not None
+        and 0 < len(image_bytes) <= 12 * 1024 * 1024
+        and (
+            not (transcript or "").strip()
+            or (
+                len((transcript or "").split()) < 4
+                and not base.get("product_name")
+                and not base.get("material")
+            )
+            or (
+                not base.get("product_name")
+                and not base.get("material")
+                and not base.get("color")
+            )
+        )
+    )
+
     llm_data = None
-    if image_bytes and 0 < len(image_bytes) <= 12 * 1024 * 1024:
+    if needs_vision:
         try:
             llm_data = _call_groq_vision(
                 prompt, image_bytes, image_mime or "image/jpeg"
@@ -815,10 +785,6 @@ def extract_step1_product_details(
             logger.warning(f"Vision extraction failed, falling back to text: {e}")
     if llm_data is None:
         llm_data = extract_with_llm(prompt)
-
-    # Regex facts from speech — numbers the LLM may drop
-    fast = extract_fast(transcript).model_dump()
-    base = {k: _clean_null(v) for k, v in fast.items()}
 
     if is_readymade:
         result = {
@@ -875,13 +841,16 @@ def extract_step2_quantity_details(
     base = {k: _clean_null(v) for k, v in fast.items()}
 
     if _is_readymade_type(product_type):
-        prompt = EXTRACTION_PROMPT_READYMADE_STEP2.format(transcript=transcript)
-        llm_data = extract_with_llm(prompt)
         out = {
             "quantity": _clean_null(base.get("quantity")),
             "min_order_quantity": None,
             "restocking_time": None,
         }
+        # Skip LLM call if local regex already captured quantity
+        if out["quantity"] is not None:
+            return out
+        prompt = EXTRACTION_PROMPT_READYMADE_STEP2.format(transcript=transcript)
+        llm_data = extract_with_llm(prompt)
         if llm_data:
             for k in ["quantity", "min_order_quantity", "restocking_time"]:
                 val = _clean_null(llm_data.get(k))
@@ -889,14 +858,15 @@ def extract_step2_quantity_details(
                     out[k] = val
         return out
 
-    prompt = EXTRACTION_PROMPT_STEP2.format(transcript=transcript)
-    llm_data = extract_with_llm(prompt)
-
-    if llm_data:
-        for k in ["quantity", "production_capacity", "making_time", "making_process"]:
-            llm_val = _clean_null(llm_data.get(k))
-            if llm_val is not None:
-                base[k] = llm_val
+    # Skip LLM call when local regex already extracted quantity or making_time
+    if base.get("quantity") is None and base.get("making_time") is None:
+        prompt = EXTRACTION_PROMPT_STEP2.format(transcript=transcript)
+        llm_data = extract_with_llm(prompt)
+        if llm_data:
+            for k in ["quantity", "production_capacity", "making_time", "making_process"]:
+                llm_val = _clean_null(llm_data.get(k))
+                if llm_val is not None:
+                    base[k] = llm_val
 
     # Never return empty fields (mobile shows "could not connect" on empty data)
     return {
@@ -905,6 +875,82 @@ def extract_step2_quantity_details(
         "making_time": _clean_null(base.get("making_time")) or "Depends on order size",
         "making_process": _clean_null(base.get("making_process")) or "Handmade process",
     }
+
+
+def extract_consolidated_product_details(
+    transcript: str,
+    image_bytes: Optional[bytes] = None,
+    image_mime: Optional[str] = None,
+    product_type: Optional[str] = None,
+    category: Optional[str] = None,
+) -> dict:
+    """
+    Consolidated single-call extraction for Step 1 + Step 2 + Step 3.
+    Uses local regex extraction first and invokes Vision only when key visual
+    fields cannot be obtained from voice/text.
+    """
+    fast = extract_fast(transcript).model_dump()
+    base = {k: _clean_null(v) for k, v in fast.items()}
+
+    needs_vision = (
+        image_bytes is not None
+        and 0 < len(image_bytes) <= 12 * 1024 * 1024
+        and (
+            not (transcript or "").strip()
+            or (
+                len((transcript or "").split()) < 4
+                and not base.get("product_name")
+                and not base.get("material")
+            )
+            or (
+                not base.get("product_name")
+                and not base.get("material")
+                and not base.get("color")
+            )
+        )
+    )
+
+    prompt = CONSOLIDATED_EXTRACTION_PROMPT.format(
+        transcript=(transcript or "(no speech provided)").strip(),
+        product_type=product_type or "Handmade",
+        category=category or "General",
+    )
+
+    llm_data = None
+    if needs_vision:
+        try:
+            llm_data = _call_groq_vision(
+                prompt, image_bytes, image_mime or "image/jpeg",
+                feature="consolidated_extraction_vision",
+            )
+        except Exception as e:
+            logger.warning(f"Consolidated vision failed, falling back to text: {e}")
+    if llm_data is None:
+        llm_data = _call_groq(prompt, feature="consolidated_extraction")
+
+    if llm_data:
+        for k, v in llm_data.items():
+            cleaned = _clean_null(v)
+            if cleaned is not None and (k not in ("size", "weight", "quantity") or base.get(k) is None):
+                base[k] = cleaned
+
+    step1 = _fill_step1_defaults(base, transcript)
+    step3 = _fill_step3_defaults(base, transcript)
+    merged = {
+        **step1,
+        "quantity": _clean_null(base.get("quantity")) or "As per order",
+        "production_capacity": _clean_null(base.get("production_capacity")) or "Made to order",
+        "making_time": _clean_null(base.get("making_time")) or "Depends on order size",
+        "making_process": _clean_null(base.get("making_process")) or "Handmade process",
+        "min_order_quantity": _clean_null(base.get("min_order_quantity")),
+        "restocking_time": _clean_null(base.get("restocking_time")),
+        "brand": _clean_null(base.get("brand")),
+        "supplier_details": _clean_null(base.get("supplier_details")),
+        **step3,
+    }
+    if category:
+        merged["category"] = category
+    return merged
 
 
 def extract_step3_story_details(

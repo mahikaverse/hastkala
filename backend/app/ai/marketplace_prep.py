@@ -1,6 +1,7 @@
 import json
 import re
 
+from app.ai.token_tracker import record_groq_usage
 from ..core.config import settings
 
 
@@ -117,12 +118,14 @@ async def prepare_listing(data: dict) -> dict | None:
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_prompt},
                     ],
-                    "temperature": 0.7,
-                    "max_tokens": 800,
+                    "temperature": 0.5,
+                    "max_tokens": 450,
+                    "response_format": {"type": "json_object"},
                 },
             )
             if resp.status_code == 200:
                 result = resp.json()
+                record_groq_usage("marketplace_prep", settings.GROQ_MODEL, result.get("usage"))
                 content = result["choices"][0]["message"]["content"].strip()
                 ai_data = _extract_json(content)
                 if ai_data:
