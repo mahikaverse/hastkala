@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -10,7 +11,9 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/models/product_background.dart';
 import '../../../core/services/api_config.dart';
+import '../../../core/services/image_composition_service.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/widgets/voice_mute_button.dart';
 
@@ -32,6 +35,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
   String? _errorMessage;
   String? _enhancedBase64;
   String? _transparentBase64;
+  Uint8List? _autoStudioBytes;
   String? _detectedCategory;
   String? _recommendedBackgroundId;
   String? _qualityWarning;
@@ -134,13 +138,43 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
         final responseBody = await response.stream.bytesToString();
         final data = jsonDecode(responseBody);
         if (data['success'] == true) {
+          final enhancedB64 = data['enhanced_image'] as String?;
+          final transparentB64 = data['transparent_image'] as String?;
+          final detCat = data['detected_category']?.toString();
+          final recBgId = data['recommended_background_id']?.toString();
+          final qWarn = data['quality_warning']?.toString();
+          final steps = List<String>.from(data['processing_steps'] ?? []);
+
+          // Automatic AI Mode: automatically harmonize cutout onto AI-recommended studio background
+          Uint8List? autoBytes;
+          if (transparentB64 != null && transparentB64.isNotEmpty) {
+            try {
+              final clean = transparentB64.contains(',')
+                  ? transparentB64.split(',').last
+                  : transparentB64;
+              final cutoutBytes = base64Decode(clean);
+              final recBg = _resolveRecommendedBackground(recBgId, detCat);
+              autoBytes = await ImageCompositionService().harmonizeScene(
+                subjectBytes: cutoutBytes,
+                background: recBg,
+                shadowIntensity: recBg.shadowIntensity,
+                outputSize: 1080,
+              );
+              if (autoBytes != null) {
+                steps.add('Auto studio background & lighting applied');
+              }
+            } catch (_) {}
+          }
+
+          if (!mounted) return;
           setState(() {
-            _enhancedBase64 = data['enhanced_image'];
-            _transparentBase64 = data['transparent_image'];
-            _detectedCategory = data['detected_category']?.toString();
-            _recommendedBackgroundId = data['recommended_background_id']?.toString();
-            _qualityWarning = data['quality_warning']?.toString();
-            _completedSteps = List<String>.from(data['processing_steps'] ?? []);
+            _enhancedBase64 = enhancedB64;
+            _transparentBase64 = transparentB64;
+            _autoStudioBytes = autoBytes;
+            _detectedCategory = detCat;
+            _recommendedBackgroundId = recBgId;
+            _qualityWarning = qWarn;
+            _completedSteps = steps;
             _showEnhanced = true;
             _showBackgrounds = false;
             _isProcessing = false;
@@ -172,6 +206,50 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
         setState(() => _currentStepIndex = i);
       }
     }
+  }
+
+  ProductBackground _resolveRecommendedBackground(String? recId, String? cat) {
+    if (recId != null && recId.isNotEmpty) {
+      final exact = ProductBackground.library.where((b) => b.id == recId);
+      if (exact.isNotEmpty) return exact.first;
+    }
+    final recs = ProductBackground.getRecommended(cat);
+    if (recs.isNotEmpty) return recs.first;
+    return ProductBackground.defaultBackground;
+  }
+
+  Future<void> _approveAutoStudioPhoto() async {
+    if (_hasNavigatedBack) return;
+    _ttsService.stop();
+    if (_autoStudioBytes != null && widget.imagePath != null) {
+      Uint8List? cutoutBytes;
+      if (_transparentBase64 != null && _transparentBase64!.isNotEmpty) {
+        final clean = _transparentBase64!.contains(',')
+            ? _transparentBase64!.split(',').last
+            : _transparentBase64!;
+        cutoutBytes = base64Decode(clean);
+      }
+      final recBg = _resolveRecommendedBackground(
+        _recommendedBackgroundId,
+        _detectedCategory,
+      );
+      final savedPath = await ImageCompositionService().compositeAndSave(
+        originalPath: widget.imagePath!,
+        transparentBytes: cutoutBytes,
+        preHarmonizedBytes: _autoStudioBytes,
+        background: recBg,
+        shadowIntensity: recBg.shadowIntensity,
+      );
+      if (!mounted || _hasNavigatedBack) return;
+      _hasNavigatedBack = true;
+      Navigator.pop(context, {
+        'primaryImagePath': savedPath,
+        'allImagePaths': [savedPath],
+        'useEnhanced': true,
+      });
+      return;
+    }
+    _useEnhancedPhoto();
   }
 
   Future<void> _openBackgroundStudio({bool autoHarmonize = false}) async {
@@ -367,6 +445,13 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
       return Image.memory(
         base64Decode(base64Image),
         fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => _buildPlaceholder(),
+      );
+    }
+    if (_showEnhanced && _autoStudioBytes != null) {
+      return Image.memory(
+        _autoStudioBytes!,
+        fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _buildPlaceholder(),
       );
     }
@@ -881,30 +966,30 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     late final VoidCallback tertiaryAction;
 
     if (_showBackgrounds) {
-      primaryLabel = 'Auto Studio Background';
-      primaryAction = () => _openBackgroundStudio(autoHarmonize: true);
-      secondaryLabel = 'Choose Background';
-      secondaryAction = () => _openBackgroundStudio(autoHarmonize: false);
-      tertiaryLabel = 'Enhance Again';
+      primaryLabel = 'Edit in Manual Studio';
+      primaryAction = () => _openBackgroundStudio(autoHarmonize: false);
+      secondaryLabel = 'Auto Studio Background';
+      secondaryAction = () => _openBackgroundStudio(autoHarmonize: true);
+      tertiaryLabel = 'Regenerate with AI';
       tertiaryAction = _enhanceImage;
-    } else if (_showEnhanced && hasEnhanced) {
-      primaryLabel = 'Auto Studio Background';
-      primaryAction = () => _openBackgroundStudio(autoHarmonize: true);
-      secondaryLabel = 'Choose Background';
+    } else if (_showEnhanced && (_autoStudioBytes != null || hasEnhanced)) {
+      primaryLabel = 'Approve & Continue';
+      primaryAction = _approveAutoStudioPhoto;
+      secondaryLabel = 'Manual Edit (Background & Lighting)';
       secondaryAction = () => _openBackgroundStudio(autoHarmonize: false);
-      tertiaryLabel = _qualityWarning != null ? 'Retake Photo' : 'Use White Background';
-      tertiaryAction = _qualityWarning != null ? _retakePhoto : _useEnhancedPhoto;
+      tertiaryLabel = _qualityWarning != null ? 'Retake Photo' : 'Regenerate with AI';
+      tertiaryAction = _qualityWarning != null ? _retakePhoto : _enhanceImage;
     } else if (hasEnhanced) {
       primaryLabel = 'Keep Original Photo';
       primaryAction = _keepOriginal;
-      secondaryLabel = 'Choose Background';
+      secondaryLabel = 'Manual Edit (Background & Lighting)';
       secondaryAction = () => _openBackgroundStudio(autoHarmonize: false);
-      tertiaryLabel = 'Enhance Again';
+      tertiaryLabel = 'Regenerate with AI';
       tertiaryAction = _enhanceImage;
     } else {
       primaryLabel = 'Keep Original Photo';
       primaryAction = _keepOriginal;
-      secondaryLabel = 'Choose Background';
+      secondaryLabel = 'Manual Edit (Background & Lighting)';
       secondaryAction = () => _openBackgroundStudio(autoHarmonize: false);
       tertiaryLabel = 'Retake Photo';
       tertiaryAction = _retakePhoto;
