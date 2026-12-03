@@ -523,9 +523,73 @@ class _AIProductBackgroundStudioScreenState
     } else if (action == 'enhance') {
       await _previewAIHarmonize();
     } else if (action == 'retake') {
-      Navigator.pop(context, {'retake': true});
+      await _retakeOrReplacePhoto();
     }
     // 'background' simply returns to the studio background selector
+  }
+
+  Future<void> _retakeOrReplacePhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Retake or Replace Photo',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.umbra,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0x1AB84E2F),
+                  child: Icon(Icons.camera_alt_rounded, color: AppColors.terracotta),
+                ),
+                title: const Text('Take Photo (Camera)', style: TextStyle(fontWeight: FontWeight.w600)),
+                onTap: () => Navigator.pop(ctx, ImageSource.camera),
+              ),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0x1A4A2518),
+                  child: Icon(Icons.photo_library_rounded, color: AppColors.brown),
+                ),
+                title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.w600)),
+                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    final xFile = await ImagePicker().pickImage(source: source, imageQuality: 95);
+    if (xFile == null || !mounted) return;
+
+    final currentBg = _activeItem.selectedBackground;
+    final replacement = StudioItem(
+      originalPath: xFile.path,
+      selectedBackground: currentBg,
+    );
+    setState(() {
+      if (_items.isEmpty) {
+        _items.add(replacement);
+        _currentIndex = 0;
+      } else {
+        _items[_currentIndex] = replacement;
+      }
+    });
+    await _processBackgroundRemoval(replacement);
   }
 
   Future<void> _saveAndApply() async {

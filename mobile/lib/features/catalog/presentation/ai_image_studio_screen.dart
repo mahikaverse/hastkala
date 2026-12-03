@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
@@ -33,6 +34,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
   bool _isProcessing = true;
   bool _hasError = false;
   String? _errorMessage;
+  String? _activeImagePath;
   String? _enhancedBase64;
   String? _transparentBase64;
   Uint8List? _autoStudioBytes;
@@ -68,7 +70,8 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _playGuidance();
     });
-    if (widget.imagePath != null) {
+    _activeImagePath = widget.imagePath;
+    if (_activeImagePath != null) {
       _enhanceImage();
     }
   }
@@ -89,7 +92,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
   }
 
   Future<void> _enhanceImage() async {
-    if (widget.imagePath == null) return;
+    if (_activeImagePath == null) return;
 
     setState(() {
       _isProcessing = true;
@@ -104,7 +107,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     final stopwatch = Stopwatch()..start();
 
     try {
-      final file = File(widget.imagePath!);
+      final file = File(_activeImagePath!);
       final bytes = await file.readAsBytes();
 
       http.StreamedResponse? response;
@@ -237,7 +240,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
   Future<void> _approveAutoStudioPhoto() async {
     if (_hasNavigatedBack) return;
     _ttsService.stop();
-    if (_autoStudioBytes != null && widget.imagePath != null) {
+    if (_autoStudioBytes != null && _activeImagePath != null) {
       Uint8List? cutoutBytes;
       if (_transparentBase64 != null && _transparentBase64!.isNotEmpty) {
         final clean = _transparentBase64!.contains(',')
@@ -260,7 +263,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
               _detectedCategory,
             );
       final savedPath = await ImageCompositionService().compositeAndSave(
-        originalPath: widget.imagePath!,
+        originalPath: _activeImagePath!,
         transparentBytes: cutoutBytes,
         preHarmonizedBytes: _autoStudioBytes,
         background: recBg,
@@ -284,7 +287,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
       context,
       AppRoutes.productBackgroundStudio,
       arguments: {
-        'initialImagePath': widget.imagePath,
+        'initialImagePath': _activeImagePath,
         'initialTransparentBase64': _transparentBase64,
         'productCategory': _detectedCategory,
         'recommendedBackgroundId': _recommendedBackgroundId,
@@ -299,11 +302,63 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     }
   }
 
-  void _retakePhoto() {
-    if (_hasNavigatedBack) return;
-    _hasNavigatedBack = true;
-    _ttsService.stop();
-    Navigator.pop(context, {'retake': true});
+  Future<void> _retakePhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Retake or Replace Photo',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.umbra,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0x1AB84E2F),
+                  child: Icon(Icons.camera_alt_rounded, color: AppColors.terracotta),
+                ),
+                title: const Text('Take Photo (Camera)', style: TextStyle(fontWeight: FontWeight.w600)),
+                onTap: () => Navigator.pop(ctx, ImageSource.camera),
+              ),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0x1A4A2518),
+                  child: Icon(Icons.photo_library_rounded, color: AppColors.brown),
+                ),
+                title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.w600)),
+                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    final xFile = await ImagePicker().pickImage(source: source, imageQuality: 95);
+    if (xFile == null || !mounted) return;
+
+    setState(() {
+      _activeImagePath = xFile.path;
+      _autoStudioBytes = null;
+      _autoSceneBgPath = null;
+      _enhancedBase64 = null;
+      _transparentBase64 = null;
+      _qualityWarning = null;
+    });
+    await _enhanceImage();
   }
 
   void _useEnhancedPhoto() {
@@ -311,7 +366,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     _hasNavigatedBack = true;
     _ttsService.stop();
     final useEnhanced = _enhancedBase64 != null;
-    final imagePath = useEnhanced ? _enhancedBase64! : widget.imagePath!;
+    final imagePath = useEnhanced ? _enhancedBase64! : _activeImagePath!;
     Navigator.pop(context, {'useEnhanced': useEnhanced, 'imagePath': imagePath});
   }
 
@@ -319,7 +374,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     if (_hasNavigatedBack) return;
     _hasNavigatedBack = true;
     _ttsService.stop();
-    Navigator.pop(context, {'useEnhanced': false, 'imagePath': widget.imagePath});
+    Navigator.pop(context, {'useEnhanced': false, 'imagePath': _activeImagePath});
   }
 
   @override
@@ -488,8 +543,8 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
         errorBuilder: (_, __, ___) => _buildPlaceholder(),
       );
     }
-    if (widget.imagePath != null) {
-      final path = widget.imagePath!;
+    if (_activeImagePath != null) {
+      final path = _activeImagePath!;
       if (path.startsWith('data:')) {
         return Image.memory(
           base64Decode(path.split(',').last),
