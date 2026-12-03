@@ -191,3 +191,31 @@ def test_generate_scene_endpoint_preserves_shoe_product():
     assert abs(int(center[0]) - 115) <= 6
     assert abs(int(center[1]) - 58) <= 6
     assert abs(int(center[2]) - 30) <= 6
+
+
+def test_remove_enclosed_background_holes_handbag_handle():
+    import cv2
+    from app.api.ai import _remove_enclosed_background_holes
+
+    # Simulate 400x400 photo: light studio background (235, 230, 225)
+    orig_rgb = np.full((400, 400, 3), (235, 230, 225), dtype=np.uint8)
+    alpha = np.zeros((400, 400), dtype=np.uint8)
+
+    # Handbag body (rich brown leather)
+    orig_rgb[190:340, 110:290] = (120, 62, 32)
+    alpha[190:340, 110:290] = 255
+
+    # Circular handle arc (outer radius 70, inner radius 48)
+    cv2.circle(orig_rgb, (200, 190), 70, (120, 62, 32), thickness=22)
+    cv2.circle(alpha, (200, 190), 70, 255, thickness=22)
+
+    # Simulate rembg failing to remove the enclosed background inside the handle
+    cv2.circle(alpha, (200, 190), 47, 255, thickness=-1)
+
+    refined = _remove_enclosed_background_holes(orig_rgb, alpha)
+
+    # Center of the enclosed handle loop must now be transparent (alpha == 0)
+    assert refined[155, 200] == 0
+    # Handle leather ring and handbag body must remain fully opaque
+    assert refined[122, 200] >= 200
+    assert refined[260, 200] == 255

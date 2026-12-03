@@ -136,10 +136,108 @@ def _refine_and_tight_crop_rgba(rgba_img: Image.Image, pad: int = 6) -> Image.Im
     return Image.fromarray(cleaned, mode="RGBA")
 
 
+def _remove_enclosed_background_holes(orig_rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """
+    Topology-aware enclosed background hole removal:
+    Detects internal background regions trapped inside handbag handles, circular loops,
+    rings, straps, and gaps between product parts by comparing enclosed low-gradient
+    regions against the external background's CIE LAB colour distribution while
+    verifying that the surrounding rim is distinct foreground (protects white/neutral products).
+    """
+    h, w = alpha.shape
+    if h < 16 or w < 16:
+        return alpha
+
+    lab = cv2.cvtColor(orig_rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+
+    # 1. Sample external background LAB colour distribution
+    ext_mask = alpha < 25
+    if int(ext_mask.sum()) < 50:
+        ext_mask = np.zeros((h, w), dtype=bool)
+        ext_mask[:4, :] = True
+        ext_mask[-4:, :] = True
+        ext_mask[:, :4] = True
+        ext_mask[:, -4:] = True
+
+    bg_samples = lab[ext_mask]
+    bg_median = np.median(bg_samples, axis=0)
+    bg_dists = np.linalg.norm(bg_samples - bg_median[None, :], axis=1)
+    bg_spread = float(np.clip(np.percentile(bg_dists, 90), 10.0, 28.0))
+
+    # 2. Compute perceptual distance to external background & edge gradient
+    dist_map = np.linalg.norm(lab - bg_median[None, None, :], axis=2)
+    gray = cv2.cvtColor(orig_rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+    grad_mag = np.sqrt(gx * gx + gy * gy)
+
+    # Filled outer product silhouette
+    fg_bin = (alpha >= 35).astype(np.uint8)
+    contours, _ = cv2.findContours(fg_bin, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return alpha
+    filled_hull = np.zeros((h, w), dtype=np.uint8)
+    cv2.drawContours(filled_hull, contours, -1, 1, thickness=cv2.FILLED)
+
+    # Candidate hole pixels inside the product silhouette that match external background
+    hole_thresh = max(18.0, bg_spread * 1.4)
+    candidates = (
+        (filled_hull > 0)
+        & (alpha >= 20)
+        & (dist_map <= hole_thresh)
+        & (grad_mag < 32.0)
+    ).astype(np.uint8)
+
+    num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(candidates, connectivity=8)
+    if num_labels <= 1:
+        return alpha
+
+    out_alpha = alpha.copy()
+    carved_mask = np.zeros((h, w), dtype=np.uint8)
+    min_hole_area = max(36, int(h * w * 0.0003))
+    ring_kernel = np.ones((11, 11), np.uint8)
+
+    for lbl in range(1, num_labels):
+        area = int(stats[lbl, cv2.CC_STAT_AREA])
+        if area < min_hole_area:
+            continue
+        x, y, bw, bh, _ = stats[lbl]
+        # Skip huge regions that cover >40% of image (likely whole white product)
+        if area > int(h * w * 0.40):
+            continue
+
+        comp = (labels == lbl).astype(np.uint8)
+        mean_hole_dist = float(dist_map[comp > 0].mean())
+        if mean_hole_dist > max(15.0, bg_spread * 1.15):
+            continue
+
+        # Verify surrounding 5px rim is genuinely distinct foreground (handle/strap/ring)
+        dil = cv2.dilate(comp, ring_kernel, iterations=1)
+        rim = (dil > 0) & (comp == 0) & (filled_hull > 0)
+        if int(rim.sum()) < 20:
+            continue
+        mean_rim_dist = float(dist_map[rim].mean())
+        mean_hole_alpha = float(alpha[comp > 0].mean())
+
+        # Carve out enclosed background if rim is distinct foreground OR rembg already dipped alpha
+        if mean_rim_dist > max(24.0, bg_spread * 1.75) or mean_hole_alpha < 230.0:
+            out_alpha[comp > 0] = 0
+            carved_mask[comp > 0] = 1
+
+    # Smooth 1px boundary around newly carved holes for clean anti-aliased inner handle edges
+    if int(carved_mask.sum()) > 0:
+        rim_band = cv2.dilate(carved_mask, np.ones((3, 3), np.uint8), iterations=1) - carved_mask
+        blurred = cv2.GaussianBlur(out_alpha.astype(np.float32), (3, 3), 0.7)
+        out_alpha = np.where(rim_band > 0, np.clip(blurred, 0, 255).astype(np.uint8), out_alpha)
+
+    return out_alpha
+
+
 def remove_background_from_pil(img: Image.Image) -> Image.Image:
     """
-    Run rembg background removal on a PIL Image with alpha matting and
-    post-segmentation cleanup + tight bounding-box cropping.
+    Run rembg background removal on a PIL Image with alpha matting,
+    topology-aware enclosed-hole removal (handles, loops, rings, gaps),
+    and tight bounding-box cropping.
     """
     t0 = time.time()
     logger.info("[BG REMOVE] Processing started")
@@ -148,6 +246,7 @@ def remove_background_from_pil(img: Image.Image) -> Image.Image:
     if img.mode not in ("RGB", "RGBA"):
         img = img.convert("RGB")
 
+    orig_rgb = np.array(img.convert("RGB"), dtype=np.uint8)
     img_bytes = pil_to_bytes(img, fmt="PNG")
     logger.info(f"[BG REMOVE] Image bytes to rembg: {len(img_bytes)}")
 
@@ -156,9 +255,9 @@ def remove_background_from_pil(img: Image.Image) -> Image.Image:
             img_bytes,
             session=session,
             alpha_matting=True,
-            alpha_matting_foreground_threshold=240,
-            alpha_matting_background_threshold=15,
-            alpha_matting_erode_size=8,
+            alpha_matting_foreground_threshold=245,
+            alpha_matting_background_threshold=25,
+            alpha_matting_erode_size=5,
         )
     except Exception:
         output_bytes = remove(img_bytes, session=session)
@@ -167,6 +266,14 @@ def remove_background_from_pil(img: Image.Image) -> Image.Image:
         raise ValueError("[BG REMOVE ERROR] rembg returned empty output")
 
     result = Image.open(io.BytesIO(output_bytes)).convert("RGBA")
+    res_arr = np.array(result, dtype=np.uint8)
+    if res_arr.shape[:2] == orig_rgb.shape[:2]:
+        refined_alpha = _remove_enclosed_background_holes(orig_rgb, res_arr[:, :, 3])
+        # Keep exact original RGB inside product while applying refined alpha
+        res_arr[:, :, :3] = orig_rgb
+        res_arr[:, :, 3] = refined_alpha
+        result = Image.fromarray(res_arr, mode="RGBA")
+
     result = _refine_and_tight_crop_rgba(result, pad=6)
     logger.info(f"[BG REMOVE] Cleaned size: {result.size}, completed in {time.time() - t0:.2f}s")
     return result
