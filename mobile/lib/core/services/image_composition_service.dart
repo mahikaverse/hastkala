@@ -72,9 +72,148 @@ class ImageCompositionService {
     };
   }
 
+  /// Builds a ColorFilter matrix for real-time studio relighting & warmth preview
+  static ColorFilter buildLightingColorFilter({
+    required double lightingIntensity,
+    required double warmth,
+    required ProductBackground background,
+    String lightingPreset = 'soft_studio',
+  }) {
+    double presetContrast = 1.04;
+    double presetWarmBias = 0.0;
+    if (lightingPreset == 'natural_daylight') {
+      presetContrast = 1.07;
+      presetWarmBias = -0.10;
+    } else if (lightingPreset == 'commercial') {
+      presetContrast = 1.10;
+      presetWarmBias = 0.02;
+    }
+
+    final effWarm = (warmth + presetWarmBias).clamp(-1.0, 1.0);
+    final li = lightingIntensity.clamp(0.5, 1.5);
+    final bgColor = background.colors.isNotEmpty ? background.colors.first : Colors.white;
+    final bgR = (bgColor.r * 255.0) / 255.0;
+    final bgG = (bgColor.g * 255.0) / 255.0;
+    final bgB = (bgColor.b * 255.0) / 255.0;
+    final avgBg = ((bgR + bgG + bgB) / 3.0).clamp(0.2, 1.0);
+
+    // Subtle 10% ambient white-balance pull toward scene + warmth + lighting intensity
+    final rGain = li * presetContrast * (1.0 + effWarm * 0.09) * (0.90 + 0.10 * (bgR / avgBg).clamp(0.88, 1.12));
+    final gGain = li * presetContrast * (0.90 + 0.10 * (bgG / avgBg).clamp(0.88, 1.12));
+    final bGain = li * presetContrast * (1.0 - effWarm * 0.09) * (0.90 + 0.10 * (bgB / avgBg).clamp(0.88, 1.12));
+    final bias = 128.0 * (1.0 - presetContrast);
+
+    return ColorFilter.matrix(<double>[
+      rGain, 0, 0, 0, bias,
+      0, gGain, 0, 0, bias,
+      0, 0, bGain, 0, bias,
+      0, 0, 0, 1, 0,
+    ]);
+  }
+
+  /// Calls backend AI Scene Harmonization (/api/ai/harmonize-scene) to blend
+  /// the product cutout realistically into the selected studio/custom background.
+  Future<Uint8List?> harmonizeScene({
+    required Uint8List subjectBytes,
+    required ProductBackground background,
+    double shadowIntensity = 0.75,
+    double lightingIntensity = 1.0,
+    double warmth = 0.0,
+    String lightingPreset = 'soft_studio',
+    bool enableReflection = false,
+    Offset position = Offset.zero,
+    double scale = 1.0,
+    double rotation = 0.0,
+    int outputSize = 1080,
+  }) async {
+    try {
+      String toHex(Color c) {
+        final argb = c.toARGB32();
+        return '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+      }
+
+      final topColor = background.colors.isNotEmpty ? toHex(background.colors.first) : '#EFE6DD';
+      final botColor = background.colors.length > 1 ? toHex(background.colors.last) : topColor;
+
+      for (final host in ApiConfig.candidateUrls) {
+        try {
+          final uri = Uri.parse('$host/api/ai/harmonize-scene');
+          final req = http.MultipartRequest('POST', uri);
+          req.files.add(http.MultipartFile.fromBytes(
+            'file',
+            subjectBytes,
+            filename: 'subject.png',
+            contentType: MediaType('image', 'png'),
+          ));
+          if (background.isCustomImage) {
+            final bgBytes = await File(background.customImagePath!).readAsBytes();
+            req.files.add(http.MultipartFile.fromBytes(
+              'bg_file',
+              bgBytes,
+              filename: 'bg.jpg',
+              contentType: MediaType('image', 'jpeg'),
+            ));
+          }
+          req.fields.addAll({
+            'bg_top_color': topColor,
+            'bg_bottom_color': botColor,
+            'shadow_intensity': shadowIntensity.toStringAsFixed(2),
+            'lighting_intensity': lightingIntensity.toStringAsFixed(2),
+            'warmth': warmth.toStringAsFixed(2),
+            'lighting_preset': lightingPreset,
+            'enable_reflection': enableReflection.toString(),
+            'scale': scale.toStringAsFixed(3),
+            'offset_x': position.dx.toStringAsFixed(2),
+            'offset_y': position.dy.toStringAsFixed(2),
+            'rotation': rotation.toStringAsFixed(4),
+            'output_size': outputSize.toString(),
+          });
+
+          final res = await req.send().timeout(const Duration(seconds: 20));
+          if (res.statusCode == 200) {
+            final body = await res.stream.bytesToString();
+            final data = jsonDecode(body) as Map<String, dynamic>;
+            if (data['success'] == true && data['harmonized_image'] != null) {
+              final raw = data['harmonized_image'].toString();
+              final b64 = raw.contains(',') ? raw.split(',').last : raw;
+              return base64Decode(b64);
+            }
+          }
+        } catch (_) {
+          continue;
+        }
+      }
+    } catch (e) {
+      debugPrint('[IMAGE COMPOSITION] Backend harmonize error: $e');
+    }
+    return null;
+  }
+
+  /// Loads saved studio project sidecar so user can reopen a saved image and
+  /// change its background without losing the original cutout.
+  Future<Map<String, dynamic>?> loadStudioProject(String imagePath) async {
+    try {
+      final sidecar = File('$imagePath.studio.json');
+      if (!await sidecar.exists()) return null;
+      final data = jsonDecode(await sidecar.readAsString()) as Map<String, dynamic>;
+      Uint8List? cutoutBytes;
+      final cutoutPath = data['cutoutPath']?.toString();
+      if (cutoutPath != null && cutoutPath.isNotEmpty) {
+        final f = File(cutoutPath);
+        if (await f.exists()) {
+          cutoutBytes = await f.readAsBytes();
+        }
+      }
+      data['cutoutBytes'] = cutoutBytes;
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Composites a transparent or original product image over the selected background
-  /// and saves the high-resolution result to a separate file.
-  /// Original image is preserved and never overwritten.
+  /// using AI scene harmonization (or controlled local relighting fallback) and
+  /// saves the high-resolution result + cutout sidecar.
   Future<String> compositeAndSave({
     required String originalPath,
     Uint8List? transparentBytes,
@@ -82,16 +221,79 @@ class ImageCompositionService {
     Offset position = Offset.zero,
     double scale = 1.0,
     double rotation = 0.0,
+    double? shadowIntensity,
+    double lightingIntensity = 1.0,
+    double warmth = 0.0,
+    String lightingPreset = 'soft_studio',
+    bool enableReflection = false,
     int outputWidth = 1080,
     int outputHeight = 1080,
   }) async {
     // If user chose plain original without edits, return original
-    if (background.isOriginal && position == Offset.zero && scale == 1.0 && rotation == 0.0) {
+    if (background.isOriginal &&
+        position == Offset.zero &&
+        scale == 1.0 &&
+        rotation == 0.0 &&
+        lightingIntensity == 1.0 &&
+        warmth == 0.0) {
       return originalPath;
     }
 
+    final effShadow = shadowIntensity ?? background.shadowIntensity;
+
     try {
-      // Decode product subject image
+      final dir = await getApplicationDocumentsDirectory();
+      final editDir = Directory('${dir.path}/product_studio_edits');
+      if (!await editDir.exists()) {
+        await editDir.create(recursive: true);
+      }
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+
+      // Persist lossless transparent cutout so user can reopen and re-edit anytime
+      String? savedCutoutPath;
+      if (transparentBytes != null && transparentBytes.isNotEmpty) {
+        final cutoutFile = File('${editDir.path}/cutout_$timestamp.png');
+        await cutoutFile.writeAsBytes(transparentBytes);
+        savedCutoutPath = cutoutFile.path;
+      }
+
+      // Try backend AI Scene Harmonization first when a scene background is selected
+      if (!background.isTransparent && !background.isOriginal && transparentBytes != null) {
+        final harmonizedBytes = await harmonizeScene(
+          subjectBytes: transparentBytes,
+          background: background,
+          shadowIntensity: effShadow,
+          lightingIntensity: lightingIntensity,
+          warmth: warmth,
+          lightingPreset: lightingPreset,
+          enableReflection: enableReflection,
+          position: position,
+          scale: scale,
+          rotation: rotation,
+          outputSize: outputWidth,
+        );
+        if (harmonizedBytes != null && harmonizedBytes.isNotEmpty) {
+          final savedFile = File('${editDir.path}/hastkala_studio_${timestamp}_${background.id}.jpg');
+          await savedFile.writeAsBytes(harmonizedBytes);
+          await _writeStudioSidecar(
+            savedPath: savedFile.path,
+            originalPath: originalPath,
+            cutoutPath: savedCutoutPath,
+            backgroundId: background.id,
+            shadowIntensity: effShadow,
+            lightingIntensity: lightingIntensity,
+            warmth: warmth,
+            lightingPreset: lightingPreset,
+            enableReflection: enableReflection,
+            scale: scale,
+            position: position,
+            rotation: rotation,
+          );
+          return savedFile.path;
+        }
+      }
+
+      // Controlled local compositing + ColorFilter relighting fallback
       final Uint8List subjectBytes = transparentBytes ?? await File(originalPath).readAsBytes();
       final codec = await ui.instantiateImageCodec(subjectBytes);
       final frame = await codec.getNextFrame();
@@ -111,7 +313,6 @@ class ImageCompositionService {
         final bgFrame = await bgCodec.getNextFrame();
         final ui.Image bgImg = bgFrame.image;
 
-        // Aspect-fill (BoxFit.cover)
         final srcAspect = bgImg.width / bgImg.height;
         final dstAspect = outputWidth / outputHeight;
         Rect srcRect;
@@ -128,37 +329,25 @@ class ImageCompositionService {
           Rect.fromLTWH(0, 0, outputWidth.toDouble(), outputHeight.toDouble()),
           Paint()..filterQuality = FilterQuality.high,
         );
-
-        if (background.shadowIntensity > 0) {
-          final shadowPainter = ProductContactShadowPainter(
-            intensity: background.shadowIntensity,
-            scale: scale,
-            offset: Offset(
-              position.dx * (outputWidth / 350.0),
-              position.dy * (outputHeight / 350.0),
-            ),
-          );
-          shadowPainter.paint(canvas, size);
-        }
       } else if (!background.isTransparent) {
         final bgPainter = ProductBackgroundPainter(background: background);
         bgPainter.paint(canvas, size);
-
-        // 2. Draw Realistic Ground Shadow
-        if (background.shadowIntensity > 0) {
-          final shadowPainter = ProductContactShadowPainter(
-            intensity: background.shadowIntensity,
-            scale: scale,
-            offset: Offset(
-              position.dx * (outputWidth / 350.0),
-              position.dy * (outputHeight / 350.0),
-            ),
-          );
-          shadowPainter.paint(canvas, size);
-        }
       }
 
-      // 3. Draw Product Subject on top
+      // 2. Draw Realistic Contact Shadow + Ambient Occlusion
+      if (!background.isTransparent && !background.isOriginal && effShadow > 0) {
+        final shadowPainter = ProductContactShadowPainter(
+          intensity: effShadow,
+          scale: scale,
+          offset: Offset(
+            position.dx * (outputWidth / 350.0),
+            position.dy * (outputHeight / 350.0),
+          ),
+        );
+        shadowPainter.paint(canvas, size);
+      }
+
+      // 3. Draw Product Subject with ColorFilter relighting & temperature matching
       final double targetMaxW = outputWidth * 0.75 * scale;
       final double targetMaxH = outputHeight * 0.75 * scale;
 
@@ -181,7 +370,17 @@ class ImageCompositionService {
       );
       final dstRect = Rect.fromLTWH(drawX, drawY, drawW, drawH);
 
-      final paint = Paint()..filterQuality = FilterQuality.high;
+      final paint = Paint()
+        ..filterQuality = FilterQuality.high
+        ..colorFilter = background.isOriginal
+            ? null
+            : buildLightingColorFilter(
+                lightingIntensity: lightingIntensity,
+                warmth: warmth,
+                background: background,
+                lightingPreset: lightingPreset,
+              );
+
       if (rotation != 0.0) {
         canvas.save();
         final center = dstRect.center;
@@ -194,25 +393,28 @@ class ImageCompositionService {
         canvas.drawImageRect(subjectImage, srcRect, dstRect, paint);
       }
 
-      // Finish picture & encode image
       final picture = recorder.endRecording();
       final finalImage = await picture.toImage(outputWidth, outputHeight);
-      final byteData = await finalImage.toByteData(
-        format: background.isTransparent ? ui.ImageByteFormat.png : ui.ImageByteFormat.png,
-      );
+      final byteData = await finalImage.toByteData(format: ui.ImageByteFormat.png);
 
       if (byteData != null) {
-        final dir = await getApplicationDocumentsDirectory();
-        final editDir = Directory('${dir.path}/product_studio_edits');
-        if (!await editDir.exists()) {
-          await editDir.create(recursive: true);
-        }
-
-        final timestamp = DateTime.now().millisecondsSinceEpoch;
         final extension = background.isTransparent ? 'png' : 'jpg';
-        final savedFile = File('${editDir.path}/rack_studio_${timestamp}_${background.id}.$extension');
+        final savedFile = File('${editDir.path}/hastkala_studio_${timestamp}_${background.id}.$extension');
         await savedFile.writeAsBytes(byteData.buffer.asUint8List());
-
+        await _writeStudioSidecar(
+          savedPath: savedFile.path,
+          originalPath: originalPath,
+          cutoutPath: savedCutoutPath,
+          backgroundId: background.id,
+          shadowIntensity: effShadow,
+          lightingIntensity: lightingIntensity,
+          warmth: warmth,
+          lightingPreset: lightingPreset,
+          enableReflection: enableReflection,
+          scale: scale,
+          position: position,
+          rotation: rotation,
+        );
         return savedFile.path;
       }
     } catch (e) {
@@ -220,5 +422,38 @@ class ImageCompositionService {
     }
 
     return originalPath;
+  }
+
+  Future<void> _writeStudioSidecar({
+    required String savedPath,
+    required String originalPath,
+    required String? cutoutPath,
+    required String backgroundId,
+    required double shadowIntensity,
+    required double lightingIntensity,
+    required double warmth,
+    required String lightingPreset,
+    required bool enableReflection,
+    required double scale,
+    required Offset position,
+    required double rotation,
+  }) async {
+    try {
+      final sidecar = File('$savedPath.studio.json');
+      await sidecar.writeAsString(jsonEncode({
+        'originalPath': originalPath,
+        'cutoutPath': cutoutPath,
+        'backgroundId': backgroundId,
+        'shadowIntensity': shadowIntensity,
+        'lightingIntensity': lightingIntensity,
+        'warmth': warmth,
+        'lightingPreset': lightingPreset,
+        'enableReflection': enableReflection,
+        'scale': scale,
+        'dx': position.dx,
+        'dy': position.dy,
+        'rotation': rotation,
+      }));
+    } catch (_) {}
   }
 }

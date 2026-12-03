@@ -25,7 +25,14 @@ class StudioItem {
   double? _rotation;
   double get rotation => _rotation ?? 0.0;
   set rotation(double value) => _rotation = value;
+  double shadowIntensity;
+  double lightingIntensity;
+  double warmth;
+  String lightingPreset;
+  bool enableReflection;
+  Uint8List? harmonizedPreviewBytes;
   bool isProcessing;
+  bool isHarmonizing;
 
   // History stack for Undo
   final List<_StudioStateSnapshot> history = [];
@@ -37,8 +44,16 @@ class StudioItem {
     this.position = Offset.zero,
     this.scale = 1.0,
     double rotation = 0.0,
+    double? shadowIntensity,
+    this.lightingIntensity = 1.0,
+    this.warmth = 0.0,
+    this.lightingPreset = 'soft_studio',
+    this.enableReflection = false,
+    this.harmonizedPreviewBytes,
     this.isProcessing = false,
-  }) : _rotation = rotation;
+    this.isHarmonizing = false,
+  })  : _rotation = rotation,
+        shadowIntensity = shadowIntensity ?? selectedBackground.shadowIntensity;
 
   void recordSnapshot() {
     history.add(_StudioStateSnapshot(
@@ -46,6 +61,11 @@ class StudioItem {
       position: position,
       scale: scale,
       rotation: rotation,
+      shadowIntensity: shadowIntensity,
+      lightingIntensity: lightingIntensity,
+      warmth: warmth,
+      lightingPreset: lightingPreset,
+      enableReflection: enableReflection,
     ));
     if (history.length > 20) {
       history.removeAt(0);
@@ -59,6 +79,12 @@ class StudioItem {
       position = snap.position;
       scale = snap.scale;
       rotation = snap.rotation;
+      shadowIntensity = snap.shadowIntensity;
+      lightingIntensity = snap.lightingIntensity;
+      warmth = snap.warmth;
+      lightingPreset = snap.lightingPreset;
+      enableReflection = snap.enableReflection;
+      harmonizedPreviewBytes = null;
       return true;
     }
     return false;
@@ -70,12 +96,22 @@ class _StudioStateSnapshot {
   final Offset position;
   final double scale;
   final double rotation;
+  final double shadowIntensity;
+  final double lightingIntensity;
+  final double warmth;
+  final String lightingPreset;
+  final bool enableReflection;
 
   _StudioStateSnapshot({
     required this.background,
     required this.position,
     required this.scale,
     required this.rotation,
+    required this.shadowIntensity,
+    required this.lightingIntensity,
+    required this.warmth,
+    required this.lightingPreset,
+    required this.enableReflection,
   });
 }
 
@@ -116,6 +152,7 @@ class _AIProductBackgroundStudioScreenState
   bool _showBeforeAfter = false;
   bool _isSaving = false;
   bool _showPositionControls = false;
+  bool _showLightingControls = false;
 
   @override
   void initState() {
@@ -141,16 +178,44 @@ class _AIProductBackgroundStudioScreenState
       } catch (_) {}
     }
 
+    // Check if reopening a previously saved studio image (preserves original cutout!)
+    final savedProject = await _compositionService.loadStudioProject(widget.initialImagePath);
+    String resolvedOriginalPath = widget.initialImagePath;
+    if (savedProject != null) {
+      if (savedProject['originalPath'] != null) {
+        resolvedOriginalPath = savedProject['originalPath'].toString();
+      }
+      if (savedProject['cutoutBytes'] is Uint8List) {
+        primaryTransparent = savedProject['cutoutBytes'] as Uint8List;
+      }
+    }
+
     // Pre-select recommended background for this category if available
     final recommendedList = ProductBackground.getRecommended(widget.productCategory);
-    final initialBg = recommendedList.isNotEmpty
+    ProductBackground initialBg = recommendedList.isNotEmpty
         ? recommendedList.first
         : ProductBackground.defaultBackground;
+    if (savedProject != null && savedProject['backgroundId'] != null) {
+      final savedId = savedProject['backgroundId'].toString();
+      final found = ProductBackground.library.where((b) => b.id == savedId);
+      if (found.isNotEmpty) initialBg = found.first;
+    }
 
     final primaryItem = StudioItem(
-      originalPath: widget.initialImagePath,
+      originalPath: resolvedOriginalPath,
       transparentBytes: primaryTransparent,
       selectedBackground: initialBg,
+      shadowIntensity: (savedProject?['shadowIntensity'] as num?)?.toDouble() ?? initialBg.shadowIntensity,
+      lightingIntensity: (savedProject?['lightingIntensity'] as num?)?.toDouble() ?? 1.0,
+      warmth: (savedProject?['warmth'] as num?)?.toDouble() ?? 0.0,
+      lightingPreset: savedProject?['lightingPreset']?.toString() ?? 'soft_studio',
+      enableReflection: savedProject?['enableReflection'] as bool? ?? false,
+      scale: (savedProject?['scale'] as num?)?.toDouble() ?? 1.0,
+      position: Offset(
+        (savedProject?['dx'] as num?)?.toDouble() ?? 0.0,
+        (savedProject?['dy'] as num?)?.toDouble() ?? 0.0,
+      ),
+      rotation: (savedProject?['rotation'] as num?)?.toDouble() ?? 0.0,
     );
     _items.add(primaryItem);
 
@@ -230,7 +295,54 @@ class _AIProductBackgroundStudioScreenState
     setState(() {
       _activeItem.recordSnapshot();
       _activeItem.selectedBackground = bg;
+      _activeItem.shadowIntensity = bg.shadowIntensity;
+      _activeItem.harmonizedPreviewBytes = null;
+      _activeItem.enableReflection = bg.id.contains('marble') ||
+          bg.id.contains('shoe') ||
+          bg.id.contains('commercial');
     });
+  }
+
+  Future<void> _previewAIHarmonize() async {
+    final item = _activeItem;
+    if (item.transparentBytes == null ||
+        item.selectedBackground.isOriginal ||
+        item.selectedBackground.isTransparent) {
+      AppNotification.showSuccess(
+        context,
+        'Select a studio/scene background with cutout ready to preview AI blend.',
+      );
+      return;
+    }
+    setState(() => item.isHarmonizing = true);
+    final bytes = await _compositionService.harmonizeScene(
+      subjectBytes: item.transparentBytes!,
+      background: item.selectedBackground,
+      shadowIntensity: item.shadowIntensity,
+      lightingIntensity: item.lightingIntensity,
+      warmth: item.warmth,
+      lightingPreset: item.lightingPreset,
+      enableReflection: item.enableReflection,
+      position: item.position,
+      scale: item.scale,
+      rotation: item.rotation,
+      outputSize: 900,
+    );
+    if (!mounted) return;
+    setState(() {
+      item.isHarmonizing = false;
+      if (bytes != null) {
+        item.harmonizedPreviewBytes = bytes;
+      }
+    });
+    if (bytes == null) {
+      AppNotification.showError(
+        context,
+        'AI server offline — live local relighting preview applied.',
+      );
+    } else {
+      AppNotification.showSuccess(context, 'AI scene lighting & shadows blended!');
+    }
   }
 
   void _applyToAllImages() {
@@ -267,6 +379,12 @@ class _AIProductBackgroundStudioScreenState
       _activeItem.position = Offset.zero;
       _activeItem.scale = 1.0;
       _activeItem.rotation = 0.0;
+      _activeItem.shadowIntensity = _activeItem.selectedBackground.shadowIntensity;
+      _activeItem.lightingIntensity = 1.0;
+      _activeItem.warmth = 0.0;
+      _activeItem.lightingPreset = 'soft_studio';
+      _activeItem.enableReflection = false;
+      _activeItem.harmonizedPreviewBytes = null;
     });
   }
 
@@ -357,6 +475,11 @@ class _AIProductBackgroundStudioScreenState
           position: item.position,
           scale: item.scale,
           rotation: item.rotation,
+          shadowIntensity: item.shadowIntensity,
+          lightingIntensity: item.lightingIntensity,
+          warmth: item.warmth,
+          lightingPreset: item.lightingPreset,
+          enableReflection: item.enableReflection,
         );
         editedPaths.add(savedPath);
       }
@@ -591,6 +714,12 @@ class _AIProductBackgroundStudioScreenState
           child: Stack(
             fit: StackFit.expand,
             children: [
+              if (item.harmonizedPreviewBytes != null)
+                Image.memory(
+                  item.harmonizedPreviewBytes!,
+                  fit: BoxFit.contain,
+                )
+              else ...[
               // 1. Background Layer
               if (item.selectedBackground.isCustomImage)
                 Image.file(
@@ -609,20 +738,22 @@ class _AIProductBackgroundStudioScreenState
 
               // 2. Realistic Ground Contact Shadow
               if (!item.selectedBackground.isTransparent &&
-                  !item.selectedBackground.isOriginal)
+                  !item.selectedBackground.isOriginal &&
+                  item.shadowIntensity > 0)
                 CustomPaint(
                   size: Size(canvasW, canvasH),
                   painter: ProductContactShadowPainter(
-                    intensity: item.selectedBackground.shadowIntensity,
+                    intensity: item.shadowIntensity,
                     scale: item.scale,
                     offset: item.position,
                   ),
                 ),
 
-              // 3. Interactive Product Subject Layer (Pan / Zoom Gesture)
+              // 3. Interactive Product Subject Layer (Pan / Zoom Gesture + Live Relighting)
               GestureDetector(
                 onScaleUpdate: (details) {
                   setState(() {
+                    item.harmonizedPreviewBytes = null;
                     item.position += details.focalPointDelta;
                     if (details.scale != 1.0) {
                       item.scale = (item.scale * details.scale).clamp(_minScale, _maxScale);
@@ -645,9 +776,17 @@ class _AIProductBackgroundStudioScreenState
                                 File(item.originalPath),
                                 fit: BoxFit.contain,
                               )
-                            : Image.memory(
-                                item.transparentBytes!,
-                                fit: BoxFit.contain,
+                            : ColorFiltered(
+                                colorFilter: ImageCompositionService.buildLightingColorFilter(
+                                  lightingIntensity: item.lightingIntensity,
+                                  warmth: item.warmth,
+                                  background: item.selectedBackground,
+                                  lightingPreset: item.lightingPreset,
+                                ),
+                                child: Image.memory(
+                                  item.transparentBytes!,
+                                  fit: BoxFit.contain,
+                                ),
                               ),
                       ),
                     ),
@@ -655,9 +794,10 @@ class _AIProductBackgroundStudioScreenState
                 ),
               ),
               ),
+              ],
 
-              // Loading overlay if AI background removal is in flight
-              if (item.isProcessing)
+              // Loading overlay if AI background removal or harmonization is in flight
+              if (item.isProcessing || item.isHarmonizing)
                 Container(
                   color: Colors.black.withValues(alpha: 0.4),
                   child: Center(
@@ -673,10 +813,10 @@ class _AIProductBackgroundStudioScreenState
                           ),
                         ],
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          SizedBox(
+                          const SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
@@ -684,10 +824,12 @@ class _AIProductBackgroundStudioScreenState
                               valueColor: AlwaysStoppedAnimation(AppColors.umbra),
                             ),
                           ),
-                          SizedBox(width: 12),
+                          const SizedBox(width: 12),
                           Text(
-                            'AI Removing Background...',
-                            style: TextStyle(
+                            item.isHarmonizing
+                                ? 'AI Blending Lighting & Shadows...'
+                                : 'AI Removing Background...',
+                            style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppColors.umbra,
@@ -775,6 +917,17 @@ class _AIProductBackgroundStudioScreenState
                 onPressed: () => setState(() => _showPositionControls = !_showPositionControls),
               ),
 
+              // Toggle Lighting & Shadow Controls
+              IconButton(
+                icon: Icon(
+                  Icons.tune_rounded,
+                  size: 18,
+                  color: _showLightingControls ? AppColors.terracotta : AppColors.umbra,
+                ),
+                tooltip: 'Lighting & Shadow',
+                onPressed: () => setState(() => _showLightingControls = !_showLightingControls),
+              ),
+
               // Fine Rotate -5° & +5° with live angle indicator
               IconButton(
                 icon: const Icon(Icons.rotate_left_rounded, size: 20, color: AppColors.umbra),
@@ -831,6 +984,105 @@ class _AIProductBackgroundStudioScreenState
                   _buildAlignPresetButton('Center', Offset.zero),
                   const SizedBox(width: 6),
                   _buildAlignPresetButton('Bottom', const Offset(0, 60)),
+                ],
+              ),
+            ),
+
+          // AI Lighting, Shadow, Warmth & Reflection Controls
+          if (_showLightingControls)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.frenchPorcelain,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.borderLight),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _buildLightingPresetChip('soft_studio', 'Soft Studio', item),
+                        const SizedBox(width: 6),
+                        _buildLightingPresetChip('natural_daylight', 'Natural Daylight', item),
+                        const SizedBox(width: 6),
+                        _buildLightingPresetChip('commercial', 'Commercial', item),
+                        const SizedBox(width: 8),
+                        FilterChip(
+                          label: const Text('Reflection', style: TextStyle(fontSize: 11)),
+                          selected: item.enableReflection,
+                          onSelected: (v) {
+                            setState(() {
+                              item.recordSnapshot();
+                              item.enableReflection = v;
+                              item.harmonizedPreviewBytes = null;
+                            });
+                          },
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  _buildStudioSliderRow(
+                    label: 'Shadow',
+                    value: item.shadowIntensity,
+                    min: 0.0,
+                    max: 1.5,
+                    onChanged: (v) => setState(() {
+                      item.shadowIntensity = v;
+                      item.harmonizedPreviewBytes = null;
+                    }),
+                  ),
+                  _buildStudioSliderRow(
+                    label: 'Lighting',
+                    value: item.lightingIntensity,
+                    min: 0.5,
+                    max: 1.5,
+                    onChanged: (v) => setState(() {
+                      item.lightingIntensity = v;
+                      item.harmonizedPreviewBytes = null;
+                    }),
+                  ),
+                  _buildStudioSliderRow(
+                    label: 'Warm/Cool',
+                    value: item.warmth,
+                    min: -1.0,
+                    max: 1.0,
+                    onChanged: (v) => setState(() {
+                      item.warmth = v;
+                      item.harmonizedPreviewBytes = null;
+                    }),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton.icon(
+                        onPressed: _resetTransform,
+                        icon: const Icon(Icons.restart_alt, size: 15),
+                        label: const Text('Reset', style: TextStyle(fontSize: 12)),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton.icon(
+                        onPressed: item.isHarmonizing ? null : _previewAIHarmonize,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.umbra,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(Icons.auto_awesome, size: 14),
+                        label: Text(
+                          item.harmonizedPreviewBytes != null ? 'Reapply AI Blend' : 'AI Blend Preview',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -1132,6 +1384,64 @@ class _AIProductBackgroundStudioScreenState
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildLightingPresetChip(String id, String label, StudioItem item) {
+    final selected = item.lightingPreset == id;
+    return ChoiceChip(
+      label: Text(label, style: const TextStyle(fontSize: 11)),
+      selected: selected,
+      onSelected: (_) {
+        setState(() {
+          item.recordSnapshot();
+          item.lightingPreset = id;
+          item.harmonizedPreviewBytes = null;
+        });
+      },
+      selectedColor: AppColors.umbra.withValues(alpha: 0.14),
+      visualDensity: VisualDensity.compact,
+    );
+  }
+
+  Widget _buildStudioSliderRow({
+    required String label,
+    required double value,
+    required double min,
+    required double max,
+    required ValueChanged<double> onChanged,
+  }) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 68,
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppColors.umbra,
+            ),
+          ),
+        ),
+        Expanded(
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 2.5,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+              activeTrackColor: AppColors.umbra,
+              inactiveTrackColor: AppColors.borderLight,
+              thumbColor: AppColors.umbra,
+            ),
+            child: Slider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
