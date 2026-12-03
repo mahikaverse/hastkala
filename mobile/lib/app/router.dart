@@ -181,6 +181,8 @@ class AppRouter {
         List<String>? additionalImages;
         String? transparentBase64;
         String? productCategory;
+        String? recommendedBackgroundId;
+        bool autoHarmonize = false;
         if (args is String) {
           initialPath = args;
         } else if (args is Map<String, dynamic>) {
@@ -188,6 +190,8 @@ class AppRouter {
           additionalImages = args['initialAdditionalImages'] as List<String>?;
           transparentBase64 = (args['initialTransparentBase64'] ?? args['transparentBase64']) as String?;
           productCategory = (args['productCategory'] ?? args['category']) as String?;
+          recommendedBackgroundId = args['recommendedBackgroundId'] as String?;
+          autoHarmonize = args['autoHarmonize'] == true;
         }
         return MaterialPageRoute(
           settings: settings,
@@ -196,6 +200,8 @@ class AppRouter {
             initialAdditionalImages: additionalImages,
             initialTransparentBase64: transparentBase64,
             productCategory: productCategory,
+            recommendedBackgroundId: recommendedBackgroundId,
+            autoHarmonize: autoHarmonize,
           ),
         );
       case AppRoutes.customCamera:

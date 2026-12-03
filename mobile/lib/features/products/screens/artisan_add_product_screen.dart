@@ -228,6 +228,13 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
     if (!mounted) return;
 
     if (result != null && result is Map<String, dynamic>) {
+      if (result['retake'] == true) {
+        setState(() {
+          _isProcessing = false;
+          _statusMessage = null;
+        });
+        return;
+      }
       final String? returnedPath =
           (result['primaryImagePath'] ?? result['imagePath']) as String?;
       final List<String>? allPaths = (result['allImagePaths'] as List<dynamic>?)

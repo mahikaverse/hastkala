@@ -61,3 +61,29 @@ def test_warm_vs_cool_adjustment():
     assert (warm[:, :, 0].mean() - warm[:, :, 2].mean()) > (
         cool[:, :, 0].mean() - cool[:, :, 2].mean()
     )
+
+
+def test_quality_assessment_and_enhancement():
+    from app.api.ai import assess_image_quality, enhance_photo_quality, detect_product_category
+
+    # Low-light noisy image should be flagged & enhanced cleanly
+    rng = np.random.default_rng(42)
+    dark_noisy = np.clip(rng.normal(45, 12, (240, 240, 3)), 0, 255).astype(np.uint8)
+    dark_img = Image.fromarray(dark_noisy, mode="RGB")
+    q = assess_image_quality(dark_img)
+    assert q["brightness"] < 80.0
+    enhanced, steps = enhance_photo_quality(dark_img, q)
+    assert enhanced.size == dark_img.size
+    assert any("Low-light" in s or "White balance" in s for s in steps)
+
+    # Completely flat/blurry image should trigger non-recoverable quality_warning
+    flat_img = Image.fromarray(np.full((120, 120, 3), 100, dtype=np.uint8), mode="RGB")
+    q_flat = assess_image_quality(flat_img)
+    assert q_flat["recoverable"] is False
+    assert q_flat["quality_warning"] is not None
+
+    # Product detection returns valid category & recommended background
+    shoe_cutout = _make_synthetic_product((40, 50, 65), size=300)
+    det = detect_product_category(shoe_cutout)
+    assert det["detected_category"]
+    assert det["recommended_background_id"]

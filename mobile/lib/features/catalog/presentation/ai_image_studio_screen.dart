@@ -32,6 +32,9 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
   String? _errorMessage;
   String? _enhancedBase64;
   String? _transparentBase64;
+  String? _detectedCategory;
+  String? _recommendedBackgroundId;
+  String? _qualityWarning;
   List<String> _completedSteps = [];
   int _currentStepIndex = 0;
   bool _hasNavigatedBack = false;
@@ -134,6 +137,9 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
           setState(() {
             _enhancedBase64 = data['enhanced_image'];
             _transparentBase64 = data['transparent_image'];
+            _detectedCategory = data['detected_category']?.toString();
+            _recommendedBackgroundId = data['recommended_background_id']?.toString();
+            _qualityWarning = data['quality_warning']?.toString();
             _completedSteps = List<String>.from(data['processing_steps'] ?? []);
             _showEnhanced = true;
             _showBackgrounds = false;
@@ -168,7 +174,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     }
   }
 
-  Future<void> _openBackgroundStudio() async {
+  Future<void> _openBackgroundStudio({bool autoHarmonize = false}) async {
     _ttsService.stop();
     final result = await Navigator.pushNamed(
       context,
@@ -176,6 +182,9 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
       arguments: {
         'initialImagePath': widget.imagePath,
         'initialTransparentBase64': _transparentBase64,
+        'productCategory': _detectedCategory,
+        'recommendedBackgroundId': _recommendedBackgroundId,
+        'autoHarmonize': autoHarmonize,
       },
     );
     if (result != null && mounted) {
@@ -184,6 +193,13 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
         Navigator.pop(context, result);
       }
     }
+  }
+
+  void _retakePhoto() {
+    if (_hasNavigatedBack) return;
+    _hasNavigatedBack = true;
+    _ttsService.stop();
+    Navigator.pop(context, {'retake': true});
   }
 
   void _useEnhancedPhoto() {
@@ -802,28 +818,56 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
   }
 
   Widget _buildSafetyNote() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.lg,
-        vertical: AppDimensions.md,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.mustardGold.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.shield_outlined, size: 16, color: AppColors.mustardGold),
-          const SizedBox(width: AppDimensions.sm),
-          Expanded(
-            child: Text(
-              'Your original photo is always kept safe.',
-              style: AppTextStyles.bodySmall.copyWith(color: AppColors.brown),
+    return Column(
+      children: [
+        if (_qualityWarning != null) ...[
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: AppDimensions.sm),
+            padding: const EdgeInsets.all(AppDimensions.md),
+            decoration: BoxDecoration(
+              color: AppColors.error.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+              border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.warning_amber_rounded, size: 18, color: AppColors.error),
+                const SizedBox(width: AppDimensions.sm),
+                Expanded(
+                  child: Text(
+                    _qualityWarning!,
+                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.error),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
-      ),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.lg,
+            vertical: AppDimensions.md,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.mustardGold.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.shield_outlined, size: 16, color: AppColors.mustardGold),
+              const SizedBox(width: AppDimensions.sm),
+              Expanded(
+                child: Text(
+                  'Your original photo is always kept safe.',
+                  style: AppTextStyles.bodySmall.copyWith(color: AppColors.brown),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -837,33 +881,33 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     late final VoidCallback tertiaryAction;
 
     if (_showBackgrounds) {
-      primaryLabel = 'Choose Product Background';
-      primaryAction = _openBackgroundStudio;
-      secondaryLabel = 'Keep Plain White Background';
-      secondaryAction = _useEnhancedPhoto;
-      tertiaryLabel = 'Keep Original Photo';
-      tertiaryAction = _keepOriginal;
+      primaryLabel = 'Auto Studio Background';
+      primaryAction = () => _openBackgroundStudio(autoHarmonize: true);
+      secondaryLabel = 'Choose Background';
+      secondaryAction = () => _openBackgroundStudio(autoHarmonize: false);
+      tertiaryLabel = 'Enhance Again';
+      tertiaryAction = _enhanceImage;
     } else if (_showEnhanced && hasEnhanced) {
-      primaryLabel = 'Use Enhanced Photo';
-      primaryAction = _useEnhancedPhoto;
-      secondaryLabel = 'Choose Product Background';
-      secondaryAction = _openBackgroundStudio;
-      tertiaryLabel = 'Keep Original Photo';
-      tertiaryAction = _keepOriginal;
+      primaryLabel = 'Auto Studio Background';
+      primaryAction = () => _openBackgroundStudio(autoHarmonize: true);
+      secondaryLabel = 'Choose Background';
+      secondaryAction = () => _openBackgroundStudio(autoHarmonize: false);
+      tertiaryLabel = _qualityWarning != null ? 'Retake Photo' : 'Use White Background';
+      tertiaryAction = _qualityWarning != null ? _retakePhoto : _useEnhancedPhoto;
     } else if (hasEnhanced) {
       primaryLabel = 'Keep Original Photo';
       primaryAction = _keepOriginal;
-      secondaryLabel = 'Choose Product Background';
-      secondaryAction = _openBackgroundStudio;
-      tertiaryLabel = 'Use Enhanced Photo';
-      tertiaryAction = _useEnhancedPhoto;
+      secondaryLabel = 'Choose Background';
+      secondaryAction = () => _openBackgroundStudio(autoHarmonize: false);
+      tertiaryLabel = 'Enhance Again';
+      tertiaryAction = _enhanceImage;
     } else {
       primaryLabel = 'Keep Original Photo';
       primaryAction = _keepOriginal;
-      secondaryLabel = 'Choose Product Background';
-      secondaryAction = _openBackgroundStudio;
-      tertiaryLabel = '';
-      tertiaryAction = _keepOriginal;
+      secondaryLabel = 'Choose Background';
+      secondaryAction = () => _openBackgroundStudio(autoHarmonize: false);
+      tertiaryLabel = 'Retake Photo';
+      tertiaryAction = _retakePhoto;
     }
 
     return Container(

@@ -114,6 +114,144 @@ def place_on_white(fg: Image.Image) -> Image.Image:
     return bg.convert("RGB")
 
 
+def assess_image_quality(img: Image.Image) -> dict:
+    """
+    Analyze image sharpness (Laplacian variance), brightness, and noise.
+    Flags severely blurry or pitch-dark images that cannot be reliably recovered.
+    """
+    arr = np.array(img.convert("RGB"))
+    gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
+    blur_score = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    brightness = float(gray.mean())
+    # Estimate high-frequency noise via median filter residual
+    med = cv2.medianBlur(gray, 3)
+    noise_score = float(np.abs(gray.astype(np.float32) - med.astype(np.float32)).mean())
+
+    warning = None
+    recoverable = True
+    if blur_score < 12.0:
+        warning = "Photo is too blurry to recover fine product details. Please retake a sharper photo."
+        recoverable = False
+    elif brightness < 18.0:
+        warning = "Photo is too dark to recover product colours accurately. Please retake in better light."
+        recoverable = False
+
+    return {
+        "blur_score": round(blur_score, 2),
+        "brightness": round(brightness, 2),
+        "noise_score": round(noise_score, 2),
+        "recoverable": recoverable,
+        "quality_warning": warning,
+    }
+
+
+def enhance_photo_quality(img: Image.Image, quality: Optional[dict] = None) -> tuple[Image.Image, list[str]]:
+    """
+    Automatic pre-segmentation image restoration:
+    1. Gray-World white balance / colour cast correction.
+    2. Noise reduction (fastNlMeansDenoisingColored) when noisy.
+    3. Low-light & exposure recovery via LAB CLAHE when dark or flat.
+    4. Controlled detail sharpening via gentle unsharp mask when soft.
+    Never invents or hallucinates missing product details.
+    """
+    steps: list[str] = []
+    q = quality or assess_image_quality(img)
+    arr = np.array(img.convert("RGB"), dtype=np.uint8)
+
+    # 1. Auto White Balance (subtle Gray-World chromatic adaptation)
+    f = arr.astype(np.float32)
+    channel_means = f.mean(axis=(0, 1)) + 1e-5
+    avg_gray = float(channel_means.mean())
+    wb_gains = np.clip(avg_gray / channel_means, 0.85, 1.18)
+    # Blend 55% corrected + 45% original to preserve natural warm/cool product hues
+    f_wb = np.clip(f * (0.45 + 0.55 * wb_gains[None, None, :]), 0, 255).astype(np.uint8)
+    steps.append("White balance & colour corrected")
+
+    # 2. Noise reduction when mobile sensor noise is detected
+    if q["noise_score"] > 5.5:
+        h_strength = min(8.0, max(3.5, q["noise_score"] * 0.6))
+        f_wb = cv2.fastNlMeansDenoisingColored(f_wb, None, h_strength, h_strength, 7, 21)
+        steps.append("Noise reduced")
+
+    # 3. Low-light / contrast recovery via LAB CLAHE
+    if q["brightness"] < 115.0 or q["brightness"] > 205.0:
+        lab = cv2.cvtColor(f_wb, cv2.COLOR_RGB2LAB)
+        l_ch, a_ch, b_ch = cv2.split(lab)
+        clip = 2.2 if q["brightness"] < 85.0 else 1.5
+        clahe = cv2.createCLAHE(clipLimit=clip, tileGridSize=(8, 8))
+        l_enhanced = clahe.apply(l_ch)
+        # Gentle gamma lift for very dark photos
+        if q["brightness"] < 80.0:
+            gamma = 0.82
+            lut = np.array([((i / 255.0) ** gamma) * 255 for i in range(256)], dtype=np.uint8)
+            l_enhanced = cv2.LUT(l_enhanced, lut)
+        lab_merged = cv2.merge((l_enhanced, a_ch, b_ch))
+        f_wb = cv2.cvtColor(lab_merged, cv2.COLOR_LAB2RGB)
+        steps.append("Low-light & exposure enhanced")
+    else:
+        steps.append("Brightness & contrast balanced")
+
+    # 4. Controlled sharpening when image is soft (avoid oversharpening)
+    if q["blur_score"] < 140.0:
+        blurred = cv2.GaussianBlur(f_wb, (0, 0), sigmaX=1.2)
+        f_wb = cv2.addWeighted(f_wb, 1.28, blurred, -0.28, 0)
+        steps.append("Details sharpened")
+
+    return Image.fromarray(f_wb, mode="RGB"), steps
+
+
+def detect_product_category(rgba_img: Image.Image) -> dict:
+    """
+    Lightweight visual product classification from isolated cutout geometry,
+    specular/metallic ratio, colour saturation, and aspect ratio.
+    Maps to Hastkala categories and recommends a matching studio background ID.
+    """
+    arr = np.array(rgba_img.convert("RGBA"))
+    alpha = arr[:, :, 3]
+    ys, xs = np.where(alpha > 40)
+    if len(ys) == 0:
+        return {
+            "detected_category": "handicrafts",
+            "confidence": 0.4,
+            "recommended_background_id": "minimal_beige_display_table",
+        }
+
+    y1, y2 = int(ys.min()), int(ys.max())
+    x1, x2 = int(xs.min()), int(xs.max())
+    w = max(1, x2 - x1)
+    h = max(1, y2 - y1)
+    aspect = w / h
+
+    fg_pixels = arr[ys, xs, :3].astype(np.float32)
+    hsv = cv2.cvtColor(fg_pixels.reshape(-1, 1, 3).astype(np.uint8), cv2.COLOR_RGB2HSV).reshape(-1, 3)
+    mean_sat = float(hsv[:, 1].mean())
+    mean_val = float(hsv[:, 2].mean())
+    high_spec_ratio = float((hsv[:, 2] > 215).mean())
+    fill_ratio = float(len(ys)) / float(w * h)
+
+    # Heuristic visual classification across target catalogue categories
+    if high_spec_ratio > 0.25 and fill_ratio < 0.48:
+        cat, bg = "jewellery", "premium_marble_studio"
+    elif aspect > 1.35 and fill_ratio < 0.65:
+        cat, bg = "footwear", "luxury_shoe_showcase"
+    elif mean_val < 95.0 and mean_sat < 65.0 and fill_ratio > 0.62:
+        cat, bg = "electronics", "modern_neutral_studio"
+    elif 0.55 <= aspect <= 0.85 and fill_ratio > 0.55 and mean_sat > 55.0:
+        cat, bg = "clothing", "luxury_nude_curtain_studio"
+    elif 0.85 <= aspect <= 1.25 and fill_ratio > 0.55 and mean_val > 140.0 and high_spec_ratio > 0.12:
+        cat, bg = "cosmetics", "minimal_beige_display_table"
+    elif 0.75 <= aspect <= 1.25 and fill_ratio > 0.52 and mean_sat >= 40.0:
+        cat, bg = "handbags", "luxury_nude_curtain_studio"
+    else:
+        cat, bg = "handicrafts", "minimal_beige_display_table"
+
+    return {
+        "detected_category": cat,
+        "confidence": 0.78,
+        "recommended_background_id": bg,
+    }
+
+
 def correct_lighting(img: Image.Image) -> Image.Image:
     enhancer = ImageEnhance.Brightness(img)
     img = enhancer.enhance(1.05)
@@ -212,13 +350,21 @@ async def enhance_image(file: UploadFile = File(...)):
     original_b64 = base64.b64encode(original_buf.getvalue()).decode("utf-8")
 
     steps = []
+    quality = assess_image_quality(img)
     bg_removed_rgba: Image.Image | None = None
 
-    # --- Background removal ---
+    # --- Step 1: Automatic Image Quality Enhancement BEFORE segmentation ---
+    img_pre_enhanced = img.convert("RGB")
     try:
-        bg_removed_rgba = remove_background_from_pil(img)
+        img_pre_enhanced, quality_steps = enhance_photo_quality(img, quality)
+        steps.extend(quality_steps)
+    except Exception as e:
+        logger.error(f"[BG REMOVE ERROR] Pre-enhancement failed: {e}")
+
+    # --- Step 2: Background removal on enhanced image ---
+    try:
+        bg_removed_rgba = remove_background_from_pil(img_pre_enhanced)
         steps.append("Background cleaned")
-        # Validate output
         if bg_removed_rgba.mode != "RGBA":
             bg_removed_rgba = bg_removed_rgba.convert("RGBA")
         alpha = bg_removed_rgba.split()[3]
@@ -228,22 +374,21 @@ async def enhance_image(file: UploadFile = File(...)):
             logger.warning("[BG REMOVE] Warning: alpha channel is all-zero (fully transparent)")
     except Exception as e:
         logger.error(f"[BG REMOVE ERROR] Background removal failed: {e}", exc_info=True)
-        # Continue without background removal rather than crashing the whole request
         bg_removed_rgba = None
+
+    # --- Step 3: AI Product Detection & Recommended Background ---
+    detection = detect_product_category(bg_removed_rgba) if bg_removed_rgba is not None else {
+        "detected_category": "handicrafts",
+        "confidence": 0.4,
+        "recommended_background_id": "minimal_beige_display_table",
+    }
+    steps.append(f"Detected: {detection['detected_category']}")
 
     # --- Composite onto white for the "enhanced" JPEG ---
     if bg_removed_rgba is not None:
         img_enhanced = place_on_white(bg_removed_rgba)
     else:
-        img_enhanced = img.convert("RGB")
-
-    # --- Lighting correction ---
-    try:
-        img_enhanced = correct_lighting(img_enhanced)
-        steps.append("Lighting improved")
-        logger.info("[BG REMOVE] Lighting improved")
-    except Exception as e:
-        logger.error(f"[BG REMOVE ERROR] Lighting correction failed: {e}")
+        img_enhanced = img_pre_enhanced
 
     # --- Smart crop ---
     try:
@@ -255,7 +400,7 @@ async def enhance_image(file: UploadFile = File(...)):
 
     # --- Encode enhanced JPEG (white background) ---
     enhanced_buf = io.BytesIO()
-    img_enhanced.save(enhanced_buf, format="JPEG", quality=90)
+    img_enhanced.save(enhanced_buf, format="JPEG", quality=92)
     enhanced_b64 = base64.b64encode(enhanced_buf.getvalue()).decode("utf-8")
     logger.info(f"[BG REMOVE] Enhanced JPEG bytes: {len(enhanced_buf.getvalue())}")
 
@@ -278,6 +423,10 @@ async def enhance_image(file: UploadFile = File(...)):
             f"data:image/png;base64,{transparent_b64}" if transparent_b64 else None
         ),
         "bg_removed": bg_removed_rgba is not None,
+        "detected_category": detection["detected_category"],
+        "recommended_background_id": detection["recommended_background_id"],
+        "quality_warning": quality.get("quality_warning"),
+        "recoverable": quality.get("recoverable", True),
         "processing_steps": steps,
     }
 

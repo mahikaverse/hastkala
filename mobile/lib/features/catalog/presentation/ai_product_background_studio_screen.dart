@@ -120,6 +120,8 @@ class AIProductBackgroundStudioScreen extends StatefulWidget {
   final List<String>? initialAdditionalImages;
   final String? initialTransparentBase64;
   final String? productCategory;
+  final String? recommendedBackgroundId;
+  final bool autoHarmonize;
 
   const AIProductBackgroundStudioScreen({
     super.key,
@@ -127,6 +129,8 @@ class AIProductBackgroundStudioScreen extends StatefulWidget {
     this.initialAdditionalImages,
     this.initialTransparentBase64,
     this.productCategory,
+    this.recommendedBackgroundId,
+    this.autoHarmonize = false,
   });
 
   @override
@@ -195,6 +199,12 @@ class _AIProductBackgroundStudioScreenState
     ProductBackground initialBg = recommendedList.isNotEmpty
         ? recommendedList.first
         : ProductBackground.defaultBackground;
+    if (widget.recommendedBackgroundId != null &&
+        widget.recommendedBackgroundId!.isNotEmpty) {
+      final recMatch = ProductBackground.library
+          .where((b) => b.id == widget.recommendedBackgroundId);
+      if (recMatch.isNotEmpty) initialBg = recMatch.first;
+    }
     if (savedProject != null && savedProject['backgroundId'] != null) {
       final savedId = savedProject['backgroundId'].toString();
       final found = ProductBackground.library.where((b) => b.id == savedId);
@@ -222,6 +232,11 @@ class _AIProductBackgroundStudioScreenState
     // If initial transparent wasn't provided, trigger background removal
     if (primaryTransparent == null) {
       _processBackgroundRemoval(primaryItem);
+    } else if (widget.autoHarmonize && mounted) {
+      // Automatically run AI scene harmonization when arriving via Auto Background
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _previewAIHarmonize();
+      });
     }
 
     // Add any initial additional images
@@ -460,7 +475,53 @@ class _AIProductBackgroundStudioScreenState
     });
   }
 
+  Future<void> _openFinalPreviewAndSave() async {
+    final item = _activeItem;
+    if (item.transparentBytes != null &&
+        item.harmonizedPreviewBytes == null &&
+        !item.selectedBackground.isOriginal &&
+        !item.selectedBackground.isTransparent) {
+      await _previewAIHarmonize();
+    }
+    if (!mounted) return;
+
+    final action = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _FinalPhotoPreviewScreen(
+          originalPath: item.originalPath,
+          previewBytes: item.harmonizedPreviewBytes,
+          transparentBytes: item.transparentBytes,
+          background: item.selectedBackground,
+          shadowIntensity: item.shadowIntensity,
+          lightingIntensity: item.lightingIntensity,
+          warmth: item.warmth,
+          lightingPreset: item.lightingPreset,
+          scale: item.scale,
+          position: item.position,
+          rotation: item.rotation,
+        ),
+      ),
+    );
+
+    if (!mounted || action == null) return;
+    if (action == 'approve') {
+      await _commitSaveAndContinue();
+    } else if (action == 'lighting') {
+      setState(() => _showLightingControls = true);
+    } else if (action == 'enhance') {
+      await _previewAIHarmonize();
+    } else if (action == 'retake') {
+      Navigator.pop(context, {'retake': true});
+    }
+    // 'background' simply returns to the studio background selector
+  }
+
   Future<void> _saveAndApply() async {
+    await _openFinalPreviewAndSave();
+  }
+
+  Future<void> _commitSaveAndContinue() async {
     setState(() => _isSaving = true);
 
     try {
@@ -1373,7 +1434,7 @@ class _AIProductBackgroundStudioScreenState
                       Icon(Icons.check_circle_outline_rounded, size: 18),
                       SizedBox(width: 8),
                       Text(
-                        'Apply Background & Save',
+                        'Preview Final Photo',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -1442,6 +1503,210 @@ class _AIProductBackgroundStudioScreenState
           ),
         ),
       ],
+    );
+  }
+}
+
+class _FinalPhotoPreviewScreen extends StatefulWidget {
+  final String originalPath;
+  final Uint8List? previewBytes;
+  final Uint8List? transparentBytes;
+  final ProductBackground background;
+  final double shadowIntensity;
+  final double lightingIntensity;
+  final double warmth;
+  final String lightingPreset;
+  final double scale;
+  final Offset position;
+  final double rotation;
+
+  const _FinalPhotoPreviewScreen({
+    required this.originalPath,
+    required this.previewBytes,
+    required this.transparentBytes,
+    required this.background,
+    required this.shadowIntensity,
+    required this.lightingIntensity,
+    required this.warmth,
+    required this.lightingPreset,
+    required this.scale,
+    required this.position,
+    required this.rotation,
+  });
+
+  @override
+  State<_FinalPhotoPreviewScreen> createState() =>
+      _FinalPhotoPreviewScreenState();
+}
+
+class _FinalPhotoPreviewScreenState extends State<_FinalPhotoPreviewScreen> {
+  bool _showOriginal = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.frenchPorcelain,
+      appBar: AppBar(
+        backgroundColor: AppColors.umbra,
+        foregroundColor: AppColors.frenchPorcelain,
+        title: const Text(
+          'Final Product Photo Preview',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: () => setState(() => _showOriginal = !_showOriginal),
+            icon: Icon(
+              _showOriginal ? Icons.auto_awesome : Icons.compare_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
+            label: Text(
+              _showOriginal ? 'Final' : 'Original',
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: _showOriginal
+                    ? Image.file(File(widget.originalPath), fit: BoxFit.contain)
+                    : (widget.previewBytes != null
+                        ? Image.memory(widget.previewBytes!, fit: BoxFit.contain)
+                        : Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              CustomPaint(
+                                painter: ProductBackgroundPainter(
+                                  background: widget.background,
+                                ),
+                              ),
+                              if (!widget.background.isTransparent &&
+                                  !widget.background.isOriginal &&
+                                  widget.shadowIntensity > 0)
+                                CustomPaint(
+                                  painter: ProductContactShadowPainter(
+                                    intensity: widget.shadowIntensity,
+                                    scale: widget.scale,
+                                    offset: widget.position,
+                                  ),
+                                ),
+                              Center(
+                                child: Transform.translate(
+                                  offset: widget.position,
+                                  child: Transform.rotate(
+                                    angle: widget.rotation,
+                                    child: Transform.scale(
+                                      scale: widget.scale,
+                                      child: FractionallySizedBox(
+                                        widthFactor: 0.75,
+                                        heightFactor: 0.75,
+                                        child: widget.transparentBytes != null &&
+                                                !widget.background.isOriginal
+                                            ? ColorFiltered(
+                                                colorFilter: ImageCompositionService
+                                                    .buildLightingColorFilter(
+                                                  lightingIntensity:
+                                                      widget.lightingIntensity,
+                                                  warmth: widget.warmth,
+                                                  background: widget.background,
+                                                  lightingPreset:
+                                                      widget.lightingPreset,
+                                                ),
+                                                child: Image.memory(
+                                                  widget.transparentBytes!,
+                                                  fit: BoxFit.contain,
+                                                ),
+                                              )
+                                            : Image.file(
+                                                File(widget.originalPath),
+                                                fit: BoxFit.contain,
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.pop(context, 'background'),
+                  icon: const Icon(Icons.wallpaper_rounded, size: 16),
+                  label: const Text('Change Background', style: TextStyle(fontSize: 12)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.pop(context, 'lighting'),
+                  icon: const Icon(Icons.tune_rounded, size: 16),
+                  label: const Text('Adjust Lighting', style: TextStyle(fontSize: 12)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.pop(context, 'enhance'),
+                  icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
+                  label: const Text('Enhance Again', style: TextStyle(fontSize: 12)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.pop(context, 'retake'),
+                  icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                  label: const Text('Retake / Replace', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+              child: SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: () => Navigator.pop(context, 'approve'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.umbra,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.check_circle_rounded, size: 20),
+                  label: const Text(
+                    'Approve & Continue',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
