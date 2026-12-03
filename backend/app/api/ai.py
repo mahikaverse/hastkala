@@ -254,31 +254,16 @@ def remove_background_from_pil(img: Image.Image) -> Image.Image:
     img_bytes = pil_to_bytes(img, fmt="PNG")
     logger.info(f"[BG REMOVE] Image bytes to rembg: {len(img_bytes)}")
 
-    # 1. Raw u2net segmentation (preserves low-confidence enclosed holes before matting)
+    # Single fast u2net pass (avoids pymatting Cholesky hangs & preserves enclosed handle holes)
     raw_bytes = remove(img_bytes, session=session, alpha_matting=False)
     if not raw_bytes:
         raise ValueError("[BG REMOVE ERROR] rembg returned empty output")
     raw_rgba = np.array(Image.open(io.BytesIO(raw_bytes)).convert("RGBA"), dtype=np.uint8)
     raw_alpha = raw_rgba[:, :, 3]
 
-    # 2. Optional alpha matting for smooth outer edges, keeping raw_alpha for enclosed holes
-    try:
-        matted_bytes = remove(
-            img_bytes,
-            session=session,
-            alpha_matting=True,
-            alpha_matting_foreground_threshold=245,
-            alpha_matting_background_threshold=25,
-            alpha_matting_erode_size=5,
-        )
-        matted_rgba = np.array(Image.open(io.BytesIO(matted_bytes)).convert("RGBA"), dtype=np.uint8)
-        matted_alpha = matted_rgba[:, :, 3]
-    except Exception:
-        matted_alpha = raw_alpha.copy()
-
-    if matted_alpha.shape[:2] == orig_rgb.shape[:2]:
+    if raw_alpha.shape[:2] == orig_rgb.shape[:2]:
         refined_alpha = _remove_enclosed_background_holes(
-            orig_rgb, matted_alpha, raw_alpha=raw_alpha
+            orig_rgb, raw_alpha, raw_alpha=raw_alpha
         )
         res_arr = np.dstack([orig_rgb, refined_alpha])
         result = Image.fromarray(res_arr, mode="RGBA")
