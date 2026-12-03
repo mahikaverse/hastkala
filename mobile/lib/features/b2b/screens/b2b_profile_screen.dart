@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/services/auth_service.dart';
@@ -236,6 +237,21 @@ class _B2BProfileScreenState extends State<B2BProfileScreen> {
               const SizedBox(height: 24),
 
               // ── Menu Items ──
+              _buildMenuItem(
+                Icons.storefront_outlined,
+                'Shop Retail Crafts',
+                () => Navigator.pushNamed(context, AppRoutes.productListing),
+              ),
+              _buildMenuItem(
+                Icons.shopping_cart_outlined,
+                'My Cart',
+                () => Navigator.pushNamed(context, AppRoutes.cart),
+              ),
+              _buildMenuItem(
+                Icons.local_shipping_outlined,
+                'Retail Orders & Arriving',
+                () => Navigator.pushNamed(context, AppRoutes.orderTracking),
+              ),
               _buildMenuItem(
                 Icons.bookmark_outline,
                 lang.t('b2bSavedArtisans'),

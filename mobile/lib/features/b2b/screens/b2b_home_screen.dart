@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/helpers/craft_image_helper.dart';
 import '../../../core/helpers/artisan_image_helper.dart';
@@ -156,7 +157,45 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () => Navigator.pushNamed(context, AppRoutes.orderTracking),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.brown.withValues(alpha: 0.1),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.receipt_long_outlined,
+                          color: AppColors.brown.withValues(alpha: 0.75),
+                          size: 21,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () => Navigator.pushNamed(context, AppRoutes.cart),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.brown.withValues(alpha: 0.1),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.shopping_cart_outlined,
+                          color: AppColors.terracotta,
+                          size: 21,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
                     // Profile avatar
                     Container(
                       width: 42,
@@ -294,6 +333,40 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                       _buildStatItem(Icons.category_outlined, '20+', lang.t('b2bStatCategories'), AppColors.oliveGreen),
                       _buildStatItem(Icons.location_on_outlined, '200+', lang.t('b2bStatClusters'), AppColors.mustardGold),
                       _buildStatItem(Icons.verified_outlined, 'Trusted by', lang.t('b2bStatBusinesses'), AppColors.brown),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            // ── Buyer Quick Features (Retail Shop, Cart, Arriving Orders) ──
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildBuyerQuickChip(
+                        icon: Icons.storefront_outlined,
+                        label: 'Shop Retail Crafts',
+                        color: AppColors.terracotta,
+                        onTap: () => Navigator.pushNamed(context, AppRoutes.productListing),
+                      ),
+                      const SizedBox(width: 8),
+                      _buildBuyerQuickChip(
+                        icon: Icons.shopping_cart_outlined,
+                        label: 'My Cart',
+                        color: AppColors.brown,
+                        onTap: () => Navigator.pushNamed(context, AppRoutes.cart),
+                      ),
+                      const SizedBox(width: 8),
+                      _buildBuyerQuickChip(
+                        icon: Icons.local_shipping_outlined,
+                        label: 'Orders & Arriving',
+                        color: AppColors.oliveGreen,
+                        onTap: () => Navigator.pushNamed(context, AppRoutes.orderTracking),
+                      ),
                     ],
                   ),
                 ),
@@ -658,6 +731,48 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                     Icon(Icons.chevron_right, size: 18, color: AppColors.terracotta),
                   ],
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBuyerQuickChip({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 17, color: color),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.charcoal,
               ),
             ),
           ],
