@@ -1671,22 +1671,37 @@ class _FinalPhotoPreviewScreenState extends State<_FinalPhotoPreviewScreen> {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: ActionChip(
-              onPressed: () => setState(() => _showOriginal = !_showOriginal),
-              backgroundColor: Colors.white.withValues(alpha: 0.14),
-              side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
-              avatar: Icon(
-                _showOriginal ? Icons.auto_awesome : Icons.compare_rounded,
-                color: Colors.white,
-                size: 16,
-              ),
-              label: Text(
-                _showOriginal ? 'Show Final' : 'Compare Original',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
+            padding: const EdgeInsets.only(right: 12),
+            child: Center(
+              child: InkWell(
+                onTap: () => setState(() => _showOriginal = !_showOriginal),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.45)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _showOriginal ? Icons.auto_awesome : Icons.compare_rounded,
+                        color: Colors.white,
+                        size: 15,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _showOriginal ? 'Show Final' : 'Compare Original',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1707,6 +1722,7 @@ class _FinalPhotoPreviewScreenState extends State<_FinalPhotoPreviewScreen> {
                       child: AspectRatio(
                         aspectRatio: 1.0,
                         child: Container(
+                          key: const ValueKey('final-photo-preview-card'),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(18),
@@ -1719,9 +1735,11 @@ class _FinalPhotoPreviewScreenState extends State<_FinalPhotoPreviewScreen> {
                               ),
                             ],
                           ),
+                          padding: const EdgeInsets.all(8),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(12),
                             child: Stack(
+                              key: const ValueKey('final-photo-preview-image'),
                               fit: StackFit.expand,
                               children: [
                                 if (_showOriginal)
@@ -1915,14 +1933,12 @@ class _FinalPhotoPreviewScreenState extends State<_FinalPhotoPreviewScreen> {
                           ),
                         ),
                         icon: const Icon(Icons.check_circle_rounded, size: 20),
-                        label: const Flexible(
-                          child: Text(
-                            'Approve & Continue',
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
+                        label: const Text(
+                          'Approve & Continue',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -1952,12 +1968,10 @@ class _FinalPhotoPreviewScreenState extends State<_FinalPhotoPreviewScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       icon: Icon(icon, size: 16),
-      label: Flexible(
-        child: Text(
-          label,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
+      label: Text(
+        label,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
       ),
     );
   }
