@@ -219,3 +219,31 @@ def test_remove_enclosed_background_holes_handbag_handle():
     # Handle leather ring and handbag body must remain fully opaque
     assert refined[122, 200] >= 200
     assert refined[260, 200] == 255
+
+
+def test_remove_enclosed_shadowed_hole_restored_from_raw_alpha():
+    import cv2
+    from app.api.ai import _remove_enclosed_background_holes
+
+    # Bright studio background outside (235, 230, 225)
+    orig_rgb = np.full((300, 300, 3), (235, 230, 225), dtype=np.uint8)
+    matted_alpha = np.zeros((300, 300), dtype=np.uint8)
+    raw_alpha = np.zeros((300, 300), dtype=np.uint8)
+
+    # Dark handbag + handle
+    orig_rgb[140:260, 80:220] = (90, 45, 25)
+    matted_alpha[140:260, 80:220] = 255
+    raw_alpha[140:260, 80:220] = 255
+    cv2.circle(orig_rgb, (150, 140), 50, (90, 45, 25), thickness=16)
+    cv2.circle(matted_alpha, (150, 140), 50, 255, thickness=16)
+    cv2.circle(raw_alpha, (150, 140), 50, 255, thickness=16)
+
+    # Inside handle: shadowed background (195, 190, 185) where alpha_matting filled 255
+    # while raw u2net had uncertainty ~110
+    cv2.circle(orig_rgb, (150, 140), 33, (195, 190, 185), thickness=-1)
+    cv2.circle(matted_alpha, (150, 140), 33, 255, thickness=-1)
+    cv2.circle(raw_alpha, (150, 140), 33, 110, thickness=-1)
+
+    refined = _remove_enclosed_background_holes(orig_rgb, matted_alpha, raw_alpha=raw_alpha)
+    assert refined[120, 150] == 0
+    assert refined[92, 150] >= 200
