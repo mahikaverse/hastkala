@@ -21,6 +21,9 @@ class _ProductListingScreenState extends State<ProductListingScreen> {
   int _selectedCategory = 0;
   String _selectedSort = 'Recommended';
   String _searchQuery = '';
+  double _maxPriceFilter = 10000;
+  bool _inStockOnly = false;
+  String _selectedSeller = 'All';
   final Set<int> _wishlist = {};
 
   final List<String> _categories = ['All', 'Pottery', 'Textiles', 'Woodwork', 'Jewellery', 'Home Decor'];
@@ -65,6 +68,13 @@ class _ProductListingScreenState extends State<ProductListingScreen> {
           p.description.toLowerCase().contains(q)).toList();
     }
 
+    list = list.where((p) {
+      if (p.price > _maxPriceFilter) return false;
+      if (_inStockOnly && p.stock <= 0) return false;
+      if (_selectedSeller != 'All' && p.artisan != _selectedSeller) return false;
+      return true;
+    }).toList();
+
     switch (_selectedSort) {
       case 'Price: Low to High':
         list = List.from(list)..sort((a, b) => a.price.compareTo(b.price));
@@ -96,7 +106,7 @@ class _ProductListingScreenState extends State<ProductListingScreen> {
                 onPressed: () => Navigator.pop(context),
               ),
         actions: [
-          IconButton(onPressed: () {}, icon: const Icon(Icons.tune, size: 20)),
+          IconButton(onPressed: _showFilterSheet, icon: const Icon(Icons.tune, size: 20)),
         ],
       ),
       body: Column(
@@ -106,6 +116,62 @@ class _ProductListingScreenState extends State<ProductListingScreen> {
           _buildSortBar(lang),
           Expanded(child: _buildProductGrid(lang)),
         ],
+      ),
+    );
+  }
+
+  void _showFilterSheet() {
+    final sellers = ['All', ...DataService().artisanProfiles.map((a) => a.name)];
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Filter Products', style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Text('Max Price: ₹${_maxPriceFilter.round()}', style: AppTextStyles.bodySmall),
+              Slider(
+                value: _maxPriceFilter,
+                min: 500,
+                max: 10000,
+                divisions: 19,
+                activeColor: AppColors.terracotta,
+                onChanged: (v) => setModalState(() => _maxPriceFilter = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('In-Stock Only'),
+                value: _inStockOnly,
+                activeTrackColor: AppColors.terracotta,
+                onChanged: (v) => setModalState(() => _inStockOnly = v),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: sellers.contains(_selectedSeller) ? _selectedSeller : 'All',
+                decoration: const InputDecoration(labelText: 'Seller / Artisan', border: OutlineInputBorder()),
+                items: sellers.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                onChanged: (v) => setModalState(() => _selectedSeller = v ?? 'All'),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    setState(() {});
+                    Navigator.pop(ctx);
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.terracotta, foregroundColor: Colors.white),
+                  child: const Text('Apply Filters'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

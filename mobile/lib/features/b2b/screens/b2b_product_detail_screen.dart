@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/helpers/craft_image_helper.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/models/models.dart';
+import '../../../core/services/data_service.dart';
 import '../../../core/models/marketplace_product.dart';
 import '../services/b2b_service.dart';
 import 'b2b_enquiry_form_screen.dart';
@@ -300,7 +303,58 @@ class _B2BProductDetailScreenState extends State<B2BProductDetailScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
+
+              // Add 1 pc to Retail Cart
+              GestureDetector(
+                onTap: () {
+                  DataService().addToCart(
+                    CartItem(
+                      productId: product.id,
+                      storeId: product.storeId.isNotEmpty ? product.storeId : 'st_1',
+                      artisanId: product.artisanId.isNotEmpty ? product.artisanId : 'ap_1',
+                      artisanName: 'Hastkala Artisan',
+                      storeName: 'Hastkala Store',
+                      productName: product.name,
+                      productImage: product.imageUrls.isNotEmpty ? product.imageUrls.first : '',
+                      price: product.effectivePrice,
+                      quantity: 1,
+                    ),
+                  );
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Row(
+                        children: [
+                          const Text('Added to Cart'),
+                          const Spacer(),
+                          GestureDetector(
+                            onTap: () {
+                              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                              Navigator.pushNamed(context, AppRoutes.cart);
+                            },
+                            child: Text('View Cart', style: TextStyle(color: AppColors.mustardGold, fontWeight: FontWeight.bold)),
+                          ),
+                        ],
+                      ),
+                      behavior: SnackBarBehavior.floating,
+                      backgroundColor: AppColors.charcoal,
+                    ),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.oliveGreen.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.add_shopping_cart_rounded,
+                    color: AppColors.oliveGreen,
+                    size: 22,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
 
               // Request bulk quote
               Expanded(

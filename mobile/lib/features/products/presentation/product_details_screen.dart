@@ -6,7 +6,9 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/models/models.dart';
 import '../../../core/models/product_model.dart';
+import '../../../core/services/data_service.dart';
 import '../../../core/widgets/adaptive_product_image.dart';
 import '../../../core/widgets/full_screen_image_viewer.dart';
 
@@ -1139,6 +1141,19 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   }
 
   void _addToCart() {
+    DataService().addToCart(
+      CartItem(
+        productId: 'p_${_product.id}',
+        storeId: 'st_1',
+        artisanId: 'ap_1',
+        artisanName: _product.artisan,
+        storeName: _product.artisan,
+        productName: _product.name,
+        productImage: _product.imageUrl,
+        price: _product.price.toDouble(),
+        quantity: _quantity,
+      ),
+    );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
@@ -1163,6 +1178,19 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   }
 
   void _buyNow() {
+    DataService().addToCart(
+      CartItem(
+        productId: 'p_${_product.id}',
+        storeId: 'st_1',
+        artisanId: 'ap_1',
+        artisanName: _product.artisan,
+        storeName: _product.artisan,
+        productName: _product.name,
+        productImage: _product.imageUrl,
+        price: _product.price.toDouble(),
+        quantity: _quantity,
+      ),
+    );
     Navigator.pushNamed(context, AppRoutes.checkout);
   }
 }

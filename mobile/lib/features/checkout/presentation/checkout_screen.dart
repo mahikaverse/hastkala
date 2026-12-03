@@ -5,7 +5,11 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
-import '../../../core/models/product_model.dart';
+import '../../../core/models/models.dart';
+import '../../../core/services/auth_service.dart';
+import '../../../core/services/data_service.dart';
+import '../../../core/widgets/adaptive_product_image.dart';
+import '../../orders/presentation/order_tracking_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
@@ -15,16 +19,138 @@ class CheckoutScreen extends StatefulWidget {
 }
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
+  final DataService _data = DataService();
   String _selectedPayment = 'UPI';
+  String _addressName = AuthService().userName == 'Artisan' ? 'Raju' : AuthService().userName;
+  String _addressLine = '123, Green Park, Near City Mall\nMumbai, Maharashtra - 400001';
+  String _addressPhone = '+91 98765 43210';
+  bool _placingOrder = false;
 
-  final List<_CheckoutItem> _items = [
-    _CheckoutItem(product: MockProducts.all[0], quantity: 1),
-    _CheckoutItem(product: MockProducts.all[1], quantity: 1),
-  ];
-
-  int get _subtotal => _items.fold(0, (sum, item) => sum + item.product.price * item.quantity);
-  int get _shipping => 100;
+  List<CartItem> get _items => _data.cart;
+  int get _subtotal => _data.cartSubtotal.round();
+  int get _shipping => _items.isEmpty || _subtotal >= 499 ? 0 : 100;
   int get _total => _subtotal + _shipping;
+
+  void _editAddress() {
+    final nameCtrl = TextEditingController(text: _addressName);
+    final lineCtrl = TextEditingController(text: _addressLine);
+    final phoneCtrl = TextEditingController(text: _addressPhone);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Delivery Address', style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            TextField(controller: lineCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Street, City, State & Pincode', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone Number', border: OutlineInputBorder())),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  setState(() {
+                    if (nameCtrl.text.trim().isNotEmpty) _addressName = nameCtrl.text.trim();
+                    if (lineCtrl.text.trim().isNotEmpty) _addressLine = lineCtrl.text.trim();
+                    if (phoneCtrl.text.trim().isNotEmpty) _addressPhone = phoneCtrl.text.trim();
+                  });
+                  Navigator.pop(ctx);
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.terracotta, foregroundColor: Colors.white),
+                child: const Text('Save Address'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _placeOrder() async {
+    if (_placingOrder || _items.isEmpty) return;
+    setState(() => _placingOrder = true);
+
+    final orderNum = 'HK${10000 + (DateTime.now().millisecondsSinceEpoch % 89999)}';
+    final now = DateTime.now();
+    final first = _items.first;
+    final order = MarketplaceOrder(
+      id: 'ord_${now.millisecondsSinceEpoch}',
+      orderNumber: orderNum,
+      buyerId: AuthService().userEmail ?? 'b_1',
+      storeId: first.storeId,
+      artisanId: first.artisanId,
+      items: _items
+          .map((c) => OrderItem(
+                id: 'oi_${c.productId}_${now.millisecondsSinceEpoch}',
+                productId: c.productId,
+                productName: c.productName,
+                price: c.effectivePrice,
+                quantity: c.quantity,
+              ))
+          .toList(),
+      subtotal: _subtotal.toDouble(),
+      shippingCost: _shipping.toDouble(),
+      total: _total.toDouble(),
+      status: OrderStatus.confirmed,
+      shippingAddress: '$_addressName, $_addressLine ($_addressPhone)',
+      paymentMethod: _selectedPayment,
+      isPaid: !_selectedPayment.toLowerCase().contains('cash'),
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    _data.createOrder(order);
+    _data.clearCart();
+
+    if (!mounted) return;
+    setState(() => _placingOrder = false);
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: AppColors.oliveGreen, size: 28),
+            const SizedBox(width: 8),
+            const Text('Order Confirmed!'),
+          ],
+        ),
+        content: Text(
+          'Order #${order.orderNumber} for ₹${order.total.toInt()} has been placed via $_selectedPayment.\n\nDelivery to: $_addressName',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.pushNamedAndRemoveUntil(context, AppRoutes.b2bHome, (route) => false);
+            },
+            child: const Text('Continue Shopping'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => OrderTrackingScreen(order: order)),
+              );
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.terracotta, foregroundColor: Colors.white),
+            child: const Text('Track Order'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,23 +166,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppDimensions.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildProgressIndicator(),
-            const SizedBox(height: AppDimensions.xxl),
-            _buildDeliveryAddress(),
-            const SizedBox(height: AppDimensions.xxl),
-            _buildPaymentMethod(),
-            const SizedBox(height: AppDimensions.xxl),
-            _buildOrderSummary(),
-            const SizedBox(height: AppDimensions.xxl),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _buildBottomButton(),
+      body: _items.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Your cart is empty.'),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Go Back'),
+                  ),
+                ],
+              ),
+            )
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(AppDimensions.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildProgressIndicator(),
+                  const SizedBox(height: AppDimensions.xxl),
+                  _buildDeliveryAddress(),
+                  const SizedBox(height: AppDimensions.xxl),
+                  _buildPaymentMethod(),
+                  const SizedBox(height: AppDimensions.xxl),
+                  _buildOrderSummary(),
+                  const SizedBox(height: AppDimensions.xxl),
+                ],
+              ),
+            ),
+      bottomNavigationBar: _items.isEmpty ? null : _buildBottomButton(),
     );
   }
 
@@ -139,16 +279,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Ananya Sharma', style: AppTextStyles.titleSmall),
+                    Text(_addressName, style: AppTextStyles.titleSmall),
                     const SizedBox(height: 2),
-                    Text('123, Green Park, Near City Mall\nMumbai, Maharashtra - 400001', style: AppTextStyles.bodySmall),
+                    Text(_addressLine, style: AppTextStyles.bodySmall),
                     const SizedBox(height: 2),
-                    Text('+91 98765 43210', style: AppTextStyles.bodySmall.copyWith(color: AppColors.terracotta)),
+                    Text(_addressPhone, style: AppTextStyles.bodySmall.copyWith(color: AppColors.terracotta)),
                   ],
                 ),
               ),
               TextButton(
-                onPressed: () {},
+                onPressed: _editAddress,
                 child: Text(lang.t('change'), style: AppTextStyles.labelMedium.copyWith(color: AppColors.terracotta)),
               ),
             ],
@@ -190,12 +330,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ),
         child: Row(
           children: [
-            Radio<String>(
-              value: option.title,
-              groupValue: _selectedPayment,
-              activeColor: AppColors.terracotta,
-              onChanged: (v) => setState(() => _selectedPayment = v!),
+            Icon(
+              isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+              color: isSelected ? AppColors.terracotta : AppColors.textSecondary,
+              size: 20,
             ),
+            const SizedBox(width: 10),
             Icon(option.icon, color: isSelected ? AppColors.terracotta : AppColors.textSecondary, size: 24),
             const SizedBox(width: AppDimensions.md),
             Expanded(
@@ -221,36 +361,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         Text(lang.t('orderSummary'), style: AppTextStyles.titleMedium),
         const SizedBox(height: AppDimensions.md),
         ..._items.map((item) => Padding(
-          padding: const EdgeInsets.only(bottom: AppDimensions.sm),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: Image.network(
-                  item.product.imageUrl,
-                  width: 40,
-                  height: 40,
-                  fit: BoxFit.cover,
-                  cacheWidth: 100,
-                  cacheHeight: 100,
-                  errorBuilder: (_, __, ___) => Container(
-                    width: 40,
-                    height: 40,
-                    color: AppColors.warmBeige,
-                    child: Icon(Icons.handyman_outlined, size: 20, color: AppColors.textSecondary.withValues(alpha: 0.4)),
+              padding: const EdgeInsets.only(bottom: AppDimensions.sm),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: AdaptiveProductImage(imageUrl: item.productImage, fit: BoxFit.cover),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: AppDimensions.sm),
+                  Expanded(child: Text('${item.productName} x${item.quantity}', style: AppTextStyles.bodyMedium)),
+                  Text('\u20B9${item.totalPrice.round()}', style: AppTextStyles.bodyMedium),
+                ],
               ),
-              const SizedBox(width: AppDimensions.sm),
-              Expanded(child: Text('${item.product.name} x${item.quantity}', style: AppTextStyles.bodyMedium)),
-              Text('\u20B9${item.product.price * item.quantity}', style: AppTextStyles.bodyMedium),
-            ],
-          ),
-        )),
+            )),
         const Divider(color: AppColors.divider, height: AppDimensions.xxl),
         _priceRow(lang.t('subtotal'), '\u20B9$_subtotal'),
         const SizedBox(height: AppDimensions.sm),
-        _priceRow(lang.t('shipping'), '\u20B9$_shipping'),
+        _priceRow(lang.t('shipping'), _shipping == 0 ? 'FREE' : '\u20B9$_shipping'),
         const Divider(color: AppColors.divider, height: AppDimensions.xxl),
         _priceRow(lang.t('total'), '\u20B9$_total', isBold: true),
       ],
@@ -268,31 +399,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _buildBottomButton() {
-    final lang = LanguageProvider.of(context);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(AppDimensions.lg),
         child: ElevatedButton(
-          onPressed: () {
-            Navigator.pushNamedAndRemoveUntil(context, AppRoutes.buyerHome, (route) => false);
-          },
+          onPressed: _placingOrder ? null : _placeOrder,
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.terracotta,
             foregroundColor: AppColors.cream,
             minimumSize: const Size(double.infinity, 52),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusMD)),
           ),
-          child: Text(lang.t('continueToPayment'), style: AppTextStyles.buttonLarge.copyWith(color: AppColors.cream)),
+          child: _placingOrder
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+              : Text('Place Order (\u20B9$_total)', style: AppTextStyles.buttonLarge.copyWith(color: AppColors.cream)),
         ),
       ),
     );
   }
-}
-
-class _CheckoutItem {
-  final Product product;
-  final int quantity;
-  const _CheckoutItem({required this.product, required this.quantity});
 }
 
 class _PaymentOption {

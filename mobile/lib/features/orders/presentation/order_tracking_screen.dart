@@ -5,6 +5,7 @@ import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/models.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../core/services/data_service.dart';
 import '../../../core/widgets/adaptive_product_image.dart';
 import '../../b2b/screens/b2b_enquiries_screen.dart';
@@ -342,13 +343,19 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     );
   }
 
-  Widget _buildSingleOrderDetail(BuildContext context, MarketplaceOrder order) {
+  Widget _buildSingleOrderDetail(BuildContext context, MarketplaceOrder initialOrder) {
     final lang = LanguageProvider.of(context);
+    final order = DataService().getOrder(initialOrder.id) ?? initialOrder;
     final firstItem = order.items.isNotEmpty ? order.items.first : null;
     final linkedProduct = firstItem != null ? DataService().getProduct(firstItem.productId) : null;
     final imageUrl = linkedProduct != null && linkedProduct.imageUrls.isNotEmpty
         ? linkedProduct.imageUrls.first
         : '';
+
+    final canCancel = order.status == OrderStatus.pending ||
+        order.status == OrderStatus.confirmed ||
+        order.status == OrderStatus.processing;
+    final canReturnOrReview = order.status == OrderStatus.delivered;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -366,9 +373,29 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('#${order.orderNumber}', style: AppTextStyles.headlineMedium),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('#${order.orderNumber}', style: AppTextStyles.headlineMedium),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.terracotta.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    order.status.name.toUpperCase(),
+                    style: const TextStyle(color: AppColors.terracotta, fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 4),
             Text('Placed on ${_formatDate(order.createdAt)}', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+            if ((order.shippingAddress ?? '').isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('Delivery: ${order.shippingAddress}', style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary)),
+            ],
             const SizedBox(height: AppDimensions.xxl),
             _buildTimeline(context, order),
             const SizedBox(height: AppDimensions.xxl),
@@ -406,6 +433,264 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                   ),
                   Text('₹${order.total.toInt()}', style: AppTextStyles.titleMedium.copyWith(color: AppColors.terracotta)),
                 ],
+              ),
+            ),
+            const SizedBox(height: AppDimensions.xl),
+            if (canReviewButton(canReturnOrReview)) ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => _showReviewSheet(order),
+                  icon: const Icon(Icons.star_outline_rounded, size: 18),
+                  label: const Text('Rate & Review Product'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.terracotta,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _showReturnSheet(order),
+                  icon: const Icon(Icons.assignment_return_outlined, size: 18),
+                  label: const Text('Request Return / Refund'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.brown,
+                    side: const BorderSide(color: AppColors.brown),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (canCancel) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _confirmCancelOrder(order),
+                  icon: const Icon(Icons.cancel_outlined, size: 18),
+                  label: const Text('Cancel Order'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.error,
+                    side: const BorderSide(color: AppColors.error),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _showSupportSheet(order),
+                icon: const Icon(Icons.support_agent_outlined, size: 18),
+                label: const Text('Raise Complaint / Support'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.charcoal,
+                  side: const BorderSide(color: AppColors.borderLight),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  bool canReviewButton(bool canReview) => canReview;
+
+  Future<void> _confirmCancelOrder(MarketplaceOrder order) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel Order?'),
+        content: Text('Are you sure you want to cancel order #${order.orderNumber}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Yes, Cancel', style: TextStyle(color: AppColors.error)),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      DataService().updateOrderStatus(order.id, OrderStatus.cancelled);
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Order cancelled successfully.')),
+        );
+      }
+    }
+  }
+
+  void _showReturnSheet(MarketplaceOrder order) {
+    String reason = 'Damaged / Defective item';
+    final reasons = ['Damaged / Defective item', 'Wrong item received', 'Quality not as expected', 'Changed my mind'];
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Request Return / Refund', style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              ...reasons.map((r) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      reason == r ? Icons.radio_button_checked : Icons.radio_button_off,
+                      color: AppColors.terracotta,
+                    ),
+                    title: Text(r),
+                    onTap: () => setModalState(() => reason = r),
+                  )),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    DataService().updateOrderStatus(order.id, OrderStatus.returned);
+                    Navigator.pop(ctx);
+                    if (mounted) {
+                      setState(() {});
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Return requested for #${order.orderNumber} ($reason).')),
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.terracotta, foregroundColor: Colors.white),
+                  child: const Text('Submit Return Request'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showReviewSheet(MarketplaceOrder order) {
+    int stars = 5;
+    final commentCtrl = TextEditingController();
+    final firstItem = order.items.isNotEmpty ? order.items.first : null;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Rate ${firstItem?.productName ?? "Product"}', style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              Row(
+                children: List.generate(5, (i) {
+                  final val = i + 1;
+                  return IconButton(
+                    onPressed: () => setModalState(() => stars = val),
+                    icon: Icon(
+                      val <= stars ? Icons.star_rounded : Icons.star_border_rounded,
+                      color: AppColors.mustardGold,
+                      size: 32,
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: commentCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText: 'Share your experience with craftsmanship & quality...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    DataService().addReview(
+                      Review(
+                        id: 'rev_${DateTime.now().millisecondsSinceEpoch}',
+                        buyerId: AuthService().userEmail ?? 'b_1',
+                        buyerName: AuthService().userName == 'Artisan' ? 'Raju' : AuthService().userName,
+                        storeId: order.storeId,
+                        productId: firstItem?.productId ?? 'p_1',
+                        rating: stars.toDouble(),
+                        comment: commentCtrl.text.trim().isNotEmpty ? commentCtrl.text.trim() : 'Great handcrafted quality!',
+                        createdAt: DateTime.now(),
+                      ),
+                    );
+                    Navigator.pop(ctx);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Thank you! Your review has been submitted.'), backgroundColor: AppColors.oliveGreen),
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.terracotta, foregroundColor: Colors.white),
+                  child: const Text('Submit Review'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showSupportSheet(MarketplaceOrder order) {
+    final ctrl = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Support / Complaint (#${order.orderNumber})', style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ctrl,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Describe your issue (delivery delay, item query, refund status)...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Support ticket raised for #${order.orderNumber}. Our team will contact you shortly.'),
+                        backgroundColor: AppColors.oliveGreen,
+                      ),
+                    );
+                  }
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.brown, foregroundColor: Colors.white),
+                child: const Text('Submit Ticket'),
               ),
             ),
           ],
