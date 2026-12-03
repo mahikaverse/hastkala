@@ -418,17 +418,9 @@ async def enhance_image(file: UploadFile = File(...)):
     quality = assess_image_quality(img)
     bg_removed_rgba: Image.Image | None = None
 
-    # --- Step 1: Automatic Image Quality Enhancement BEFORE segmentation ---
-    img_pre_enhanced = img.convert("RGB")
+    # --- Step 1: Background removal directly on original image (100% preserves original product colours) ---
     try:
-        img_pre_enhanced, quality_steps = enhance_photo_quality(img, quality)
-        steps.extend(quality_steps)
-    except Exception as e:
-        logger.error(f"[BG REMOVE ERROR] Pre-enhancement failed: {e}")
-
-    # --- Step 2: Background removal on enhanced image ---
-    try:
-        bg_removed_rgba = remove_background_from_pil(img_pre_enhanced)
+        bg_removed_rgba = remove_background_from_pil(img)
         steps.append("Background cleaned")
         if bg_removed_rgba.mode != "RGBA":
             bg_removed_rgba = bg_removed_rgba.convert("RGBA")
@@ -441,19 +433,19 @@ async def enhance_image(file: UploadFile = File(...)):
         logger.error(f"[BG REMOVE ERROR] Background removal failed: {e}", exc_info=True)
         bg_removed_rgba = None
 
-    # --- Step 3: AI Product Detection & Recommended Background ---
+    # --- Step 2: AI Product Detection & Recommended Background ---
     detection = detect_product_category(bg_removed_rgba) if bg_removed_rgba is not None else {
-        "detected_category": "handicrafts",
+        "detected_category": "other_products",
         "confidence": 0.4,
         "recommended_background_id": "minimal_beige_display_table",
     }
     steps.append(f"Detected: {detection['detected_category']}")
 
-    # --- Composite onto white for the "enhanced" JPEG ---
+    # --- Composite onto white for the "enhanced" JPEG (preserving original product colours) ---
     if bg_removed_rgba is not None:
         img_enhanced = place_on_white(bg_removed_rgba)
     else:
-        img_enhanced = img_pre_enhanced
+        img_enhanced = img.convert("RGB")
 
     # --- Smart crop ---
     try:
@@ -644,41 +636,16 @@ def harmonize_scene_pil(
     alpha_soft = cv2.GaussianBlur(alpha, (3, 3), 0.6)
     alpha = np.where(alpha > 0.92, alpha, alpha_soft)
 
-    # 3. Relighting & colour temperature matching (preserving product textures & logos)
-    # Lighting preset adjustments
-    preset = (lighting_preset or "soft_studio").lower()
-    contrast_gain = 1.04
-    cool_bias = 0.0
-    if preset == "natural_daylight":
-        contrast_gain = 1.07
-        cool_bias = -0.10
-    elif preset == "commercial":
-        contrast_gain = 1.10
-        cool_bias = 0.02
+    # 3. Preserve 100% original product colours by default; only apply
+    #    warmth/lighting adjustments when explicitly requested by user sliders.
+    if abs(warmth) > 1e-3:
+        eff_warmth = float(np.clip(warmth, -1.0, 1.0))
+        rgb[:, :, 0] *= (1.0 + eff_warmth * 0.08)  # Red
+        rgb[:, :, 2] *= (1.0 - eff_warmth * 0.08)  # Blue
 
-    # Subtle white balance harmony (5% so product never merges into background)
-    neutral = float(bg_mean.mean()) + 1e-5
-    wb_scale = np.clip(bg_mean / neutral, 0.92, 1.08)
-    ambient_blend = 0.05
-    rgb = rgb * ((1.0 - ambient_blend) + ambient_blend * wb_scale[None, None, :])
-
-    # Warm / Cool slider (-1.0 to +1.0)
-    eff_warmth = float(np.clip(warmth + cool_bias, -1.0, 1.0))
-    rgb[:, :, 0] *= (1.0 + eff_warmth * 0.08)  # Red
-    rgb[:, :, 2] *= (1.0 - eff_warmth * 0.08)  # Blue
-
-    # Directional studio key-light gradient (soft top-to-bottom falloff) + lighting intensity
-    sh, sw = rgb.shape[:2]
-    y_grad = np.linspace(1.04, 0.96, sh, dtype=np.float32)[:, None, None]
     li = float(np.clip(lighting_intensity, 0.5, 1.5))
-    rgb = rgb * (y_grad * li)
-
-    # Contrast around midtone 128
-    rgb = (rgb - 128.0) * contrast_gain + 128.0
-
-    # Subtle floor bounce light on bottom 10% of product (kept gentle to preserve separation)
-    bounce_y = np.clip((np.linspace(0.0, 1.0, sh, dtype=np.float32) - 0.90) / 0.10, 0.0, 1.0)[:, None, None]
-    rgb = rgb * (1.0 - bounce_y * 0.03) + floor_mean[None, None, :] * (bounce_y * 0.03)
+    if abs(li - 1.0) > 1e-3:
+        rgb = rgb * li
 
     harmonized_subj = np.dstack([
         np.clip(rgb, 0, 255).astype(np.uint8),

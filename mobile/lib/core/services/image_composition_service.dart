@@ -72,41 +72,33 @@ class ImageCompositionService {
     };
   }
 
-  /// Builds a ColorFilter matrix for real-time studio relighting & warmth preview
+  /// Builds a ColorFilter matrix for real-time studio relighting & warmth preview.
+  /// Preserves 100% original product colours by default (when sliders are neutral).
   static ColorFilter buildLightingColorFilter({
     required double lightingIntensity,
     required double warmth,
     required ProductBackground background,
     String lightingPreset = 'soft_studio',
   }) {
-    double presetContrast = 1.04;
-    double presetWarmBias = 0.0;
-    if (lightingPreset == 'natural_daylight') {
-      presetContrast = 1.07;
-      presetWarmBias = -0.10;
-    } else if (lightingPreset == 'commercial') {
-      presetContrast = 1.10;
-      presetWarmBias = 0.02;
+    final effWarm = warmth.clamp(-1.0, 1.0);
+    final li = lightingIntensity.clamp(0.5, 1.5);
+    if ((li - 1.0).abs() < 0.01 && effWarm.abs() < 0.01) {
+      return const ColorFilter.matrix(<double>[
+        1, 0, 0, 0, 0,
+        0, 1, 0, 0, 0,
+        0, 0, 1, 0, 0,
+        0, 0, 0, 1, 0,
+      ]);
     }
 
-    final effWarm = (warmth + presetWarmBias).clamp(-1.0, 1.0);
-    final li = lightingIntensity.clamp(0.5, 1.5);
-    final bgColor = background.colors.isNotEmpty ? background.colors.first : Colors.white;
-    final bgR = (bgColor.r * 255.0) / 255.0;
-    final bgG = (bgColor.g * 255.0) / 255.0;
-    final bgB = (bgColor.b * 255.0) / 255.0;
-    final avgBg = ((bgR + bgG + bgB) / 3.0).clamp(0.2, 1.0);
-
-    // Subtle 10% ambient white-balance pull toward scene + warmth + lighting intensity
-    final rGain = li * presetContrast * (1.0 + effWarm * 0.09) * (0.90 + 0.10 * (bgR / avgBg).clamp(0.88, 1.12));
-    final gGain = li * presetContrast * (0.90 + 0.10 * (bgG / avgBg).clamp(0.88, 1.12));
-    final bGain = li * presetContrast * (1.0 - effWarm * 0.09) * (0.90 + 0.10 * (bgB / avgBg).clamp(0.88, 1.12));
-    final bias = 128.0 * (1.0 - presetContrast);
+    final rGain = li * (1.0 + effWarm * 0.08);
+    final gGain = li;
+    final bGain = li * (1.0 - effWarm * 0.08);
 
     return ColorFilter.matrix(<double>[
-      rGain, 0, 0, 0, bias,
-      0, gGain, 0, 0, bias,
-      0, 0, bGain, 0, bias,
+      rGain, 0, 0, 0, 0,
+      0, gGain, 0, 0, 0,
+      0, 0, bGain, 0, 0,
       0, 0, 0, 1, 0,
     ]);
   }

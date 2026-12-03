@@ -133,3 +133,22 @@ def test_laptop_other_products_preservation():
     # Screen logo color (blue channel > red channel) must be preserved in center
     center_logo = out_arr[360:460, 440:640]
     assert center_logo[:, :, 2].mean() > center_logo[:, :, 0].mean()
+
+
+def test_original_product_color_preserved():
+    subj = _make_synthetic_product((185, 62, 41), size=400)
+    out = harmonize_scene_pil(
+        subject_rgba=subj,
+        bg_top_hex="#1E1E22",
+        bg_bottom_hex="#111113",
+        shadow_intensity=0.8,
+        lighting_intensity=1.0,
+        warmth=0.0,
+        output_size=1080,
+    )
+    arr = np.array(out)
+    # Center interior pixels of the product must retain exact original RGB (185, 62, 41)
+    center_pixel = arr[540, 540]
+    assert abs(int(center_pixel[0]) - 185) <= 3
+    assert abs(int(center_pixel[1]) - 62) <= 3
+    assert abs(int(center_pixel[2]) - 41) <= 3
