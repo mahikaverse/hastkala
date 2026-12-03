@@ -135,6 +135,15 @@ class ImageCompositionService {
       final topColor = background.colors.isNotEmpty ? toHex(background.colors.first) : '#EFE6DD';
       final botColor = background.colors.length > 1 ? toHex(background.colors.last) : topColor;
 
+      // Render the exact studio background (with all elements like curtains,
+      // marble, tables, arches, shelves, etc.) or read custom image bytes.
+      Uint8List? renderedBgBytes;
+      if (background.isCustomImage) {
+        renderedBgBytes = await File(background.customImagePath!).readAsBytes();
+      } else if (!background.isTransparent && !background.isOriginal) {
+        renderedBgBytes = await _renderBackgroundToPng(background, outputSize);
+      }
+
       for (final host in ApiConfig.candidateUrls) {
         try {
           final uri = Uri.parse('$host/api/ai/harmonize-scene');
@@ -145,13 +154,12 @@ class ImageCompositionService {
             filename: 'subject.png',
             contentType: MediaType('image', 'png'),
           ));
-          if (background.isCustomImage) {
-            final bgBytes = await File(background.customImagePath!).readAsBytes();
+          if (renderedBgBytes != null && renderedBgBytes.isNotEmpty) {
             req.files.add(http.MultipartFile.fromBytes(
               'bg_file',
-              bgBytes,
-              filename: 'bg.jpg',
-              contentType: MediaType('image', 'jpeg'),
+              renderedBgBytes,
+              filename: background.isCustomImage ? 'bg.jpg' : 'bg.png',
+              contentType: MediaType('image', background.isCustomImage ? 'jpeg' : 'png'),
             ));
           }
           req.fields.addAll({
@@ -187,6 +195,25 @@ class ImageCompositionService {
       debugPrint('[IMAGE COMPOSITION] Backend harmonize error: $e');
     }
     return null;
+  }
+
+  Future<Uint8List?> _renderBackgroundToPng(ProductBackground background, int sizePx) async {
+    try {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(
+        recorder,
+        Rect.fromLTWH(0, 0, sizePx.toDouble(), sizePx.toDouble()),
+      );
+      final bgPainter = ProductBackgroundPainter(background: background);
+      bgPainter.paint(canvas, Size(sizePx.toDouble(), sizePx.toDouble()));
+      final picture = recorder.endRecording();
+      final img = await picture.toImage(sizePx, sizePx);
+      final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+      return byteData?.buffer.asUint8List();
+    } catch (e) {
+      debugPrint('[IMAGE COMPOSITION] Render bg painter error: $e');
+      return null;
+    }
   }
 
   /// Loads saved studio project sidecar so user can reopen a saved image and
