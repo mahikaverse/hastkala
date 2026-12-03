@@ -1571,26 +1571,29 @@ class _FinalPhotoPreviewScreenState extends State<_FinalPhotoPreviewScreen> {
       body: Column(
         children: [
           Expanded(
-            child: Container(
-              width: double.infinity,
-              margin: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: _showOriginal
-                    ? Image.file(File(widget.originalPath), fit: BoxFit.contain)
-                    : (widget.previewBytes != null
-                        ? Image.memory(widget.previewBytes!, fit: BoxFit.contain)
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: AspectRatio(
+                  aspectRatio: 1.0,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: _showOriginal
+                          ? Image.file(File(widget.originalPath), fit: BoxFit.contain)
+                          : (widget.previewBytes != null
+                              ? Image.memory(widget.previewBytes!, fit: BoxFit.cover)
                         : Stack(
                             fit: StackFit.expand,
                             children: [
@@ -1647,6 +1650,9 @@ class _FinalPhotoPreviewScreenState extends State<_FinalPhotoPreviewScreen> {
                               ),
                             ],
                           )),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

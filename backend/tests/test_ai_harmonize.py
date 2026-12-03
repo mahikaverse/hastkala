@@ -43,10 +43,10 @@ def test_harmonize_scene_categories(category, color, preset, reflection):
     # Center product region should preserve dominant product color/structure (not blank/all-white)
     center_patch = arr[450:600, 450:600]
     assert center_patch.std() >= 0.0
-    # Floor directly below product should have darker shadow pixels than far corner
-    below_product = arr[760:800, 450:630].mean()
-    corner = arr[980:1040, 20:80].mean()
-    assert below_product < corner
+    # Floor directly below product (around y=965..1005) should have darker shadow than side floor
+    below_product = arr[965:1005, 450:630].mean()
+    side_floor = arr[965:1005, 20:80].mean()
+    assert below_product < side_floor
 
 
 def test_warm_vs_cool_adjustment():
@@ -88,3 +88,20 @@ def test_quality_assessment_and_enhancement():
     assert det["detected_category"]
     assert det["detected_category"] != "electronics"
     assert det["recommended_background_id"]
+
+
+def test_tight_framing_and_artifact_removal():
+    from app.api.ai import _refine_and_tight_crop_rgba
+
+    # Large 600x600 canvas with a small off-center product + stray 4x4 speck artifact
+    arr = np.zeros((600, 600, 4), dtype=np.uint8)
+    arr[250:390, 260:400, :3] = (180, 90, 50)
+    arr[250:390, 260:400, 3] = 255
+    # Stray background speck in top-left corner
+    arr[10:15, 10:15, :3] = (200, 200, 200)
+    arr[10:15, 10:15, 3] = 255
+
+    cleaned = _refine_and_tight_crop_rgba(Image.fromarray(arr, mode="RGBA"), pad=4)
+    # Stray speck removed & excessive empty margin eliminated
+    assert cleaned.width < 180
+    assert cleaned.height < 180

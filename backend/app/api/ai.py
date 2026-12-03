@@ -77,33 +77,98 @@ def pil_to_bytes(img: Image.Image, fmt: str = "PNG") -> bytes:
     return buf.getvalue()
 
 
+def _refine_and_tight_crop_rgba(rgba_img: Image.Image, pad: int = 6) -> Image.Image:
+    """
+    Post-segmentation mask refinement:
+    1. Clear faint semi-transparent background haze (alpha < 18).
+    2. Remove stray disconnected background text/marks/specks via connected components
+       while preserving multi-part products (e.g. pair of shoes, earrings).
+    3. Morphological cleanup + 2px interior RGB color-spill decontamination.
+    4. Tightly crop to non-transparent bounding box (+ small transparent padding)
+       to eliminate excessive empty margins.
+    """
+    if rgba_img.mode != "RGBA":
+        rgba_img = rgba_img.convert("RGBA")
+    arr = np.array(rgba_img, dtype=np.uint8)
+    rgb = arr[:, :, :3].astype(np.float32)
+    alpha = arr[:, :, 3].copy()
+
+    # 1. Remove faint background haze
+    alpha[alpha < 18] = 0
+
+    # 2. Connected components: keep main subject + any part >= 1.5% of largest component
+    binary = (alpha >= 25).astype(np.uint8)
+    num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(binary, connectivity=8)
+    if num_labels > 1:
+        areas = stats[1:, cv2.CC_STAT_AREA]
+        max_area = int(areas.max()) if len(areas) > 0 else 0
+        min_keep = max(32, int(max_area * 0.015))
+        keep_mask = np.zeros_like(binary)
+        for lbl in range(1, num_labels):
+            if stats[lbl, cv2.CC_STAT_AREA] >= min_keep:
+                keep_mask[labels == lbl] = 1
+        # Gentle 3x3 open removes stray 1px fringe pixels
+        keep_mask = cv2.morphologyEx(keep_mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        # Preserve soft alpha inside kept support
+        keep_dilated = cv2.dilate(keep_mask, np.ones((3, 3), np.uint8), iterations=1)
+        alpha = np.where(keep_dilated > 0, alpha, 0)
+
+    # 3. Color-spill decontamination on boundary pixels
+    a_f = alpha.astype(np.float32) / 255.0
+    interior = (a_f > 0.85).astype(np.uint8)
+    dilated_rgb = cv2.dilate(rgb * interior[:, :, None], np.ones((3, 3), np.uint8), iterations=2)
+    edge_band = ((a_f > 0.02) & (a_f < 0.85)).astype(np.float32)[:, :, None]
+    has_int = (dilated_rgb.sum(axis=2, keepdims=True) > 0).astype(np.float32)
+    rgb = rgb * (1.0 - edge_band * has_int * 0.70) + dilated_rgb * (edge_band * has_int * 0.70)
+
+    cleaned = np.dstack([np.clip(rgb, 0, 255).astype(np.uint8), alpha])
+
+    # 4. Tightly crop to non-transparent bbox
+    ys, xs = np.where(alpha > 15)
+    if len(ys) > 0:
+        h, w = alpha.shape
+        y1 = max(0, int(ys.min()) - pad)
+        y2 = min(h, int(ys.max()) + 1 + pad)
+        x1 = max(0, int(xs.min()) - pad)
+        x2 = min(w, int(xs.max()) + 1 + pad)
+        cleaned = cleaned[y1:y2, x1:x2]
+
+    return Image.fromarray(cleaned, mode="RGBA")
+
+
 def remove_background_from_pil(img: Image.Image) -> Image.Image:
     """
-    Run rembg background removal on a PIL Image.
-    Returns RGBA PIL Image with background removed.
-    Input image is converted to RGB first to normalise format.
+    Run rembg background removal on a PIL Image with alpha matting and
+    post-segmentation cleanup + tight bounding-box cropping.
     """
     t0 = time.time()
     logger.info("[BG REMOVE] Processing started")
     session = get_remove_session()
 
-    # Normalise to RGB before passing to rembg
     if img.mode not in ("RGB", "RGBA"):
         img = img.convert("RGB")
 
-    # Encode to PNG bytes for rembg (more reliable than JPEG for transparency)
     img_bytes = pil_to_bytes(img, fmt="PNG")
     logger.info(f"[BG REMOVE] Image bytes to rembg: {len(img_bytes)}")
 
-    output_bytes = remove(img_bytes, session=session)
-    logger.info(f"[BG REMOVE] Output bytes from rembg: {len(output_bytes)}")
+    try:
+        output_bytes = remove(
+            img_bytes,
+            session=session,
+            alpha_matting=True,
+            alpha_matting_foreground_threshold=240,
+            alpha_matting_background_threshold=15,
+            alpha_matting_erode_size=8,
+        )
+    except Exception:
+        output_bytes = remove(img_bytes, session=session)
 
     if not output_bytes:
         raise ValueError("[BG REMOVE ERROR] rembg returned empty output")
 
     result = Image.open(io.BytesIO(output_bytes)).convert("RGBA")
-    logger.info(f"[BG REMOVE] Output mode: {result.mode}, size: {result.size}")
-    logger.info(f"[BG REMOVE] Processing completed in {time.time() - t0:.2f}s")
+    result = _refine_and_tight_crop_rgba(result, pad=6)
+    logger.info(f"[BG REMOVE] Cleaned size: {result.size}, completed in {time.time() - t0:.2f}s")
     return result
 
 
@@ -535,8 +600,7 @@ def harmonize_scene_pil(
     while applying edge decontamination, relighting, colour temperature matching,
     contact shadows / ambient occlusion, and optional surface reflections.
     """
-    if subject_rgba.mode != "RGBA":
-        subject_rgba = subject_rgba.convert("RGBA")
+    subject_rgba = _refine_and_tight_crop_rgba(subject_rgba, pad=4)
 
     # 1. Prepare background canvas (output_size x output_size)
     if bg_image is not None:
@@ -622,8 +686,8 @@ def harmonize_scene_pil(
     ])
     subj_pil = Image.fromarray(harmonized_subj, mode="RGBA")
 
-    # 4. Transform subject onto output_size canvas
-    target_max = output_size * 0.75 * float(np.clip(scale, 0.35, 3.0))
+    # 4. Transform subject onto output_size canvas with consistent 80% framing
+    target_max = output_size * 0.80 * float(np.clip(scale, 0.35, 3.0))
     fit_scale = min(target_max / max(1, subj_pil.width), target_max / max(1, subj_pil.height))
     draw_w = max(1, int(round(subj_pil.width * fit_scale)))
     draw_h = max(1, int(round(subj_pil.height * fit_scale)))
@@ -632,10 +696,10 @@ def harmonize_scene_pil(
     if abs(rotation) > 1e-4:
         subj_resized = subj_resized.rotate(-np.degrees(rotation), resample=Image.BICUBIC, expand=True)
 
-    # Create full-canvas subject layer
+    # Create full-canvas subject layer (slightly above vertical center to leave room for ground shadow)
     canvas_subj = Image.new("RGBA", (output_size, output_size), (0, 0, 0, 0))
     paste_x = int(round((output_size - subj_resized.width) / 2.0 + offset_x * (output_size / 350.0)))
-    paste_y = int(round((output_size - subj_resized.height) / 2.0 + offset_y * (output_size / 350.0)))
+    paste_y = int(round((output_size - subj_resized.height) * 0.46 + offset_y * (output_size / 350.0)))
     canvas_subj.paste(subj_resized, (paste_x, paste_y), subj_resized)
 
     subj_canvas_arr = np.array(canvas_subj, dtype=np.uint8)
