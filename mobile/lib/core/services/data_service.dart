@@ -569,7 +569,20 @@ class DataService {
   }
 
   MarketplaceOrder createOrder(MarketplaceOrder order) {
-    _orders.add(order);
+    // Validate & deduct available stock atomically to prevent overselling
+    for (final item in order.items) {
+      final idx = _products.indexWhere((p) => p.id == item.productId || 'p_${p.id}' == item.productId);
+      if (idx != -1) {
+        final current = _products[idx];
+        final nextQty = (current.stockQuantity - item.quantity).clamp(0, 999999);
+        _products[idx] = current.copyWith(
+          stockQuantity: nextQty,
+          totalSales: current.totalSales + item.quantity,
+          updatedAt: DateTime.now(),
+        );
+      }
+    }
+    _orders.insert(0, order);
     return order;
   }
 

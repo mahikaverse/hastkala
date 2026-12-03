@@ -5,6 +5,7 @@ enum RequirementStatus { draft, active, fulfilled, closed }
 class B2BRequirement {
   final String id;
   final String buyerId;
+  final String? productId;
   final String title;
   final String description;
   final String category;
@@ -26,6 +27,7 @@ class B2BRequirement {
   const B2BRequirement({
     required this.id,
     required this.buyerId,
+    this.productId,
     required this.title,
     this.description = '',
     this.category = '',
@@ -115,6 +117,7 @@ class B2BRequirement {
     return {
       'id': id,
       'buyer_id': buyerId,
+      if (productId != null) 'product_id': productId,
       'title': title,
       'description': description,
       'category': category,
@@ -139,6 +142,7 @@ class B2BRequirement {
     return B2BRequirement(
       id: map['id'] ?? '',
       buyerId: map['buyer_id'] ?? '',
+      productId: map['product_id']?.toString(),
       title: map['title'] ?? '',
       description: map['description'] ?? '',
       category: map['category'] ?? '',

@@ -11,6 +11,7 @@ import '../../../core/models/product_model.dart';
 import '../../../core/services/data_service.dart';
 import '../../../core/widgets/adaptive_product_image.dart';
 import '../../../core/widgets/full_screen_image_viewer.dart';
+import '../../b2b/screens/b2b_requirement_form_screen.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
   const ProductDetailsScreen({super.key, required this.product});
@@ -450,6 +451,21 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                   _miniAssurance(Icons.assignment_return_outlined, '7-Day Return'),
                   _miniAssurance(Icons.verified_user_outlined, '100% Authentic'),
                 ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _openBulkRequirementForProduct,
+                icon: const Icon(Icons.post_add_rounded, size: 18),
+                label: const Text('Post Bulk Requirement for This Product', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.brown,
+                  side: BorderSide(color: AppColors.brown.withValues(alpha: 0.35)),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
               ),
             ),
           ],
@@ -1174,6 +1190,46 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.radiusSM)),
         backgroundColor: AppColors.charcoal,
       ),
+    );
+  }
+
+  void _openBulkRequirementForProduct() {
+    final data = DataService();
+    MarketplaceProduct? matched;
+    for (final p in data.publishedProducts) {
+      if (p.id.hashCode.abs() == _product.id || p.name == _product.name) {
+        matched = p;
+        break;
+      }
+    }
+    matched ??= MarketplaceProduct(
+      id: 'p_${_product.id}',
+      storeId: 'st_1',
+      artisanId: 'ap_1',
+      name: _product.name,
+      description: _product.description,
+      price: _product.price.toDouble(),
+      category: _product.category,
+      imageUrls: [_product.imageUrl],
+      stockQuantity: _product.stock,
+      tags: _product.tags,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+
+    if (!matched.bulkOrderAvailable) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Not Available for Bulk Orders'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => B2BRequirementFormScreen(product: matched)),
     );
   }
 

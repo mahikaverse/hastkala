@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/widgets/hastkala_bottom_nav.dart';
+import '../../cart/presentation/cart_screen.dart';
+import '../../orders/presentation/order_tracking_screen.dart';
 import 'b2b_home_screen.dart';
 import 'b2b_explore_screen.dart';
 import 'b2b_requirements_screen.dart';
 import 'b2b_enquiries_screen.dart';
+import 'b2b_orders_screen.dart';
 import 'b2b_profile_screen.dart';
 
 class B2BShellScreen extends StatefulWidget {
@@ -25,16 +29,15 @@ class _B2BShellScreenState extends State<B2BShellScreen> {
   static const int _screenHome = 0;
   static const int _screenExplore = 1;
   static const int _screenRequirements = 2;
-  static const int _screenEnquiries = 3;
-  static const int _screenProfile = 4;
+  static const int _screenCart = 3;
+  static const int _screenActivity = 4;
 
-  // Nav item indices → screen index mapping
-  // Nav items: Home(0), Explore(1), Enquiries(2), Profile(3)
+  // Nav indices (excluding center button): 0=Home, 1=Explore, 2=Cart, 3=Activity
   static const List<int> _navToScreen = [
     _screenHome,
     _screenExplore,
-    _screenEnquiries,
-    _screenProfile,
+    _screenCart,
+    _screenActivity,
   ];
 
   /// Returns the nav item index to highlight for a given screen index.
@@ -45,9 +48,9 @@ class _B2BShellScreenState extends State<B2BShellScreen> {
         return 0;
       case _screenExplore:
         return 1;
-      case _screenEnquiries:
+      case _screenCart:
         return 2;
-      case _screenProfile:
+      case _screenActivity:
         return 3;
       default:
         return -1;
@@ -62,8 +65,8 @@ class _B2BShellScreenState extends State<B2BShellScreen> {
       const B2BHomeScreen(),
       const B2BExploreScreen(),
       B2BRequirementsScreen(onBackToHome: () => _switchScreen(_screenHome)),
-      const B2BEnquiriesScreen(),
-      const B2BProfileScreen(),
+      const CartScreen(embeddedInShell: true),
+      _BuyerActivityScreen(onBackToHome: () => _switchScreen(_screenHome)),
     ];
   }
 
@@ -114,6 +117,58 @@ class _B2BShellScreenState extends State<B2BShellScreen> {
             label: lang.t('postRequirement'),
             onTap: () => _switchScreen(_screenRequirements),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BuyerActivityScreen extends StatelessWidget {
+  final VoidCallback onBackToHome;
+
+  const _BuyerActivityScreen({required this.onBackToHome});
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 5,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          backgroundColor: AppColors.background,
+          elevation: 0,
+          title: const Text(
+            'My Activity',
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
+          ),
+          bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: AppColors.terracotta,
+            unselectedLabelColor: AppColors.textSecondary,
+            indicatorColor: AppColors.terracotta,
+            tabs: [
+              Tab(text: 'Orders & Reviews'),
+              Tab(text: 'Requirements'),
+              Tab(text: 'Quotations'),
+              Tab(text: 'Bulk Deals'),
+              Tab(text: 'Profile'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            const OrderTrackingScreen(embeddedInShell: true),
+            B2BRequirementsScreen(onBackToHome: onBackToHome),
+            const B2BEnquiriesScreen(),
+            const B2BOrdersScreen(),
+            const B2BProfileScreen(),
+          ],
         ),
       ),
     );

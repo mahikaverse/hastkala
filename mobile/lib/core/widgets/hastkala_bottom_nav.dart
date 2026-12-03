@@ -276,14 +276,14 @@ abstract class HastKalaNavItems {
         label: lang.t('navExplore'),
       ),
       HastKalaBottomNavItem(
-        icon: Icons.forum_outlined,
-        activeIcon: Icons.forum_rounded,
-        label: lang.t('navEnquiries'),
+        icon: Icons.shopping_cart_outlined,
+        activeIcon: Icons.shopping_cart_rounded,
+        label: 'Cart',
       ),
       HastKalaBottomNavItem(
-        icon: Icons.person_outline,
-        activeIcon: Icons.person_rounded,
-        label: lang.t('navProfile'),
+        icon: Icons.receipt_long_outlined,
+        activeIcon: Icons.receipt_long_rounded,
+        label: 'Activity',
       ),
     ];
   }

@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/models/marketplace_product.dart';
 import '../models/b2b_models.dart';
 import '../services/b2b_service.dart';
 import 'b2b_ai_matches_screen.dart';
 
 class B2BRequirementFormScreen extends StatefulWidget {
   final B2BRequirement? requirement;
+  final MarketplaceProduct? product;
 
-  const B2BRequirementFormScreen({super.key, this.requirement});
+  const B2BRequirementFormScreen({super.key, this.requirement, this.product});
 
   @override
   State<B2BRequirementFormScreen> createState() => _B2BRequirementFormScreenState();
@@ -72,6 +74,17 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
         _selectedCategory = null;
       }
       _deadline = r.deadline;
+    } else if (widget.product != null) {
+      final p = widget.product!;
+      _titleController.text = p.name;
+      _descriptionController.text = p.description;
+      _quantityController.text = '${p.minBulkQuantity}';
+      if (p.category.isNotEmpty) {
+        _selectedCategory = p.category;
+        if (!_categories.contains(p.category)) {
+          _categories.add(p.category);
+        }
+      }
     }
     _loadCategories();
   }
@@ -482,16 +495,52 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
   Future<void> _submit() async {
     final lang = LanguageProvider.of(context);
     if (!_formKey.currentState!.validate()) return;
+
+    final p = widget.product;
+    final qty = int.tryParse(_quantityController.text) ?? 0;
+    if (p != null) {
+      if (!p.bulkOrderAvailable) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Not Available for Bulk Orders'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+      if (qty < p.minBulkQuantity) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Minimum bulk order quantity (MOQ) is ${p.minBulkQuantity} units.'),
+            backgroundColor: AppColors.terracotta,
+          ),
+        );
+        return;
+      }
+      if (qty > p.stockQuantity && !p.canProduceMore) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This product is currently not available in the requested bulk quantity.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+    }
+
     setState(() => _isSubmitting = true);
 
     final userId = _currentUserId;
     final requirement = B2BRequirement(
       id: widget.requirement?.id ?? '',
       buyerId: userId,
+      productId: widget.product?.id ?? widget.requirement?.productId,
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
       category: _selectedCategory ?? '',
-      quantity: int.tryParse(_quantityController.text) ?? 0,
+      material: widget.product?.material ?? widget.requirement?.material,
+      craftType: widget.product?.craftType ?? widget.requirement?.craftType,
+      quantity: qty,
       budgetMin: double.tryParse(_budgetMinController.text),
       budgetMax: double.tryParse(_budgetMaxController.text),
       deliveryLocation: _locationController.text.trim().isEmpty ? null : _locationController.text.trim(),

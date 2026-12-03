@@ -64,6 +64,22 @@ class MarketplaceProduct {
           : 0;
   bool get hasDiscount => discountPrice != null && discountPrice! < price;
 
+  // Bulk Order Eligibility (shared product record)
+  bool get bulkOrderAvailable => metadata?['bulkOrderAvailable'] != false;
+  int get minBulkQuantity => (metadata?['minOrderQuantity'] is num)
+      ? (metadata!['minOrderQuantity'] as num).toInt()
+      : 10;
+  int? get maxBulkQuantity => (metadata?['maxBulkQuantity'] is num)
+      ? (metadata!['maxBulkQuantity'] as num).toInt()
+      : null;
+  String get productionCapacity => (metadata?['productionCapacity'] ?? '').toString();
+  String get expectedFulfilmentTime =>
+      (metadata?['restockingTime'] ?? metadata?['makingTime'] ?? '').toString();
+  bool get canProduceMore =>
+      productionCapacity.isNotEmpty ||
+      expectedFulfilmentTime.isNotEmpty ||
+      metadata?['reorderAvailable'] == true;
+
   MarketplaceProduct copyWith({
     String? name,
     String? description,

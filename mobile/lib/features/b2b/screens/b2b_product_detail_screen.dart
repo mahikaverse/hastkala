@@ -8,7 +8,7 @@ import '../../../core/models/models.dart';
 import '../../../core/services/data_service.dart';
 import '../../../core/models/marketplace_product.dart';
 import '../services/b2b_service.dart';
-import 'b2b_enquiry_form_screen.dart';
+import 'b2b_requirement_form_screen.dart';
 import 'b2b_artisan_profile_screen.dart';
 import 'compare_screen.dart';
 
@@ -242,12 +242,15 @@ class _B2BProductDetailScreenState extends State<B2BProductDetailScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            lang.t('b2bDeliveryBulk'),
+                            product.bulkOrderAvailable
+                                ? 'Bulk Eligible • MOQ ${product.minBulkQuantity} • Stock ${product.stockQuantity}${product.expectedFulfilmentTime.isNotEmpty ? ' • ${product.expectedFulfilmentTime}' : ''}'
+                                : 'Not Available for Bulk Orders',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13,
-                              color: AppColors.brown.withValues(alpha: 0.7),
+                              fontWeight: product.bulkOrderAvailable ? FontWeight.normal : FontWeight.w700,
+                              color: product.bulkOrderAvailable ? AppColors.brown.withValues(alpha: 0.8) : AppColors.error,
                             ),
                           ),
                         ),
@@ -356,22 +359,29 @@ class _B2BProductDetailScreenState extends State<B2BProductDetailScreen> {
               ),
               const SizedBox(width: 10),
 
-              // Request bulk quote
+              // Request bulk quote / Post Bulk Requirement
               Expanded(
                 flex: 3,
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => B2BEnquiryFormScreen(
-                          product: product,
-                        ),
-                      ),
-                    );
-                  },
+                  onPressed: !product.bulkOrderAvailable
+                      ? () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Not Available for Bulk Orders'),
+                              backgroundColor: AppColors.error,
+                            ),
+                          );
+                        }
+                      : () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => B2BRequirementFormScreen(product: product),
+                            ),
+                          );
+                        },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.terracotta,
+                    backgroundColor: product.bulkOrderAvailable ? AppColors.terracotta : Colors.grey.shade400,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
@@ -379,10 +389,10 @@ class _B2BProductDetailScreenState extends State<B2BProductDetailScreen> {
                     ),
                   ),
                   child: Text(
-                    lang.t('b2bBulkQuote'),
+                    product.bulkOrderAvailable ? 'Post Bulk Req' : 'No Bulk',
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                      fontSize: 13,
                     ),
                   ),
                 ),
