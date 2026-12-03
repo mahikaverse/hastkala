@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/b2b_models.dart';
+import '../../../core/helpers/craft_image_helper.dart';
 import '../../../core/models/marketplace_product.dart';
 import '../../../core/models/artisan_profile.dart';
 import '../../../core/services/api_config.dart';
@@ -540,10 +541,21 @@ class B2BService {
           .where((p) => p.isPublished)
           .toList();
       final seenIds = <String>{for (final p in localPublished) p.id};
-      final merged = <MarketplaceProduct>[
-        ...localPublished,
-        ...remoteList.where((p) => seenIds.add(p.id)),
-      ];
+      final seenNames = <String>{
+        for (final p in localPublished) p.name.trim().toLowerCase(),
+      };
+      final seenImages = <String>{
+        for (final p in localPublished) _effectiveImageKey(p),
+      };
+      final merged = <MarketplaceProduct>[...localPublished];
+      for (final p in remoteList) {
+        final normName = p.name.trim().toLowerCase();
+        final imgKey = _effectiveImageKey(p);
+        if (!seenIds.add(p.id)) continue;
+        if (normName.isNotEmpty && !seenNames.add(normName)) continue;
+        if (imgKey.isNotEmpty && !seenImages.add(imgKey)) continue;
+        merged.add(p);
+      }
       _exploreCache[key] = merged;
       return merged;
     } catch (e) {
@@ -553,6 +565,19 @@ class B2BService {
       }
       return _exploreCache[key] ?? [];
     }
+  }
+
+  String _effectiveImageKey(MarketplaceProduct p) {
+    final first = p.imageUrls.isNotEmpty ? p.imageUrls.first.trim() : '';
+    if (first.startsWith('http://') || first.startsWith('https://')) {
+      return first.split('?').first.toLowerCase();
+    }
+    return CraftImageHelper.getImageForProduct(
+      productId: p.id,
+      craftType: p.craftType,
+      category: p.category,
+      name: p.name,
+    ).toLowerCase();
   }
 
   Future<MarketplaceProduct?> getProduct(String productId) async {
