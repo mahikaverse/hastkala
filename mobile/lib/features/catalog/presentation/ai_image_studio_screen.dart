@@ -36,6 +36,8 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
   String? _enhancedBase64;
   String? _transparentBase64;
   Uint8List? _autoStudioBytes;
+  String? _autoSceneBgPath;
+  int _sceneSeed = 42;
   String? _detectedCategory;
   String? _recommendedBackgroundId;
   String? _qualityWarning;
@@ -145,23 +147,36 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
           final qWarn = data['quality_warning']?.toString();
           final steps = List<String>.from(data['processing_steps'] ?? []);
 
-          // Automatic AI Mode: automatically harmonize cutout onto AI-recommended studio background
+          // Automatic AI Mode: generate a realistic editorial scene tailored to the product
           Uint8List? autoBytes;
+          String? autoBgPath;
           if (transparentB64 != null && transparentB64.isNotEmpty) {
             try {
               final clean = transparentB64.contains(',')
                   ? transparentB64.split(',').last
                   : transparentB64;
               final cutoutBytes = base64Decode(clean);
-              final recBg = _resolveRecommendedBackground(recBgId, detCat);
-              autoBytes = await ImageCompositionService().harmonizeScene(
+              final aiScene = await ImageCompositionService().generateAIScene(
                 subjectBytes: cutoutBytes,
-                background: recBg,
-                shadowIntensity: recBg.shadowIntensity,
+                category: detCat ?? '',
+                seed: _sceneSeed,
                 outputSize: 1080,
               );
-              if (autoBytes != null) {
-                steps.add('Auto studio background & lighting applied');
+              if (aiScene != null && aiScene['generatedBytes'] is Uint8List) {
+                autoBytes = aiScene['generatedBytes'] as Uint8List;
+                autoBgPath = aiScene['sceneBackgroundPath'] as String?;
+                steps.add('AI editorial studio scene generated');
+              } else {
+                final recBg = _resolveRecommendedBackground(recBgId, detCat);
+                autoBytes = await ImageCompositionService().harmonizeScene(
+                  subjectBytes: cutoutBytes,
+                  background: recBg,
+                  shadowIntensity: recBg.shadowIntensity,
+                  outputSize: 1080,
+                );
+                if (autoBytes != null) {
+                  steps.add('Auto studio background & lighting applied');
+                }
               }
             } catch (_) {}
           }
@@ -171,6 +186,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
             _enhancedBase64 = enhancedB64;
             _transparentBase64 = transparentB64;
             _autoStudioBytes = autoBytes;
+            _autoSceneBgPath = autoBgPath;
             _detectedCategory = detCat;
             _recommendedBackgroundId = recBgId;
             _qualityWarning = qWarn;
@@ -229,10 +245,20 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
             : _transparentBase64!;
         cutoutBytes = base64Decode(clean);
       }
-      final recBg = _resolveRecommendedBackground(
-        _recommendedBackgroundId,
-        _detectedCategory,
-      );
+      final recBg = _autoSceneBgPath != null
+          ? ProductBackground(
+              id: 'ai_generated_scene',
+              name: 'AI Studio Scene',
+              category: BackgroundCategory.studio,
+              description: 'AI-generated editorial photography scene',
+              colors: const [Color(0xFFD8AE86), Color(0xFF98623E)],
+              shadowIntensity: 0.82,
+              customImagePath: _autoSceneBgPath,
+            )
+          : _resolveRecommendedBackground(
+              _recommendedBackgroundId,
+              _detectedCategory,
+            );
       final savedPath = await ImageCompositionService().compositeAndSave(
         originalPath: widget.imagePath!,
         transparentBytes: cutoutBytes,
@@ -978,7 +1004,12 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
       secondaryLabel = 'Manual Edit (Background & Lighting)';
       secondaryAction = () => _openBackgroundStudio(autoHarmonize: false);
       tertiaryLabel = _qualityWarning != null ? 'Retake Photo' : 'Regenerate with AI';
-      tertiaryAction = _qualityWarning != null ? _retakePhoto : _enhanceImage;
+      tertiaryAction = _qualityWarning != null
+          ? _retakePhoto
+          : () {
+              _sceneSeed += 17;
+              _enhanceImage();
+            };
     } else if (hasEnhanced) {
       primaryLabel = 'Keep Original Photo';
       primaryAction = _keepOriginal;

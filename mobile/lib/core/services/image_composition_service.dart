@@ -103,6 +103,76 @@ class ImageCompositionService {
     ]);
   }
 
+  /// Calls backend AI Scene Generation (/api/ai/generate-scene) to generate a
+  /// realistic editorial photography environment tailored to the product while
+  /// preserving 100% of the original product cutout.
+  Future<Map<String, dynamic>?> generateAIScene({
+    required Uint8List subjectBytes,
+    String category = '',
+    int seed = 42,
+    double shadowIntensity = 0.82,
+    int outputSize = 1080,
+  }) async {
+    try {
+      for (final host in ApiConfig.candidateUrls) {
+        try {
+          final uri = Uri.parse('$host/api/ai/generate-scene');
+          final req = http.MultipartRequest('POST', uri);
+          req.files.add(http.MultipartFile.fromBytes(
+            'file',
+            subjectBytes,
+            filename: 'subject.png',
+            contentType: MediaType('image', 'png'),
+          ));
+          req.fields.addAll({
+            'category': category,
+            'seed': seed.toString(),
+            'shadow_intensity': shadowIntensity.toStringAsFixed(2),
+            'output_size': outputSize.toString(),
+          });
+
+          final res = await req.send().timeout(const Duration(seconds: 30));
+          if (res.statusCode == 200) {
+            final body = await res.stream.bytesToString();
+            final data = jsonDecode(body) as Map<String, dynamic>;
+            if (data['success'] == true && data['generated_image'] != null) {
+              final rawGen = data['generated_image'].toString();
+              final genB64 = rawGen.contains(',') ? rawGen.split(',').last : rawGen;
+              final generatedBytes = base64Decode(genB64);
+
+              String? bgPath;
+              if (data['scene_background_image'] != null) {
+                final rawBg = data['scene_background_image'].toString();
+                final bgB64 = rawBg.contains(',') ? rawBg.split(',').last : rawBg;
+                final bgBytes = base64Decode(bgB64);
+                final dir = await getApplicationDocumentsDirectory();
+                final editDir = Directory('${dir.path}/product_studio_edits');
+                if (!await editDir.exists()) {
+                  await editDir.create(recursive: true);
+                }
+                final bgFile = File('${editDir.path}/ai_scene_bg_${DateTime.now().millisecondsSinceEpoch}.jpg');
+                await bgFile.writeAsBytes(bgBytes);
+                bgPath = bgFile.path;
+              }
+
+              return {
+                'generatedBytes': generatedBytes,
+                'sceneBackgroundPath': bgPath,
+                'scenePrompt': data['scene_prompt']?.toString(),
+                'aiModel': data['ai_model']?.toString(),
+              };
+            }
+          }
+        } catch (_) {
+          continue;
+        }
+      }
+    } catch (e) {
+      debugPrint('[IMAGE COMPOSITION] AI scene generation error: $e');
+    }
+    return null;
+  }
+
   /// Calls backend AI Scene Harmonization (/api/ai/harmonize-scene) to blend
   /// the product cutout realistically into the selected studio/custom background.
   Future<Uint8List?> harmonizeScene({

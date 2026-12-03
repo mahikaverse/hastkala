@@ -43,6 +43,7 @@ class Settings(BaseSettings):
 
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "qwen/qwen3.8-27b"
+    HF_TOKEN: str = ""
 
     DEEPGRAM_API_KEY: str = ""
 

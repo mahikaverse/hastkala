@@ -823,3 +823,263 @@ async def harmonize_scene_endpoint(
         "harmonized_image": f"data:image/jpeg;base64,{out_b64}",
         "processing_steps": steps,
     }
+
+
+def _describe_dominant_color(rgba_img: Image.Image) -> str:
+    arr = np.array(rgba_img.convert("RGBA"))
+    ys, xs = np.where(arr[:, :, 3] > 40)
+    if len(ys) == 0:
+        return "neutral"
+    mean_rgb = arr[ys, xs, :3].mean(axis=0)
+    r, g, b = float(mean_rgb[0]), float(mean_rgb[1]), float(mean_rgb[2])
+    if max(r, g, b) < 55:
+        return "black/charcoal"
+    if min(r, g, b) > 200:
+        return "white/ivory"
+    if r > g + 25 and g > b + 15:
+        return "warm brown/tan"
+    if r > g + 35 and r > b + 35:
+        return "rich red/terracotta"
+    if b > r + 25 and b > g + 10:
+        return "deep blue"
+    if g > r + 20 and g > b + 15:
+        return "earthy green"
+    return "neutral"
+
+
+def _default_scene_spec(category: str, color_desc: str) -> tuple[str, str]:
+    cat = (category or "").lower()
+    if "foot" in cat or "shoe" in cat:
+        return (
+            "editorial studio product photography stage with rough warm terracotta sandstone rocks in the lower foreground, "
+            "smooth warm caramel-ochre seamless studio backdrop, soft directional key light from top left, shallow depth of field, "
+            "empty stage, no shoes, no objects, photorealistic 8k",
+            "terracotta_sandstone",
+        )
+    if "jewel" in cat:
+        return (
+            "luxury minimalist jewellery photography stage with dark travertine stone slab and subtle warm champagne silk backdrop, "
+            "soft dramatic rim lighting, shallow depth of field, empty stage, no jewellery, no objects, photorealistic 8k",
+            "travertine_luxury",
+        )
+    if "cloth" in cat:
+        return (
+            "editorial fashion studio photography backdrop with softly draped warm beige linen curtains and sunlit plaster floor, "
+            "natural diffused window lighting, empty stage, no clothes, no mannequin, photorealistic 8k",
+            "linen_editorial",
+        )
+    if "pottery" in cat or "ceramic" in cat or "wood" in cat or "decor" in cat:
+        return (
+            "warm artisan craft studio stage with rustic travertine stone tabletop and soft earthy cream-terracotta plaster wall, "
+            "warm natural morning sunlight shadows, empty stage, no pots, no objects, photorealistic 8k",
+            "artisan_stone_table",
+        )
+    if "cosmetic" in cat or "beauty" in cat:
+        return (
+            "luxury skincare studio stage with smooth white-beige marble surface, soft water ripple caustic light and warm neutral backdrop, "
+            "empty stage, no bottles, no objects, photorealistic 8k",
+            "marble_beauty",
+        )
+    return (
+        f"commercial studio product photography stage complementing {color_desc} tones, natural textured sandstone and warm neutral sweep backdrop, "
+        "soft directional studio lighting, empty stage, no products, no text, photorealistic 8k",
+        "terracotta_sandstone",
+    )
+
+
+def generate_scene_prompt_with_groq(category: str, color_desc: str) -> tuple[str, str]:
+    """Use Groq LLM to craft an editorial empty-stage photography prompt tailored to the product."""
+    fallback_prompt, style = _default_scene_spec(category, color_desc)
+    try:
+        from app.core.config import settings
+        if not settings.GROQ_API_KEY:
+            return fallback_prompt, style
+        from groq import Groq
+        client = Groq(api_key=settings.GROQ_API_KEY)
+        resp = client.chat.completions.create(
+            model=settings.GROQ_MODEL or "llama-3.1-8b-instant",
+            temperature=0.5,
+            max_tokens=140,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are an editorial product photography art director. "
+                        "Write a concise 1-sentence image generation prompt for an EMPTY photography stage "
+                        "(natural stone/rock/wood/marble surface + studio backdrop + lighting) suited to the product. "
+                        "CRITICAL: Explicitly state 'empty stage, no products, no objects, no text'. Return ONLY the prompt text."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": f"Category: {category}. Dominant product colour: {color_desc}.",
+                },
+            ],
+        )
+        text = (resp.choices[0].message.content or "").strip()
+        if len(text) > 25:
+            return text, style
+    except Exception as e:
+        logger.info(f"[SCENE DIRECTOR] Groq fallback used: {e}")
+    return fallback_prompt, style
+
+
+def _render_editorial_scene_backdrop(style: str, size: int = 1080) -> Image.Image:
+    """
+    Photorealistic procedural 3D-shaded studio backdrop (sandstone/travertine/linen)
+    used when external generative image APIs are offline or rate-limited.
+    """
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    nx = xx / size
+    ny = yy / size
+
+    if style == "travertine_luxury":
+        top_c = np.array([62, 54, 48], dtype=np.float32)
+        bot_c = np.array([34, 29, 26], dtype=np.float32)
+    elif style == "linen_editorial":
+        top_c = np.array([236, 226, 212], dtype=np.float32)
+        bot_c = np.array([204, 186, 165], dtype=np.float32)
+    elif style == "marble_beauty":
+        top_c = np.array([242, 238, 232], dtype=np.float32)
+        bot_c = np.array([218, 212, 204], dtype=np.float32)
+    else:  # terracotta_sandstone / artisan_stone_table
+        top_c = np.array([216, 174, 134], dtype=np.float32)
+        bot_c = np.array([152, 98, 62], dtype=np.float32)
+
+    # Studio key-light sweep from top-left
+    dist2 = ((nx - 0.35) / 0.65) ** 2 + ((ny - 0.25) / 0.65) ** 2
+    light = np.clip(1.12 - 0.32 * dist2, 0.72, 1.15)[:, :, None]
+    t = np.clip((ny - 0.15) / 0.85, 0.0, 1.0)[:, :, None]
+    bg = (top_c[None, None, :] * (1.0 - t) + bot_c[None, None, :] * t) * light
+
+    # Textured stone/surface horizon in bottom 36%
+    rng = np.random.default_rng(7)
+    noise_low = cv2.GaussianBlur(rng.normal(0, 14, (size // 8, size // 8)).astype(np.float32), (11, 11), 0)
+    noise_low = cv2.resize(noise_low, (size, size), interpolation=cv2.INTER_CUBIC)
+    noise_fine = cv2.GaussianBlur(rng.normal(0, 5, (size, size)).astype(np.float32), (3, 3), 0)
+    surface_mask = np.clip((ny - 0.62) / 0.14, 0.0, 1.0)
+    bg += (noise_low + noise_fine)[:, :, None] * surface_mask[:, :, None]
+
+    return Image.fromarray(np.clip(bg, 0, 255).astype(np.uint8), mode="RGB")
+
+
+def _fetch_ai_scene_background(
+    prompt: str,
+    style: str,
+    seed: int = 42,
+    size: int = 1080,
+) -> tuple[Image.Image, str]:
+    """
+    Generate an empty editorial photography scene via:
+    1) HuggingFace FLUX.1-schnell (if HF_TOKEN is configured)
+    2) Pollinations AI Flux endpoint
+    3) Procedural 3D-shaded studio stage fallback
+    """
+    import urllib.parse
+    import httpx
+    from app.core.config import settings
+
+    if settings.HF_TOKEN:
+        try:
+            r = httpx.post(
+                "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell",
+                headers={"Authorization": f"Bearer {settings.HF_TOKEN}"},
+                json={"inputs": prompt},
+                timeout=22.0,
+            )
+            if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
+                return Image.open(io.BytesIO(r.content)).convert("RGB"), "huggingface-flux"
+        except Exception as e:
+            logger.info(f"[AI SCENE] HF fallback: {e}")
+
+    try:
+        encoded = urllib.parse.quote(prompt, safe="")
+        url = (
+            f"https://image.pollinations.ai/prompt/{encoded}"
+            f"?width={size}&height={size}&nologo=true&seed={seed}&model=flux"
+        )
+        r = httpx.get(url, timeout=22.0, follow_redirects=True)
+        if r.status_code == 200 and r.headers.get("content-type", "").startswith("image") and len(r.content) > 5000:
+            return Image.open(io.BytesIO(r.content)).convert("RGB"), "pollinations-flux"
+    except Exception as e:
+        logger.info(f"[AI SCENE] Pollinations fallback: {e}")
+
+    return _render_editorial_scene_backdrop(style, size=size), "procedural-studio"
+
+
+@router.post("/generate-scene")
+async def generate_scene_endpoint(
+    file: UploadFile = File(...),
+    category: str = Form(""),
+    seed: int = Form(42),
+    shadow_intensity: float = Form(0.82),
+    lighting_intensity: float = Form(1.0),
+    warmth: float = Form(0.0),
+    enable_reflection: bool = Form(False),
+    scale: float = Form(1.0),
+    offset_x: float = Form(0.0),
+    offset_y: float = Form(0.0),
+    rotation: float = Form(0.0),
+    output_size: int = Form(1080),
+):
+    """
+    POST /api/ai/generate-scene
+    Generates a realistic AI photography scene tailored to the product while
+    100% preserving the original product cutout via protected alpha masking.
+    """
+    t0 = time.time()
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="Product image is empty.")
+
+    try:
+        subj_img = fix_orientation(Image.open(io.BytesIO(contents)))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Invalid image: {e}")
+
+    if subj_img.mode != "RGBA" or subj_img.split()[3].getextrema() == (255, 255):
+        subj_img = resize_if_large(subj_img)
+        subj_img = remove_background_from_pil(subj_img)
+    else:
+        subj_img = _refine_and_tight_crop_rgba(subj_img, pad=6)
+
+    det = detect_product_category(subj_img)
+    eff_category = category.strip() or det["detected_category"]
+    color_desc = _describe_dominant_color(subj_img)
+    prompt, style = generate_scene_prompt_with_groq(eff_category, color_desc)
+
+    out_dim = max(512, min(1440, output_size))
+    scene_bg, model_used = _fetch_ai_scene_background(prompt, style, seed=seed, size=out_dim)
+
+    final_img = harmonize_scene_pil(
+        subject_rgba=subj_img,
+        bg_image=scene_bg,
+        shadow_intensity=shadow_intensity,
+        lighting_intensity=lighting_intensity,
+        warmth=warmth,
+        enable_reflection=enable_reflection,
+        scale=scale,
+        offset_x=offset_x,
+        offset_y=offset_y,
+        rotation=rotation,
+        output_size=out_dim,
+    )
+
+    final_buf = io.BytesIO()
+    final_img.save(final_buf, format="JPEG", quality=93)
+    final_b64 = base64.b64encode(final_buf.getvalue()).decode("utf-8")
+
+    bg_buf = io.BytesIO()
+    scene_bg.save(bg_buf, format="JPEG", quality=90)
+    bg_b64 = base64.b64encode(bg_buf.getvalue()).decode("utf-8")
+
+    logger.info(f"[AI SCENE] Generated via {model_used} in {time.time() - t0:.2f}s")
+    return {
+        "success": True,
+        "generated_image": f"data:image/jpeg;base64,{final_b64}",
+        "scene_background_image": f"data:image/jpeg;base64,{bg_b64}",
+        "scene_prompt": prompt,
+        "detected_category": eff_category,
+        "recommended_background_id": det["recommended_background_id"],
+        "ai_model": model_used,
+    }

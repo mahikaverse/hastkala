@@ -152,3 +152,42 @@ def test_original_product_color_preserved():
     assert abs(int(center_pixel[0]) - 185) <= 3
     assert abs(int(center_pixel[1]) - 62) <= 3
     assert abs(int(center_pixel[2]) - 41) <= 3
+
+
+def test_generate_scene_endpoint_preserves_shoe_product():
+    import base64
+    import io
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    # Create a transparent RGBA brown leather shoe-shaped cutout
+    arr = np.zeros((320, 480, 4), dtype=np.uint8)
+    arr[90:240, 80:400, :3] = (115, 58, 30)  # Rich brown leather
+    arr[90:240, 80:400, 3] = 255
+    buf = io.BytesIO()
+    Image.fromarray(arr, mode="RGBA").save(buf, format="PNG")
+    buf.seek(0)
+
+    client = TestClient(app)
+    resp = client.post(
+        "/api/ai/generate-scene",
+        files={"file": ("shoe.png", buf.getvalue(), "image/png")},
+        data={"category": "footwear", "seed": "101", "output_size": "512"},
+    )
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["success"] is True
+    assert payload["detected_category"] == "footwear"
+    assert payload["generated_image"].startswith("data:image/jpeg;base64,")
+    assert payload["scene_background_image"].startswith("data:image/jpeg;base64,")
+    assert len(payload["scene_prompt"]) > 15
+
+    gen_bytes = base64.b64decode(payload["generated_image"].split(",", 1)[1])
+    gen_img = Image.open(io.BytesIO(gen_bytes))
+    assert gen_img.size == (512, 512)
+    gen_arr = np.array(gen_img)
+    # Center of the shoe must preserve exact brown leather RGB (115, 58, 30)
+    center = gen_arr[256, 256]
+    assert abs(int(center[0]) - 115) <= 6
+    assert abs(int(center[1]) - 58) <= 6
+    assert abs(int(center[2]) - 30) <= 6
