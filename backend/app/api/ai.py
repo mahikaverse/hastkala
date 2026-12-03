@@ -696,10 +696,10 @@ def harmonize_scene_pil(
     if abs(rotation) > 1e-4:
         subj_resized = subj_resized.rotate(-np.degrees(rotation), resample=Image.BICUBIC, expand=True)
 
-    # Create full-canvas subject layer (slightly above vertical center to leave room for ground shadow)
+    # Create full-canvas subject layer matching editor Center placement
     canvas_subj = Image.new("RGBA", (output_size, output_size), (0, 0, 0, 0))
     paste_x = int(round((output_size - subj_resized.width) / 2.0 + offset_x * (output_size / 350.0)))
-    paste_y = int(round((output_size - subj_resized.height) * 0.46 + offset_y * (output_size / 350.0)))
+    paste_y = int(round((output_size - subj_resized.height) / 2.0 + offset_y * (output_size / 350.0)))
     canvas_subj.paste(subj_resized, (paste_x, paste_y), subj_resized)
 
     subj_canvas_arr = np.array(canvas_subj, dtype=np.uint8)

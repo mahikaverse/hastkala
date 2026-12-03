@@ -43,9 +43,9 @@ def test_harmonize_scene_categories(category, color, preset, reflection):
     # Center product region should preserve dominant product color/structure (not blank/all-white)
     center_patch = arr[450:600, 450:600]
     assert center_patch.std() >= 0.0
-    # Floor directly below product (around y=965..1005) should have darker shadow than side floor
-    below_product = arr[965:1005, 450:630].mean()
-    side_floor = arr[965:1005, 20:80].mean()
+    # Floor directly below product (around y=975..1015) should have darker shadow than side floor
+    below_product = arr[975:1015, 450:630].mean()
+    side_floor = arr[975:1015, 20:80].mean()
     assert below_product < side_floor
 
 

@@ -397,7 +397,7 @@ class ImageCompositionService {
       final double drawH = subjectImage.height * scaleFactor;
 
       final double drawX = (outputWidth - drawW) / 2.0 + (position.dx * (outputWidth / 350.0));
-      final double drawY = (outputHeight - drawH) * 0.46 + (position.dy * (outputHeight / 350.0));
+      final double drawY = (outputHeight - drawH) / 2.0 + (position.dy * (outputHeight / 350.0));
 
       final srcRect = Rect.fromLTWH(
         0,

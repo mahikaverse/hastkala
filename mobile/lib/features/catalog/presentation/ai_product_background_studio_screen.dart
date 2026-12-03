@@ -140,14 +140,19 @@ class AIProductBackgroundStudioScreen extends StatefulWidget {
 
 class _AIProductBackgroundStudioScreenState
     extends State<AIProductBackgroundStudioScreen> {
-  static const double _minScale = 0.4;
-  static const double _maxScale = 3.0;
+  static const double _minScale = 0.45;
+  static const double _maxScale = 2.4;
 
   final ImageCompositionService _compositionService = ImageCompositionService();
 
   // Multi-image list
   final List<StudioItem> _items = [];
   int _currentIndex = 0;
+
+  // Gesture & canvas tracking (prevents cumulative pinch zoom jumps)
+  double _gestureStartScale = 1.0;
+  double _gestureStartRotation = 0.0;
+  Size _lastCanvasSize = const Size(350, 350);
 
   // UI state
   BackgroundCategory _selectedCategory = BackgroundCategory.all;
@@ -318,6 +323,12 @@ class _AIProductBackgroundStudioScreenState
     });
   }
 
+  Offset _normalizedOffsetForOutput(Offset pos) {
+    final w = _lastCanvasSize.width > 100 ? _lastCanvasSize.width : 350.0;
+    final h = _lastCanvasSize.height > 100 ? _lastCanvasSize.height : 350.0;
+    return Offset(pos.dx * (350.0 / w), pos.dy * (350.0 / h));
+  }
+
   Future<void> _previewAIHarmonize() async {
     final item = _activeItem;
     if (item.transparentBytes == null ||
@@ -338,7 +349,7 @@ class _AIProductBackgroundStudioScreenState
       warmth: item.warmth,
       lightingPreset: item.lightingPreset,
       enableReflection: item.enableReflection,
-      position: item.position,
+      position: _normalizedOffsetForOutput(item.position),
       scale: item.scale,
       rotation: item.rotation,
       outputSize: 1080,
@@ -534,7 +545,7 @@ class _AIProductBackgroundStudioScreenState
           transparentBytes: item.transparentBytes,
           preHarmonizedBytes: item.harmonizedPreviewBytes,
           background: item.selectedBackground,
-          position: item.position,
+          position: _normalizedOffsetForOutput(item.position),
           scale: item.scale,
           rotation: item.rotation,
           shadowIntensity: item.shadowIntensity,
@@ -785,60 +796,85 @@ class _AIProductBackgroundStudioScreenState
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final canvasW = constraints.maxWidth;
-        final canvasH = constraints.maxHeight;
+        final side = constraints.maxWidth < constraints.maxHeight
+            ? constraints.maxWidth
+            : constraints.maxHeight;
+        final canvasSide = side > 100 ? side : 300.0;
+        _lastCanvasSize = Size(canvasSide, canvasSide);
 
-        return ClipRect(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (item.harmonizedPreviewBytes != null)
-                Image.memory(
-                  item.harmonizedPreviewBytes!,
-                  fit: BoxFit.contain,
-                )
-              else ...[
-              // 1. Background Layer
-              if (item.selectedBackground.isCustomImage)
-                Image.file(
-                  File(item.selectedBackground.customImagePath!),
-                  width: canvasW,
-                  height: canvasH,
-                  fit: BoxFit.cover,
-                )
-              else
-                CustomPaint(
-                  size: Size(canvasW, canvasH),
-                  painter: ProductBackgroundPainter(
-                    background: item.selectedBackground,
-                  ),
-                ),
+        return Center(
+          child: SizedBox(
+            width: canvasSide,
+            height: canvasSide,
+            child: ClipRect(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (item.harmonizedPreviewBytes != null)
+                    Image.memory(
+                      item.harmonizedPreviewBytes!,
+                      fit: BoxFit.cover,
+                    )
+                  else ...[
+                  // 1. Fixed Background Layer (never moves during product manipulation)
+                  if (item.selectedBackground.isCustomImage)
+                    Image.file(
+                      File(item.selectedBackground.customImagePath!),
+                      width: canvasSide,
+                      height: canvasSide,
+                      fit: BoxFit.cover,
+                    )
+                  else
+                    CustomPaint(
+                      size: Size(canvasSide, canvasSide),
+                      painter: ProductBackgroundPainter(
+                        background: item.selectedBackground,
+                      ),
+                    ),
 
-              // 2. Realistic Ground Contact Shadow
-              if (!item.selectedBackground.isTransparent &&
-                  !item.selectedBackground.isOriginal &&
-                  item.shadowIntensity > 0)
-                CustomPaint(
-                  size: Size(canvasW, canvasH),
-                  painter: ProductContactShadowPainter(
-                    intensity: item.shadowIntensity,
-                    scale: item.scale,
-                    offset: item.position,
-                  ),
-                ),
+                  // 2. Realistic Ground Contact Shadow
+                  if (!item.selectedBackground.isTransparent &&
+                      !item.selectedBackground.isOriginal &&
+                      item.shadowIntensity > 0)
+                    CustomPaint(
+                      size: Size(canvasSide, canvasSide),
+                      painter: ProductContactShadowPainter(
+                        intensity: item.shadowIntensity,
+                        scale: item.scale,
+                        offset: item.position,
+                      ),
+                    ),
 
-              // 3. Interactive Product Subject Layer (Pan / Zoom Gesture + Live Relighting)
-              GestureDetector(
-                onScaleUpdate: (details) {
-                  setState(() {
-                    item.harmonizedPreviewBytes = null;
-                    item.position += details.focalPointDelta;
-                    if (details.scale != 1.0) {
-                      item.scale = (item.scale * details.scale).clamp(_minScale, _maxScale);
-                    }
-                  });
-                },
-                child: Center(
+                  // 3. Interactive Product Subject Layer (Smooth Drag / Pinch Zoom / Rotate)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onScaleStart: (details) {
+                      item.recordSnapshot();
+                      _gestureStartScale = item.scale;
+                      _gestureStartRotation = item.rotation;
+                    },
+                    onScaleUpdate: (details) {
+                      setState(() {
+                        item.harmonizedPreviewBytes = null;
+                        final maxOffset = canvasSide * 0.45;
+                        final nextPos = item.position + details.focalPointDelta;
+                        item.position = Offset(
+                          nextPos.dx.clamp(-maxOffset, maxOffset),
+                          nextPos.dy.clamp(-maxOffset, maxOffset),
+                        );
+                        if (details.pointerCount >= 2 ||
+                            (details.scale - 1.0).abs() > 0.01) {
+                          final dampedScale = 1.0 + (details.scale - 1.0) * 0.75;
+                          item.scale = (_gestureStartScale * dampedScale)
+                              .clamp(_minScale, _maxScale);
+                        }
+                        if (details.pointerCount >= 2 &&
+                            details.rotation.abs() > 0.02) {
+                          item.rotation = _gestureStartRotation + details.rotation;
+                        }
+                      });
+                    },
+                    child: Center(
                   child: Transform.translate(
                     offset: item.position,
                     child: Transform.rotate(
@@ -920,6 +956,8 @@ class _AIProductBackgroundStudioScreenState
                 ),
             ],
           ),
+        ),
+        ),
         );
       },
     );
