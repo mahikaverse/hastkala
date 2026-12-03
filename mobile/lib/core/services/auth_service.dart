@@ -115,14 +115,13 @@ class AuthService {
     }
   }
 
-  /// Map role to destination home screen
+  /// Map role to destination home screen (unified Buyer experience for both buyer & b2bSeller)
   String getHomeRouteForRole([UserRole? role]) {
     final r = role ?? userRole;
     switch (r) {
       case UserRole.seller:
         return AppRoutes.artisanDashboard;
       case UserRole.b2bSeller:
-        return AppRoutes.b2bHome;
       case UserRole.buyer:
         return AppRoutes.buyerHome;
     }

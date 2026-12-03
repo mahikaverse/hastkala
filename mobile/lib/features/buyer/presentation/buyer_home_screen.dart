@@ -10,6 +10,11 @@ import '../../../core/services/auth_service.dart';
 import '../../../core/services/data_service.dart';
 import '../../../core/widgets/adaptive_product_image.dart';
 import '../../../core/widgets/hastkala_bottom_nav.dart';
+import '../../b2b/screens/b2b_enquiries_screen.dart';
+import '../../b2b/screens/b2b_explore_screen.dart';
+import '../../b2b/screens/b2b_orders_screen.dart';
+import '../../b2b/screens/b2b_requirement_form_screen.dart';
+import '../../b2b/screens/b2b_requirements_screen.dart';
 import '../../cart/presentation/cart_screen.dart';
 import '../../orders/presentation/order_tracking_screen.dart';
 import '../../products/presentation/product_details_screen.dart';
@@ -99,6 +104,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                   _buildGreeting(),
                   _buildSearchSection(),
                   _buildAskHastKala(),
+                  _buildBulkAndCustomSection(),
                   _buildHeroBanner(),
                   _buildExploreByCraft(),
                   _buildCuratedForYou(),
@@ -109,6 +115,176 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildBulkAndCustomSection() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppDimensions.lg, AppDimensions.lg, AppDimensions.lg, 0),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.borderLight),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.brown.withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: AppColors.terracotta.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.auto_awesome, size: 16, color: AppColors.terracotta),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Bulk & Custom Orders',
+                    style: AppTextStyles.titleSmall.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.brown,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const B2BRequirementsScreen()),
+                  ),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                  child: const Text(
+                    'Track Responses',
+                    style: TextStyle(color: AppColors.terracotta, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _bulkActionTile(
+                    icon: Icons.post_add_rounded,
+                    label: 'Post Requirement',
+                    color: AppColors.terracotta,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const B2BRequirementFormScreen()),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _bulkActionTile(
+                    icon: Icons.assignment_turned_in_outlined,
+                    label: 'Accepted / Status',
+                    color: AppColors.oliveGreen,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const B2BRequirementsScreen()),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _bulkActionTile(
+                    icon: Icons.groups_outlined,
+                    label: 'AI Artisan Match',
+                    color: AppColors.brown,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const B2BExploreScreen()),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _bulkActionTile(
+                    icon: Icons.inventory_outlined,
+                    label: 'Bulk Enquiries',
+                    color: AppColors.mustardGold,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const B2BEnquiriesScreen()),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const B2BOrdersScreen()),
+                ),
+                icon: const Icon(Icons.local_shipping_outlined, size: 16),
+                label: const Text('View Bulk Orders', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.brown,
+                  side: const BorderSide(color: AppColors.borderLight),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _bulkActionTile({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.charcoal),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

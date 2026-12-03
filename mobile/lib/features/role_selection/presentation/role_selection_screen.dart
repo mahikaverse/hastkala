@@ -101,7 +101,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                     ),
                     const SizedBox(height: AppDimensions.xxl),
 
-                    // Role cards
+                    // Role cards (Unified Seller + Buyer)
                     _RoleCard(
                       title: lang.t('artisanSeller'),
                       subtitle: lang.t('artisanSellerDesc'),
@@ -112,17 +112,8 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                     const SizedBox(height: AppDimensions.md),
 
                     _RoleCard(
-                      title: lang.t('b2bBuyer'),
-                      subtitle: lang.t('b2bBuyerDesc'),
-                      imagePath: 'assets/b2b-enum-img.png',
-                      isSelected: _selectedRole == UserRole.b2bSeller,
-                      onTap: () => setState(() => _selectedRole = UserRole.b2bSeller),
-                    ),
-                    const SizedBox(height: AppDimensions.md),
-
-                    _RoleCard(
                       title: lang.t('individualBuyer'),
-                      subtitle: lang.t('individualBuyerDesc'),
+                      subtitle: 'Shop handmade crafts, post bulk requirements & find AI-matched artisans',
                       imagePath: 'assets/buyer-enum-img.png',
                       isSelected: _selectedRole == UserRole.buyer,
                       onTap: () => setState(() => _selectedRole = UserRole.buyer),

@@ -7,6 +7,10 @@ import '../../../core/localization/language_provider.dart';
 import '../../../core/models/models.dart';
 import '../../../core/services/data_service.dart';
 import '../../../core/widgets/adaptive_product_image.dart';
+import '../../b2b/screens/b2b_enquiries_screen.dart';
+import '../../b2b/screens/b2b_orders_screen.dart';
+import '../../b2b/screens/b2b_requirement_form_screen.dart';
+import '../../b2b/screens/b2b_requirements_screen.dart';
 
 class OrderTrackingScreen extends StatefulWidget {
   final bool embeddedInShell;
@@ -64,6 +68,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
       ),
       body: Column(
         children: [
+          _buildBulkQuickBar(context),
           _buildFilterChips(arrivingOrders.length, historyOrders.length),
           Expanded(
             child: allOrders.isEmpty
@@ -98,6 +103,51 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildBulkQuickBar(BuildContext context) {
+    return Container(
+      color: AppColors.cream.withValues(alpha: 0.65),
+      padding: const EdgeInsets.fromLTRB(AppDimensions.lg, 10, AppDimensions.lg, 6),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            ActionChip(
+              avatar: const Icon(Icons.assignment_turned_in_outlined, size: 16, color: AppColors.terracotta),
+              label: const Text('Bulk Requirements & Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              backgroundColor: AppColors.surface,
+              side: BorderSide(color: AppColors.terracotta.withValues(alpha: 0.3)),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const B2BRequirementsScreen())),
+            ),
+            const SizedBox(width: 8),
+            ActionChip(
+              avatar: const Icon(Icons.post_add_rounded, size: 16, color: AppColors.brown),
+              label: const Text('Post Bulk', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              backgroundColor: AppColors.surface,
+              side: const BorderSide(color: AppColors.borderLight),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const B2BRequirementFormScreen())),
+            ),
+            const SizedBox(width: 8),
+            ActionChip(
+              avatar: const Icon(Icons.mark_chat_read_outlined, size: 16, color: AppColors.oliveGreen),
+              label: const Text('Bulk Enquiries', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              backgroundColor: AppColors.surface,
+              side: const BorderSide(color: AppColors.borderLight),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const B2BEnquiriesScreen())),
+            ),
+            const SizedBox(width: 8),
+            ActionChip(
+              avatar: const Icon(Icons.local_shipping_outlined, size: 16, color: AppColors.mustardGold),
+              label: const Text('Bulk Orders', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              backgroundColor: AppColors.surface,
+              side: const BorderSide(color: AppColors.borderLight),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const B2BOrdersScreen())),
+            ),
+          ],
+        ),
       ),
     );
   }

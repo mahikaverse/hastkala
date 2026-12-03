@@ -801,7 +801,22 @@ class B2BService {
       }
     }
 
-    // Fallback: smart multi-factor matching using Supabase artisans or local catalog
+    // Direct Groq AI matching using real registered + catalog artisans
+    final groqResult = await _matchArtisansWithGroqDirect(
+      title: title,
+      category: category,
+      craftType: craftType,
+      material: material,
+      quantity: quantity,
+      budgetMin: budgetMin,
+      budgetMax: budgetMax,
+      deliveryLocation: deliveryLocation,
+      customization: customization,
+      description: description,
+    );
+    if (groqResult != null) return groqResult;
+
+    // Smart catalog + artisan multi-factor fallback
     return _localArtisanMatchFallback(
       title: title,
       category: category,
@@ -813,6 +828,140 @@ class B2BService {
     );
   }
 
+  Future<List<ArtisanProfile>> _gatherArtisanPool() async {
+    final remote = await getArtisans();
+    final local = DataService().artisanProfiles;
+    final seenIds = <String>{};
+    final pool = <ArtisanProfile>[];
+    for (final a in [...local, ...remote]) {
+      if (seenIds.add(a.id)) pool.add(a);
+    }
+    return pool;
+  }
+
+  Future<B2BMatchResult?> _matchArtisansWithGroqDirect({
+    required String title,
+    String? category,
+    String? craftType,
+    String? material,
+    int? quantity,
+    double? budgetMin,
+    double? budgetMax,
+    String? deliveryLocation,
+    String? customization,
+    String? description,
+  }) async {
+    final apiKey = ApiConfig.groqApiKey;
+    if (apiKey.isEmpty) return null;
+
+    final pool = await _gatherArtisanPool();
+    if (pool.isEmpty) return null;
+
+    final published = DataService().publishedProducts;
+    final candidates = pool.take(12).map((a) {
+      final prods = published.where((p) => p.artisanId == a.id).take(4).map((p) => '${p.name} (${p.category}, ${p.material ?? p.craftType ?? ''})').join('; ');
+      return {
+        'id': a.id,
+        'name': a.name,
+        'craft': a.craftSpecialization,
+        'location': '${a.location}, ${a.state}',
+        'experience_years': a.yearsOfExperience,
+        'rating': a.averageRating,
+        'verified': a.isVerified,
+        'catalog_items': prods,
+      };
+    }).toList();
+
+    final prompt = 'You are Hastkala AI Artisan Matcher. Match the best artisans for this buyer requirement:\n'
+        'Title: $title\n'
+        'Category: ${category ?? 'Any'}\n'
+        'Craft: ${craftType ?? 'Any'}\n'
+        'Material: ${material ?? 'Any'}\n'
+        'Quantity: ${quantity ?? 'Flexible'}\n'
+        'Budget: ${budgetMin ?? 'Flexible'} - ${budgetMax ?? 'Flexible'}\n'
+        'Delivery Location: ${deliveryLocation ?? 'India'}\n'
+        'Customization: ${customization ?? 'None'}\n'
+        'Description: ${description ?? ''}\n\n'
+        'Registered Artisans:\n${jsonEncode(candidates)}\n\n'
+        'Return ONLY valid JSON ranking the top matching artisans (up to 6, highest match_score first, realistic scores 45-98 based on actual craft/material/catalog fit):\n'
+        '{"suggested_craft":"...", "estimated_production_time":"2-3 weeks", "ai_analysis":"2 sentence summary of why these artisans fit", "matches":[{"artisan_id":"id","match_score":94,"feasibility":"Very High","match_reason":"specific 1-2 sentence reason referencing their craft/catalog","highlight_tags":["Tag1","Tag2"]}]}';
+
+    const models = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
+    for (final model in models) {
+      try {
+        final res = await http
+            .post(
+              Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $apiKey',
+              },
+              body: jsonEncode({
+                'model': model,
+                'messages': [
+                  {'role': 'user', 'content': prompt},
+                ],
+                'temperature': 0.2,
+                'max_tokens': 900,
+              }),
+            )
+            .timeout(const Duration(seconds: 12));
+
+        if (res.statusCode != 200) continue;
+        final outer = jsonDecode(res.body) as Map<String, dynamic>;
+        final content = ((outer['choices'] as List?)?.first?['message']?['content'] ?? '').toString().trim();
+        final match = RegExp(r'\{[\s\S]*\}').firstMatch(content);
+        if (match == null) continue;
+        final parsed = jsonDecode(match.group(0)!) as Map<String, dynamic>;
+        final rawMatches = (parsed['matches'] as List?) ?? [];
+        if (rawMatches.isEmpty) continue;
+
+        final byId = {for (final a in pool) a.id: a};
+        final matchedArtisans = <B2BMatchedArtisan>[];
+        for (final m in rawMatches) {
+          if (m is! Map) continue;
+          final aid = (m['artisan_id'] ?? '').toString();
+          final a = byId[aid];
+          if (a == null) continue;
+          final score = (m['match_score'] is num) ? (m['match_score'] as num).round().clamp(40, 99) : 82;
+          matchedArtisans.add(
+            B2BMatchedArtisan(
+              artisanId: a.id,
+              artisanName: a.name,
+              avatarUrl: a.avatarUrl,
+              craftSpecialization: a.craftSpecialization,
+              location: a.location,
+              state: a.state,
+              yearsOfExperience: a.yearsOfExperience,
+              averageRating: a.averageRating,
+              totalReviews: a.totalReviews,
+              isVerified: a.isVerified,
+              matchScore: score,
+              matchReason: (m['match_reason'] ?? 'Strong match based on craft specialization and catalog.').toString(),
+              feasibility: (m['feasibility'] ?? (score >= 85 ? 'Very High' : 'High')).toString(),
+              highlightTags: (m['highlight_tags'] as List?)?.map((t) => t.toString()).take(3).toList() ?? ['Verified Artisan'],
+            ),
+          );
+        }
+
+        if (matchedArtisans.isEmpty) continue;
+        return B2BMatchResult(
+          success: true,
+          requirementSummary: "Requirement for '$title' (${quantity != null && quantity > 0 ? '$quantity pcs' : 'flexible units'})",
+          aiAnalysis: (parsed['ai_analysis'] ?? 'Hastkala AI evaluated registered artisans and their live product catalogs for your requirement.').toString(),
+          suggestedCraft: (parsed['suggested_craft'] ?? category ?? craftType ?? 'Handcrafted').toString(),
+          estimatedProductionTime: (parsed['estimated_production_time'] ?? '2-4 weeks').toString(),
+          matches: matchedArtisans,
+          totalMatches: matchedArtisans.length,
+          modelUsed: 'Groq AI ($model)',
+        );
+      } catch (_) {
+        continue;
+      }
+    }
+    return null;
+  }
+
   Future<B2BMatchResult> _localArtisanMatchFallback({
     required String title,
     String? category,
@@ -822,7 +971,7 @@ class B2BService {
     String? deliveryLocation,
     String? description,
   }) async {
-    var artisans = await getArtisans();
+    var artisans = await _gatherArtisanPool();
     if (artisans.isEmpty) {
       // Offline fallback dummy profiles
       artisans = [

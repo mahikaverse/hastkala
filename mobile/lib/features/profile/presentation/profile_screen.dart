@@ -7,6 +7,11 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/widgets/hastkala_bottom_nav.dart';
+import '../../b2b/screens/b2b_enquiries_screen.dart';
+import '../../b2b/screens/b2b_orders_screen.dart';
+import '../../b2b/screens/b2b_requirement_form_screen.dart';
+import '../../b2b/screens/b2b_requirements_screen.dart';
+import '../../b2b/screens/b2b_saved_artisans_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   final bool embeddedInShell;
@@ -77,6 +82,36 @@ class ProfileScreen extends StatelessWidget {
     final lang = LanguageProvider.of(context);
     final items = [
       _MenuItem(Icons.shopping_bag_outlined, lang.t('myOrders'), AppRoutes.orderTracking),
+      _MenuItem(
+        Icons.post_add_rounded,
+        'Post Bulk Requirement',
+        null,
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const B2BRequirementFormScreen())),
+      ),
+      _MenuItem(
+        Icons.assignment_turned_in_outlined,
+        'My Requirements & Responses',
+        null,
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const B2BRequirementsScreen())),
+      ),
+      _MenuItem(
+        Icons.mark_chat_read_outlined,
+        'Bulk Enquiries',
+        null,
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const B2BEnquiriesScreen())),
+      ),
+      _MenuItem(
+        Icons.local_shipping_outlined,
+        'Bulk Orders',
+        null,
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const B2BOrdersScreen())),
+      ),
+      _MenuItem(
+        Icons.bookmark_outline_rounded,
+        'Saved Artisans',
+        null,
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const B2BSavedArtisansScreen())),
+      ),
       _MenuItem(Icons.favorite_outline, lang.t('wishlist'), null),
       _MenuItem(Icons.location_on_outlined, lang.t('savedAddresses'), null),
       _MenuItem(Icons.payment_outlined, lang.t('paymentMethods'), null),
@@ -101,7 +136,9 @@ class ProfileScreen extends StatelessWidget {
                 title: Text(item.title, style: AppTextStyles.bodyMedium),
                 trailing: Icon(Icons.chevron_right, color: AppColors.textSecondary),
                 onTap: () {
-                  if (item.route != null) {
+                  if (item.onTap != null) {
+                    item.onTap!();
+                  } else if (item.route != null) {
                     Navigator.pushNamed(context, item.route!);
                   }
                 },
@@ -178,5 +215,6 @@ class _MenuItem {
   final IconData icon;
   final String title;
   final String? route;
-  const _MenuItem(this.icon, this.title, this.route);
+  final VoidCallback? onTap;
+  const _MenuItem(this.icon, this.title, this.route, {this.onTap});
 }
