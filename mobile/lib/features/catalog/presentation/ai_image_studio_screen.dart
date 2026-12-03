@@ -32,6 +32,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
   bool _showEnhanced = true;
   bool _showBackgrounds = false;
   bool _isProcessing = true;
+  bool _isGeneratingScene = false;
   bool _hasError = false;
   String? _errorMessage;
   String? _activeImagePath;
@@ -150,46 +151,12 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
           final qWarn = data['quality_warning']?.toString();
           final steps = List<String>.from(data['processing_steps'] ?? []);
 
-          // Automatic AI Mode: generate a realistic editorial scene tailored to the product
-          Uint8List? autoBytes;
-          String? autoBgPath;
-          if (transparentB64 != null && transparentB64.isNotEmpty) {
-            try {
-              final clean = transparentB64.contains(',')
-                  ? transparentB64.split(',').last
-                  : transparentB64;
-              final cutoutBytes = base64Decode(clean);
-              final aiScene = await ImageCompositionService().generateAIScene(
-                subjectBytes: cutoutBytes,
-                category: detCat ?? '',
-                seed: _sceneSeed,
-                outputSize: 1080,
-              );
-              if (aiScene != null && aiScene['generatedBytes'] is Uint8List) {
-                autoBytes = aiScene['generatedBytes'] as Uint8List;
-                autoBgPath = aiScene['sceneBackgroundPath'] as String?;
-                steps.add('AI editorial studio scene generated');
-              } else {
-                final recBg = _resolveRecommendedBackground(recBgId, detCat);
-                autoBytes = await ImageCompositionService().harmonizeScene(
-                  subjectBytes: cutoutBytes,
-                  background: recBg,
-                  shadowIntensity: recBg.shadowIntensity,
-                  outputSize: 1080,
-                );
-                if (autoBytes != null) {
-                  steps.add('Auto studio background & lighting applied');
-                }
-              }
-            } catch (_) {}
-          }
-
           if (!mounted) return;
           setState(() {
             _enhancedBase64 = enhancedB64;
             _transparentBase64 = transparentB64;
-            _autoStudioBytes = autoBytes;
-            _autoSceneBgPath = autoBgPath;
+            _autoStudioBytes = null;
+            _autoSceneBgPath = null;
             _detectedCategory = detCat;
             _recommendedBackgroundId = recBgId;
             _qualityWarning = qWarn;
@@ -235,6 +202,60 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     final recs = ProductBackground.getRecommended(cat);
     if (recs.isNotEmpty) return recs.first;
     return ProductBackground.defaultBackground;
+  }
+
+  Future<void> _generateAISceneWithAI() async {
+    if (_transparentBase64 == null || _transparentBase64!.isEmpty) {
+      await _openBackgroundStudio(autoHarmonize: true);
+      return;
+    }
+    setState(() => _isGeneratingScene = true);
+    try {
+      final clean = _transparentBase64!.contains(',')
+          ? _transparentBase64!.split(',').last
+          : _transparentBase64!;
+      final cutoutBytes = base64Decode(clean);
+      Uint8List? autoBytes;
+      String? autoBgPath;
+
+      final aiScene = await ImageCompositionService().generateAIScene(
+        subjectBytes: cutoutBytes,
+        category: _detectedCategory ?? '',
+        seed: _sceneSeed,
+        outputSize: 1080,
+      );
+      if (aiScene != null && aiScene['generatedBytes'] is Uint8List) {
+        autoBytes = aiScene['generatedBytes'] as Uint8List;
+        autoBgPath = aiScene['sceneBackgroundPath'] as String?;
+      } else {
+        final recBg = _resolveRecommendedBackground(
+          _recommendedBackgroundId,
+          _detectedCategory,
+        );
+        autoBytes = await ImageCompositionService().harmonizeScene(
+          subjectBytes: cutoutBytes,
+          background: recBg,
+          shadowIntensity: recBg.shadowIntensity,
+          outputSize: 1080,
+        );
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _isGeneratingScene = false;
+        if (autoBytes != null) {
+          _autoStudioBytes = autoBytes;
+          _autoSceneBgPath = autoBgPath;
+          _showEnhanced = true;
+          _showBackgrounds = false;
+          if (!_completedSteps.contains('AI studio scene added')) {
+            _completedSteps = [..._completedSteps, 'AI studio scene added'];
+          }
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isGeneratingScene = false);
+    }
   }
 
   Future<void> _approveAutoStudioPhoto() async {
@@ -494,8 +515,8 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
           fit: StackFit.expand,
           children: [
             _buildCurrentImage(),
-            if (_isProcessing) _buildScanningOverlay(),
-            if (!_isProcessing)
+            if (_isProcessing || _isGeneratingScene) _buildScanningOverlay(),
+            if (!_isProcessing && !_isGeneratingScene)
               Positioned(
                 top: AppDimensions.md,
                 left: AppDimensions.md,
@@ -1049,29 +1070,33 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     if (_showBackgrounds) {
       primaryLabel = 'Edit in Manual Studio';
       primaryAction = () => _openBackgroundStudio(autoHarmonize: false);
-      secondaryLabel = 'Auto Studio Background';
-      secondaryAction = () => _openBackgroundStudio(autoHarmonize: true);
-      tertiaryLabel = 'Regenerate with AI';
-      tertiaryAction = _enhanceImage;
+      secondaryLabel = 'Edit with AI';
+      secondaryAction = _generateAISceneWithAI;
+      tertiaryLabel = 'Retake Photo';
+      tertiaryAction = _retakePhoto;
     } else if (_showEnhanced && (_autoStudioBytes != null || hasEnhanced)) {
       primaryLabel = 'Approve & Continue';
       primaryAction = _approveAutoStudioPhoto;
-      secondaryLabel = 'Manual Edit (Background & Lighting)';
-      secondaryAction = () => _openBackgroundStudio(autoHarmonize: false);
-      tertiaryLabel = _qualityWarning != null ? 'Retake Photo' : 'Regenerate with AI';
+      secondaryLabel = _autoStudioBytes == null
+          ? 'Edit with AI (Add Studio Scene)'
+          : 'Regenerate AI Scene';
+      secondaryAction = () {
+        if (_autoStudioBytes != null) _sceneSeed += 17;
+        _generateAISceneWithAI();
+      };
+      tertiaryLabel = _qualityWarning != null
+          ? 'Retake Photo'
+          : 'Choose Background Manually';
       tertiaryAction = _qualityWarning != null
           ? _retakePhoto
-          : () {
-              _sceneSeed += 17;
-              _enhanceImage();
-            };
+          : () => _openBackgroundStudio(autoHarmonize: false);
     } else if (hasEnhanced) {
       primaryLabel = 'Keep Original Photo';
       primaryAction = _keepOriginal;
-      secondaryLabel = 'Manual Edit (Background & Lighting)';
-      secondaryAction = () => _openBackgroundStudio(autoHarmonize: false);
-      tertiaryLabel = 'Regenerate with AI';
-      tertiaryAction = _enhanceImage;
+      secondaryLabel = 'Edit with AI';
+      secondaryAction = _generateAISceneWithAI;
+      tertiaryLabel = 'Choose Background Manually';
+      tertiaryAction = () => _openBackgroundStudio(autoHarmonize: false);
     } else {
       primaryLabel = 'Keep Original Photo';
       primaryAction = _keepOriginal;
