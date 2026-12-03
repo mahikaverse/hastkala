@@ -11,12 +11,18 @@ import '../../../core/models/product_model.dart';
 import '../../../core/services/data_service.dart';
 import '../../../core/widgets/adaptive_product_image.dart';
 import '../../../core/widgets/full_screen_image_viewer.dart';
-import '../../b2b/screens/b2b_requirement_form_screen.dart';
+import '../../b2b/screens/b2b_artisan_profile_screen.dart';
+import '../../b2b/services/b2b_service.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
-  const ProductDetailsScreen({super.key, required this.product});
+  const ProductDetailsScreen({
+    super.key,
+    required this.product,
+    this.marketplaceProduct,
+  });
 
   final Product product;
+  final MarketplaceProduct? marketplaceProduct;
 
   @override
   State<ProductDetailsScreen> createState() => _ProductDetailsScreenState();
@@ -1193,13 +1199,15 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     );
   }
 
-  void _openBulkRequirementForProduct() {
+  Future<void> _openBulkRequirementForProduct() async {
     final data = DataService();
-    MarketplaceProduct? matched;
-    for (final p in data.publishedProducts) {
-      if (p.id.hashCode.abs() == _product.id || p.name == _product.name) {
-        matched = p;
-        break;
+    MarketplaceProduct? matched = widget.marketplaceProduct;
+    if (matched == null) {
+      for (final p in data.publishedProducts) {
+        if (p.id.hashCode.abs() == _product.id || p.name == _product.name) {
+          matched = p;
+          break;
+        }
       }
     }
     matched ??= MarketplaceProduct(
@@ -1227,9 +1235,40 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       return;
     }
 
+    ArtisanProfile? resolvedArtisan;
+    try {
+      final artisans = await B2BService().getArtisans();
+      for (final a in artisans) {
+        if (a.id == matched.artisanId ||
+            a.name.toLowerCase() == _product.artisan.toLowerCase()) {
+          resolvedArtisan = a;
+          break;
+        }
+      }
+    } catch (_) {}
+
+    resolvedArtisan ??= ArtisanProfile(
+      id: matched.artisanId,
+      userId: matched.artisanId,
+      name: _product.artisan,
+      craftSpecialization: matched.craftType ?? matched.category,
+      location: _product.location,
+      state: '',
+      isVerified: true,
+      createdAt: DateTime.now(),
+      averageRating: _product.rating,
+      totalReviews: _product.reviews,
+    );
+
+    if (!mounted) return;
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => B2BRequirementFormScreen(product: matched)),
+      MaterialPageRoute(
+        builder: (_) => B2BArtisanProfileScreen(
+          artisan: resolvedArtisan!,
+          initialProductForRequirement: matched,
+        ),
+      ),
     );
   }
 

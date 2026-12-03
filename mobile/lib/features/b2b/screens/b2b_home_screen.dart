@@ -5,11 +5,13 @@ import '../../../app/theme/app_colors.dart';
 import '../../../core/helpers/craft_image_helper.dart';
 import '../../../core/helpers/artisan_image_helper.dart';
 import '../../../core/models/marketplace_product.dart';
+import '../../../core/models/product_model.dart';
 import '../../../core/models/artisan_profile.dart';
+import '../../../core/services/data_service.dart';
+import '../../products/presentation/product_details_screen.dart';
 import '../services/b2b_service.dart';
 import 'b2b_explore_screen.dart';
 import 'b2b_requirement_form_screen.dart';
-import 'b2b_product_detail_screen.dart';
 import 'b2b_artisan_profile_screen.dart';
 import 'b2b_regional_artisans_screen.dart';
 import '../../../core/localization/language_provider.dart';
@@ -43,8 +45,11 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
         _service.exploreProducts(),
         _service.getArtisans(),
       ]);
+      final loadedProducts = results[0] as List<MarketplaceProduct>;
       setState(() {
-        _featuredProducts = results[0] as List<MarketplaceProduct>;
+        _featuredProducts = loadedProducts.isNotEmpty
+            ? loadedProducts
+            : DataService().publishedProducts;
         _topArtisans = results[1] as List<ArtisanProfile>;
         _isLoading = false;
       });
@@ -156,44 +161,6 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: () => Navigator.pushNamed(context, AppRoutes.orderTracking),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.brown.withValues(alpha: 0.1),
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.receipt_long_outlined,
-                          color: AppColors.brown.withValues(alpha: 0.75),
-                          size: 21,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: () => Navigator.pushNamed(context, AppRoutes.cart),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.brown.withValues(alpha: 0.1),
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.shopping_cart_outlined,
-                          color: AppColors.terracotta,
-                          size: 21,
-                        ),
-                      ),
                     ),
                     const SizedBox(width: 10),
                     // Profile avatar
@@ -333,40 +300,6 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                       _buildStatItem(Icons.category_outlined, '20+', lang.t('b2bStatCategories'), AppColors.oliveGreen),
                       _buildStatItem(Icons.location_on_outlined, '200+', lang.t('b2bStatClusters'), AppColors.mustardGold),
                       _buildStatItem(Icons.verified_outlined, 'Trusted by', lang.t('b2bStatBusinesses'), AppColors.brown),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            // ── Buyer Quick Features (Retail Shop, Cart, Arriving Orders) ──
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildBuyerQuickChip(
-                        icon: Icons.storefront_outlined,
-                        label: 'Shop Retail Crafts',
-                        color: AppColors.terracotta,
-                        onTap: () => Navigator.pushNamed(context, AppRoutes.productListing),
-                      ),
-                      const SizedBox(width: 8),
-                      _buildBuyerQuickChip(
-                        icon: Icons.shopping_cart_outlined,
-                        label: 'My Cart',
-                        color: AppColors.brown,
-                        onTap: () => Navigator.pushNamed(context, AppRoutes.cart),
-                      ),
-                      const SizedBox(width: 8),
-                      _buildBuyerQuickChip(
-                        icon: Icons.local_shipping_outlined,
-                        label: 'Orders & Arriving',
-                        color: AppColors.oliveGreen,
-                        onTap: () => Navigator.pushNamed(context, AppRoutes.orderTracking),
-                      ),
                     ],
                   ),
                 ),
@@ -1044,7 +977,10 @@ Icons.palette_outlined,
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => B2BProductDetailScreen(product: product),
+            builder: (_) => ProductDetailsScreen(
+              product: Product.fromMarketplaceProduct(product),
+              marketplaceProduct: product,
+            ),
           ),
         );
       },

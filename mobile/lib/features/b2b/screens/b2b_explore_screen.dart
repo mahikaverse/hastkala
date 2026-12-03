@@ -3,8 +3,9 @@ import '../../../app/theme/app_colors.dart';
 import '../../../core/helpers/craft_image_helper.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/marketplace_product.dart';
+import '../../../core/models/product_model.dart';
+import '../../products/presentation/product_details_screen.dart';
 import '../services/b2b_service.dart';
-import 'b2b_product_detail_screen.dart';
 
 
 class B2BExploreScreen extends StatefulWidget {
@@ -450,7 +451,10 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => B2BProductDetailScreen(product: product),
+            builder: (_) => ProductDetailsScreen(
+              product: Product.fromMarketplaceProduct(product),
+              marketplaceProduct: product,
+            ),
           ),
         );
       },

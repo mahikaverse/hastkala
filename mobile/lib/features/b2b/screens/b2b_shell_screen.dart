@@ -8,6 +8,7 @@ import '../../orders/presentation/order_tracking_screen.dart';
 import 'b2b_home_screen.dart';
 import 'b2b_explore_screen.dart';
 import 'b2b_requirements_screen.dart';
+import 'b2b_requirement_form_screen.dart';
 import 'b2b_enquiries_screen.dart';
 import 'b2b_orders_screen.dart';
 import 'b2b_profile_screen.dart';
@@ -115,7 +116,14 @@ class _B2BShellScreenState extends State<B2BShellScreen> {
           centerButton: HastKalaCenterButton(
             icon: Icons.add_rounded,
             label: lang.t('postRequirement'),
-            onTap: () => _switchScreen(_screenRequirements),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const B2BRequirementFormScreen(),
+                ),
+              );
+            },
           ),
         ),
       ),

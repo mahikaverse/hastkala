@@ -6,14 +6,21 @@ import '../../../core/helpers/artisan_image_helper.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/artisan_profile.dart';
 import '../../../core/models/marketplace_product.dart';
+import '../../../core/models/product_model.dart';
+import '../../products/presentation/product_details_screen.dart';
 import '../services/b2b_service.dart';
-import 'b2b_product_detail_screen.dart';
 import 'b2b_enquiry_form_screen.dart';
+import 'b2b_requirement_form_screen.dart';
 
 class B2BArtisanProfileScreen extends StatefulWidget {
   final ArtisanProfile artisan;
+  final MarketplaceProduct? initialProductForRequirement;
 
-  const B2BArtisanProfileScreen({super.key, required this.artisan});
+  const B2BArtisanProfileScreen({
+    super.key,
+    required this.artisan,
+    this.initialProductForRequirement,
+  });
 
   @override
   State<B2BArtisanProfileScreen> createState() => _B2BArtisanProfileScreenState();
@@ -166,35 +173,109 @@ class _B2BArtisanProfileScreenState extends State<B2BArtisanProfileScreen> {
             ),
           ],
         ),
-        child: SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => B2BEnquiryFormScreen(
-                    artisanId: artisan.id,
-                    artisanName: artisan.name,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.initialProductForRequirement != null) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.cream,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.terracotta.withValues(alpha: 0.25),
                   ),
                 ),
-              );
-            },
-            icon: const Icon(Icons.send_outlined, size: 18),
-            label: Text(
-              lang.t('b2bSendEnquiry'),
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.terracotta,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                child: Row(
+                  children: [
+                    const Icon(Icons.inventory_2_outlined,
+                        size: 16, color: AppColors.terracotta),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Selected: ${widget.initialProductForRequirement!.name} (MOQ ${widget.initialProductForRequirement!.minBulkQuantity})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.brown,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              elevation: 0,
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => B2BEnquiryFormScreen(
+                            artisanId: artisan.id,
+                            artisanName: artisan.name,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.send_outlined, size: 17),
+                    label: Text(
+                      lang.t('b2bSendEnquiry'),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.brown,
+                      side: BorderSide(
+                          color: AppColors.brown.withValues(alpha: 0.3)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      final selected = widget.initialProductForRequirement ??
+                          (_products.isNotEmpty ? _products.first : null);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              B2BRequirementFormScreen(product: selected),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.post_add_rounded, size: 18),
+                    label: Text(
+                      lang.t('b2bPostRequirement'),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.terracotta,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      elevation: 0,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -627,7 +708,10 @@ class _B2BArtisanProfileScreenState extends State<B2BArtisanProfileScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => B2BProductDetailScreen(product: product),
+                        builder: (_) => ProductDetailsScreen(
+                          product: Product.fromMarketplaceProduct(product),
+                          marketplaceProduct: product,
+                        ),
                       ),
                     );
                   },
