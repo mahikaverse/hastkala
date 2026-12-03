@@ -217,6 +217,7 @@ class ImageCompositionService {
   Future<String> compositeAndSave({
     required String originalPath,
     Uint8List? transparentBytes,
+    Uint8List? preHarmonizedBytes,
     required ProductBackground background,
     Offset position = Offset.zero,
     double scale = 1.0,
@@ -255,6 +256,28 @@ class ImageCompositionService {
         final cutoutFile = File('${editDir.path}/cutout_$timestamp.png');
         await cutoutFile.writeAsBytes(transparentBytes);
         savedCutoutPath = cutoutFile.path;
+      }
+
+      // If the user already previewed and approved the exact harmonized image,
+      // save those exact bytes without regenerating or altering them.
+      if (preHarmonizedBytes != null && preHarmonizedBytes.isNotEmpty) {
+        final savedFile = File('${editDir.path}/hastkala_studio_${timestamp}_${background.id}.jpg');
+        await savedFile.writeAsBytes(preHarmonizedBytes);
+        await _writeStudioSidecar(
+          savedPath: savedFile.path,
+          originalPath: originalPath,
+          cutoutPath: savedCutoutPath,
+          backgroundId: background.id,
+          shadowIntensity: effShadow,
+          lightingIntensity: lightingIntensity,
+          warmth: warmth,
+          lightingPreset: lightingPreset,
+          enableReflection: enableReflection,
+          scale: scale,
+          position: position,
+          rotation: rotation,
+        );
+        return savedFile.path;
       }
 
       // Try backend AI Scene Harmonization first when a scene background is selected
@@ -334,22 +357,9 @@ class ImageCompositionService {
         bgPainter.paint(canvas, size);
       }
 
-      // 2. Draw Realistic Contact Shadow + Ambient Occlusion
-      if (!background.isTransparent && !background.isOriginal && effShadow > 0) {
-        final shadowPainter = ProductContactShadowPainter(
-          intensity: effShadow,
-          scale: scale,
-          offset: Offset(
-            position.dx * (outputWidth / 350.0),
-            position.dy * (outputHeight / 350.0),
-          ),
-        );
-        shadowPainter.paint(canvas, size);
-      }
-
-      // 3. Draw Product Subject with ColorFilter relighting & temperature matching
-      final double targetMaxW = outputWidth * 0.75 * scale;
-      final double targetMaxH = outputHeight * 0.75 * scale;
+      // 2. Compute Product Placement (consistent 80% framing) & Grounded Shadow
+      final double targetMaxW = outputWidth * 0.80 * scale;
+      final double targetMaxH = outputHeight * 0.80 * scale;
 
       final double scaleFactor = math.min(
         targetMaxW / subjectImage.width,
@@ -360,7 +370,7 @@ class ImageCompositionService {
       final double drawH = subjectImage.height * scaleFactor;
 
       final double drawX = (outputWidth - drawW) / 2.0 + (position.dx * (outputWidth / 350.0));
-      final double drawY = (outputHeight - drawH) / 2.0 + (position.dy * (outputHeight / 350.0));
+      final double drawY = (outputHeight - drawH) * 0.46 + (position.dy * (outputHeight / 350.0));
 
       final srcRect = Rect.fromLTWH(
         0,
@@ -369,6 +379,34 @@ class ImageCompositionService {
         subjectImage.height.toDouble(),
       );
       final dstRect = Rect.fromLTWH(drawX, drawY, drawW, drawH);
+
+      // Draw Realistic Contact Shadow + Ambient Occlusion directly under dstRect.bottom
+      if (!background.isTransparent && !background.isOriginal && effShadow > 0) {
+        final contactRect = Rect.fromCenter(
+          center: Offset(dstRect.center.dx, dstRect.bottom - 2),
+          width: drawW * 0.88,
+          height: math.max(18.0, drawH * 0.12),
+        );
+        final castRect = Rect.fromCenter(
+          center: Offset(dstRect.center.dx + 10, dstRect.bottom + 4),
+          width: drawW * 1.02,
+          height: math.max(28.0, drawH * 0.18),
+        );
+        canvas.drawOval(
+          castRect,
+          Paint()
+            ..color = Colors.black.withValues(alpha: (0.22 * effShadow).clamp(0.0, 0.45))
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 26),
+        );
+        canvas.drawOval(
+          contactRect,
+          Paint()
+            ..color = Colors.black.withValues(alpha: (0.42 * effShadow).clamp(0.0, 0.70))
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+        );
+      }
+
+      // 3. Draw Product Subject with ColorFilter relighting & temperature matching
 
       final paint = Paint()
         ..filterQuality = FilterQuality.high

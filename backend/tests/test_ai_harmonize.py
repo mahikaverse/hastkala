@@ -105,3 +105,31 @@ def test_tight_framing_and_artifact_removal():
     # Stray speck removed & excessive empty margin eliminated
     assert cleaned.width < 180
     assert cleaned.height < 180
+
+
+def test_laptop_other_products_preservation():
+    from app.api.ai import detect_product_category, harmonize_scene_pil
+
+    # Wide dark boxy laptop-like cutout
+    arr = np.zeros((400, 500, 4), dtype=np.uint8)
+    arr[90:310, 60:440, :3] = (38, 40, 44)
+    arr[90:310, 60:440, 3] = 255
+    # Distinctive screen logo patch inside product that must be preserved
+    arr[150:210, 190:310, :3] = (20, 140, 220)
+    laptop_cutout = Image.fromarray(arr, mode="RGBA")
+
+    det = detect_product_category(laptop_cutout)
+    assert det["detected_category"] != "electronics"
+
+    out = harmonize_scene_pil(
+        subject_rgba=laptop_cutout,
+        bg_top_hex="#EDE8E1",
+        bg_bottom_hex="#D9CDBF",
+        shadow_intensity=0.8,
+        output_size=1080,
+    )
+    assert out.size == (1080, 1080)
+    out_arr = np.array(out)
+    # Screen logo color (blue channel > red channel) must be preserved in center
+    center_logo = out_arr[360:460, 440:640]
+    assert center_logo[:, :, 2].mean() > center_logo[:, :, 0].mean()

@@ -341,7 +341,7 @@ class _AIProductBackgroundStudioScreenState
       position: item.position,
       scale: item.scale,
       rotation: item.rotation,
-      outputSize: 900,
+      outputSize: 1080,
     );
     if (!mounted) return;
     setState(() {
@@ -532,6 +532,7 @@ class _AIProductBackgroundStudioScreenState
         final savedPath = await _compositionService.compositeAndSave(
           originalPath: item.originalPath,
           transparentBytes: item.transparentBytes,
+          preHarmonizedBytes: item.harmonizedPreviewBytes,
           background: item.selectedBackground,
           position: item.position,
           scale: item.scale,
@@ -568,22 +569,36 @@ class _AIProductBackgroundStudioScreenState
     return Scaffold(
       backgroundColor: AppColors.frenchPorcelain,
       appBar: _buildAppBar(),
-      body: Column(
-        children: [
-          // 1. Horizontal multi-image thumbnail strip (if multiple images or add button)
-          _buildMultiImageStrip(),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Column(
+          children: [
+            // 1. Horizontal multi-image thumbnail strip (if multiple images or add button)
+            _buildMultiImageStrip(),
 
-          // 2. Interactive Center Preview Canvas
-          Expanded(
-            child: _buildInteractiveCanvas(),
-          ),
+            // 2. Interactive Center Preview Canvas (always stays spacious)
+            Expanded(
+              child: _buildInteractiveCanvas(),
+            ),
 
-          // 3. Compact Toolbar & Adjustment Controls
-          _buildControlsBar(),
-
-          // 4. Background Selection Library & Category Tabs
-          _buildBackgroundSelector(),
-        ],
+            // 3. Responsive Scroll-Safe Controls + Background Selector
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.46,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildControlsBar(),
+                    _buildBackgroundSelector(),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: _buildBottomBar(),
     );
@@ -603,14 +618,16 @@ class _AIProductBackgroundStudioScreenState
         children: [
           const Text(
             'AI Background Studio',
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 17,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: AppColors.frenchPorcelain,
             ),
           ),
           Text(
             'Choose professional lighting & backdrops',
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w400,
@@ -829,8 +846,8 @@ class _AIProductBackgroundStudioScreenState
                       child: Transform.scale(
                         scale: item.scale,
                         child: FractionallySizedBox(
-                        widthFactor: 0.75,
-                        heightFactor: 0.75,
+                        widthFactor: 0.80,
+                        heightFactor: 0.80,
                         child: item.selectedBackground.isOriginal ||
                                 item.transparentBytes == null
                             ? Image.file(
@@ -917,22 +934,21 @@ class _AIProductBackgroundStudioScreenState
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Row 1: Zoom Slider + Angle Indicator (never overflows)
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Zoom Out
               IconButton(
                 icon: const Icon(Icons.zoom_out, size: 20, color: AppColors.umbra),
                 tooltip: 'Zoom Out',
+                visualDensity: VisualDensity.compact,
                 onPressed: () {
                   setState(() {
                     item.recordSnapshot();
                     item.scale = (item.scale - 0.1).clamp(_minScale, _maxScale);
+                    item.harmonizedPreviewBytes = null;
                   });
                 },
               ),
-
-              // Zoom Level Slider
               Expanded(
                 child: SliderTheme(
                   data: SliderTheme.of(context).copyWith(
@@ -947,105 +963,115 @@ class _AIProductBackgroundStudioScreenState
                     min: _minScale,
                     max: _maxScale,
                     onChanged: (val) {
-                      setState(() => item.scale = val);
+                      setState(() {
+                        item.scale = val;
+                        item.harmonizedPreviewBytes = null;
+                      });
                     },
                   ),
                 ),
               ),
-
-              // Zoom In
               IconButton(
                 icon: const Icon(Icons.zoom_in, size: 20, color: AppColors.umbra),
                 tooltip: 'Zoom In',
+                visualDensity: VisualDensity.compact,
                 onPressed: () {
                   setState(() {
                     item.recordSnapshot();
                     item.scale = (item.scale + 0.1).clamp(_minScale, _maxScale);
+                    item.harmonizedPreviewBytes = null;
                   });
                 },
               ),
-
-              const SizedBox(width: 4),
-
-              // Toggle Fine Position Controls
-              IconButton(
-                icon: Icon(
-                  Icons.open_with_rounded,
-                  size: 18,
-                  color: _showPositionControls ? AppColors.countryRubble : AppColors.umbra,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.frenchPorcelain,
+                  borderRadius: BorderRadius.circular(6),
                 ),
-                tooltip: 'Adjust Position',
-                onPressed: () => setState(() => _showPositionControls = !_showPositionControls),
-              ),
-
-              // Toggle Lighting & Shadow Controls
-              IconButton(
-                icon: Icon(
-                  Icons.tune_rounded,
-                  size: 18,
-                  color: _showLightingControls ? AppColors.terracotta : AppColors.umbra,
+                child: Text(
+                  '${(_activeItem.rotation * 180 / 3.141592653589793).round()}°',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.umbra,
+                  ),
                 ),
-                tooltip: 'Lighting & Shadow',
-                onPressed: () => setState(() => _showLightingControls = !_showLightingControls),
-              ),
-
-              // Fine Rotate -5° & +5° with live angle indicator
-              IconButton(
-                icon: const Icon(Icons.rotate_left_rounded, size: 20, color: AppColors.umbra),
-                tooltip: 'Rotate Left 5°',
-                onPressed: () => _rotateBy(-0.08726646259971647),
-              ),
-              Text(
-                '${(_activeItem.rotation * 180 / 3.141592653589793).round()}°',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.umbra,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.rotate_right_rounded, size: 20, color: AppColors.umbra),
-                tooltip: 'Rotate Right 5°',
-                onPressed: () => _rotateBy(0.08726646259971647),
-              ),
-
-              // Reset Button
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded, size: 20, color: AppColors.umbra),
-                tooltip: 'Reset',
-                onPressed: _resetTransform,
-              ),
-
-              // Undo Button
-              IconButton(
-                icon: const Icon(Icons.undo_rounded, size: 20, color: AppColors.umbra),
-                tooltip: 'Undo',
-                onPressed: _undo,
               ),
             ],
           ),
+
+          // Row 2: Horizontally Scrollable Action Tools (zero overflow on any width)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildToolbarChip(
+                  icon: Icons.open_with_rounded,
+                  label: 'Position',
+                  active: _showPositionControls,
+                  onTap: () => setState(() => _showPositionControls = !_showPositionControls),
+                ),
+                const SizedBox(width: 6),
+                _buildToolbarChip(
+                  icon: Icons.tune_rounded,
+                  label: 'Lighting',
+                  active: _showLightingControls,
+                  onTap: () => setState(() => _showLightingControls = !_showLightingControls),
+                ),
+                const SizedBox(width: 6),
+                _buildToolbarChip(
+                  icon: Icons.rotate_left_rounded,
+                  label: '-5°',
+                  onTap: () => _rotateBy(-0.08726646259971647),
+                ),
+                const SizedBox(width: 6),
+                _buildToolbarChip(
+                  icon: Icons.rotate_right_rounded,
+                  label: '+5°',
+                  onTap: () => _rotateBy(0.08726646259971647),
+                ),
+                const SizedBox(width: 6),
+                _buildToolbarChip(
+                  icon: Icons.refresh_rounded,
+                  label: 'Reset',
+                  onTap: _resetTransform,
+                ),
+                const SizedBox(width: 6),
+                _buildToolbarChip(
+                  icon: Icons.undo_rounded,
+                  label: 'Undo',
+                  onTap: _undo,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
 
           // Secondary fine nudge position controls
           if (_showPositionControls)
             Padding(
               padding: const EdgeInsets.only(bottom: 6.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _buildNudgeButton(Icons.arrow_upward_rounded, const Offset(0, -15)),
-                  const SizedBox(width: 8),
-                  _buildNudgeButton(Icons.arrow_downward_rounded, const Offset(0, 15)),
-                  const SizedBox(width: 8),
-                  _buildNudgeButton(Icons.arrow_back_rounded, const Offset(-15, 0)),
-                  const SizedBox(width: 8),
-                  _buildNudgeButton(Icons.arrow_forward_rounded, const Offset(15, 0)),
-                  const SizedBox(width: 16),
-                  _buildAlignPresetButton('Top', const Offset(0, -60)),
-                  const SizedBox(width: 6),
-                  _buildAlignPresetButton('Center', Offset.zero),
-                  const SizedBox(width: 6),
-                  _buildAlignPresetButton('Bottom', const Offset(0, 60)),
-                ],
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _buildNudgeButton(Icons.arrow_upward_rounded, const Offset(0, -15)),
+                    const SizedBox(width: 8),
+                    _buildNudgeButton(Icons.arrow_downward_rounded, const Offset(0, 15)),
+                    const SizedBox(width: 8),
+                    _buildNudgeButton(Icons.arrow_back_rounded, const Offset(-15, 0)),
+                    const SizedBox(width: 8),
+                    _buildNudgeButton(Icons.arrow_forward_rounded, const Offset(15, 0)),
+                    const SizedBox(width: 16),
+                    _buildAlignPresetButton('Top', const Offset(0, -60)),
+                    const SizedBox(width: 6),
+                    _buildAlignPresetButton('Center', Offset.zero),
+                    const SizedBox(width: 6),
+                    _buildAlignPresetButton('Bottom', const Offset(0, 60)),
+                  ],
+                ),
               ),
             ),
 
@@ -1118,31 +1144,36 @@ class _AIProductBackgroundStudioScreenState
                       item.harmonizedPreviewBytes = null;
                     }),
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton.icon(
-                        onPressed: _resetTransform,
-                        icon: const Icon(Icons.restart_alt, size: 15),
-                        label: const Text('Reset', style: TextStyle(fontSize: 12)),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton.icon(
-                        onPressed: item.isHarmonizing ? null : _previewAIHarmonize,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.umbra,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextButton.icon(
+                          onPressed: _resetTransform,
+                          icon: const Icon(Icons.restart_alt, size: 15),
+                          label: const Text('Reset', style: TextStyle(fontSize: 12)),
                         ),
-                        icon: const Icon(Icons.auto_awesome, size: 14),
-                        label: Text(
-                          item.harmonizedPreviewBytes != null ? 'Reapply AI Blend' : 'AI Blend Preview',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                        ElevatedButton.icon(
+                          onPressed: item.isHarmonizing ? null : _previewAIHarmonize,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.umbra,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: const Icon(Icons.auto_awesome, size: 14),
+                          label: Text(
+                            item.harmonizedPreviewBytes != null ? 'Reapply AI Blend' : 'AI Blend Preview',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -1226,12 +1257,15 @@ class _AIProductBackgroundStudioScreenState
                 children: [
                   const Icon(Icons.auto_awesome, size: 14, color: AppColors.umbra),
                   const SizedBox(width: 6),
-                  Text(
-                    'Recommended setups for ${widget.productCategory}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.umbra,
+                  Flexible(
+                    child: Text(
+                      'Recommended setups for ${widget.productCategory}',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.umbra,
+                      ),
                     ),
                   ),
                 ],
@@ -1433,16 +1467,58 @@ class _AIProductBackgroundStudioScreenState
                     children: [
                       Icon(Icons.check_circle_outline_rounded, size: 18),
                       SizedBox(width: 8),
-                      Text(
-                        'Preview Final Photo',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                      Flexible(
+                        child: Text(
+                          'Preview Final Photo',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
                   ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildToolbarChip({
+    required IconData icon,
+    required String label,
+    bool active = false,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: active
+              ? AppColors.umbra.withValues(alpha: 0.12)
+              : AppColors.frenchPorcelain,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: active ? AppColors.umbra : AppColors.borderLight,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: active ? AppColors.terracotta : AppColors.umbra),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                color: AppColors.umbra,
+              ),
+            ),
+          ],
         ),
       ),
     );

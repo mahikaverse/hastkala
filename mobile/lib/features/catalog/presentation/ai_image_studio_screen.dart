@@ -944,12 +944,15 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
                   children: [
                     const Icon(Icons.auto_awesome, size: 20),
                     const SizedBox(width: AppDimensions.sm),
-                    Text(
-                      primaryLabel,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                    Flexible(
+                      child: Text(
+                        primaryLabel,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],
