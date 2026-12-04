@@ -1090,16 +1090,12 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     } else if (_showEnhanced && (_autoStudioBytes != null || hasEnhanced)) {
       primaryLabel = 'Approve & Continue';
       primaryAction = _approveAutoStudioPhoto;
-      secondaryLabel = _autoStudioBytes == null
-          ? 'Edit with AI (Add Studio Scene)'
-          : 'Regenerate AI Scene';
+      secondaryLabel = _autoStudioBytes == null ? 'Edit with AI' : 'Regenerate AI';
       secondaryAction = () {
         if (_autoStudioBytes != null) _sceneSeed += 17;
         _generateAISceneWithAI();
       };
-      tertiaryLabel = _qualityWarning != null
-          ? 'Retake Photo'
-          : 'Choose Background Manually';
+      tertiaryLabel = _qualityWarning != null ? 'Retake Photo' : 'Choose BG';
       tertiaryAction = _qualityWarning != null
           ? _retakePhoto
           : () => _openBackgroundStudio(autoHarmonize: false);
@@ -1108,12 +1104,12 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
       primaryAction = _keepOriginal;
       secondaryLabel = 'Edit with AI';
       secondaryAction = _generateAISceneWithAI;
-      tertiaryLabel = 'Choose Background Manually';
+      tertiaryLabel = 'Choose BG';
       tertiaryAction = () => _openBackgroundStudio(autoHarmonize: false);
     } else {
       primaryLabel = 'Keep Original Photo';
       primaryAction = _keepOriginal;
-      secondaryLabel = 'Manual Edit (Background & Lighting)';
+      secondaryLabel = 'Choose BG';
       secondaryAction = () => _openBackgroundStudio(autoHarmonize: false);
       tertiaryLabel = 'Retake Photo';
       tertiaryAction = _retakePhoto;
@@ -1122,9 +1118,9 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
     return Container(
       padding: const EdgeInsets.fromLTRB(
         AppDimensions.xl,
-        AppDimensions.lg,
+        AppDimensions.md,
         AppDimensions.xl,
-        AppDimensions.xxl,
+        AppDimensions.lg,
       ),
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -1135,6 +1131,72 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      onPressed: secondaryAction,
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppColors.border),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+                        ),
+                      ),
+                      icon: const Icon(Icons.auto_awesome, size: 16, color: AppColors.umbra),
+                      label: Flexible(
+                        child: Text(
+                          secondaryLabel,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.umbra,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SizedBox(
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      onPressed: tertiaryAction,
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppColors.border),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+                        ),
+                      ),
+                      icon: Icon(
+                        tertiaryLabel == 'Retake Photo'
+                            ? Icons.camera_alt_outlined
+                            : Icons.wallpaper_rounded,
+                        size: 16,
+                        color: AppColors.umbra,
+                      ),
+                      label: Flexible(
+                        child: Text(
+                          tertiaryLabel,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.umbra,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppDimensions.sm),
             SizedBox(
               width: double.infinity,
               height: 52,
@@ -1151,7 +1213,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.auto_awesome, size: 20),
+                    const Icon(Icons.check_circle_outline_rounded, size: 20),
                     const SizedBox(width: AppDimensions.sm),
                     Flexible(
                       child: Text(
@@ -1168,43 +1230,6 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
                 ),
               ),
             ),
-            const SizedBox(height: AppDimensions.sm),
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: OutlinedButton(
-                onPressed: secondaryAction,
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppColors.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-                  ),
-                ),
-                child: Text(
-                  secondaryLabel,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.umbra,
-                  ),
-                ),
-              ),
-            ),
-            if (hasEnhanced) ...[
-              const SizedBox(height: AppDimensions.sm),
-              GestureDetector(
-                onTap: tertiaryAction,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppDimensions.xs),
-                  child: Text(
-                    tertiaryLabel,
-                    style: AppTextStyles.buttonMedium.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),

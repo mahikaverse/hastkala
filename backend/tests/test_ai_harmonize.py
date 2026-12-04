@@ -279,3 +279,29 @@ def test_real_isnet_handbag_and_validation():
     bad_val = validate_cutout_alpha(np.full((100, 100), 255, dtype=np.uint8))
     assert bad_val["valid"] is False
     assert bad_val["warning"] is not None
+
+
+def test_real_birefnet_white_charger_preserved():
+    import cv2
+    from app.api.ai import remove_background_from_pil, validate_cutout_alpha
+
+    # Realistic wooden/beige desk background with a white charger adapter + cable + metal prongs
+    bg = np.full((420, 420, 3), (188, 158, 126), dtype=np.uint8)
+    # White charger adapter body
+    cv2.rectangle(bg, (150, 140), (270, 270), (245, 245, 248), thickness=-1)
+    # Metal prongs at top
+    cv2.rectangle(bg, (182, 108), (192, 140), (140, 145, 150), thickness=-1)
+    cv2.rectangle(bg, (228, 108), (238, 140), (140, 145, 150), thickness=-1)
+    # Thin white/grey USB cable loop at bottom
+    cv2.line(bg, (210, 270), (210, 355), (235, 235, 240), thickness=7)
+    cv2.line(bg, (210, 355), (300, 355), (235, 235, 240), thickness=7)
+
+    out_rgba = remove_background_from_pil(Image.fromarray(bg, mode="RGB"))
+    out_arr = np.array(out_rgba)
+    alpha = out_arr[:, :, 3]
+
+    val = validate_cutout_alpha(alpha)
+    assert val["valid"] is True
+    # White charger body must remain 100% opaque (NOT erased!)
+    h, w = alpha.shape
+    assert alpha[h // 3, w // 2] > 200

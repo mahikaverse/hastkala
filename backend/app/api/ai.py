@@ -27,7 +27,7 @@ def get_remove_session():
     global _rem_bg_session
     if _rem_bg_session is None:
         from rembg import new_session
-        for model_name in ("isnet-general-use", "u2net"):
+        for model_name in ("birefnet-general-lite", "isnet-general-use", "u2net"):
             try:
                 logger.info(f"[BG REMOVE] Initializing rembg {model_name} session...")
                 _rem_bg_session = new_session(model_name)
@@ -101,20 +101,19 @@ def _refine_and_tight_crop_rgba(rgba_img: Image.Image, pad: int = 6) -> Image.Im
     # 1. Remove faint background haze
     alpha[alpha < 18] = 0
 
-    # 2. Connected components: keep main subject + any part >= 1.5% of largest component
+    # 2. Connected components: keep main subject + any part >= 0.3% of largest component
+    #    (preserves thin charger cables, prongs, straps, and jewellery chains)
     binary = (alpha >= 25).astype(np.uint8)
     num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(binary, connectivity=8)
     if num_labels > 1:
         areas = stats[1:, cv2.CC_STAT_AREA]
         max_area = int(areas.max()) if len(areas) > 0 else 0
-        min_keep = max(32, int(max_area * 0.015))
+        min_keep = max(16, int(max_area * 0.003))
         keep_mask = np.zeros_like(binary)
         for lbl in range(1, num_labels):
             if stats[lbl, cv2.CC_STAT_AREA] >= min_keep:
                 keep_mask[labels == lbl] = 1
-        # Gentle 3x3 open removes stray 1px fringe pixels
-        keep_mask = cv2.morphologyEx(keep_mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-        # Preserve soft alpha inside kept support
+        # Preserve thin 1-2px cables/straps without morphological erosion
         keep_dilated = cv2.dilate(keep_mask, np.ones((3, 3), np.uint8), iterations=1)
         alpha = np.where(keep_dilated > 0, alpha, 0)
 
@@ -224,10 +223,16 @@ def _remove_enclosed_background_holes(
             continue
         mean_rim_dist = float(dist_map[rim].mean())
 
-        # Carve if raw model saw background (< 165) OR hole is clearly closer to bg than its rim
-        is_raw_hole = raw_alpha is not None and mean_raw_a < 165.0 and mean_hole_dist <= max(38.0, bg_spread * 2.4)
+        # NEVER erase regions where segmentation model is confident it is foreground
+        # (prevents erasing white chargers, white ceramics, or light-colored products).
+        if mean_raw_a > 185.0:
+            continue
+
+        # Carve if model saw background/low-confidence (< 175) inside an enclosed loop
+        is_raw_hole = mean_raw_a < 165.0 and mean_hole_dist <= max(38.0, bg_spread * 2.4)
         is_color_hole = (
-            mean_hole_dist <= max(20.0, bg_spread * 1.35)
+            mean_raw_a <= 185.0
+            and mean_hole_dist <= max(20.0, bg_spread * 1.35)
             and (
                 mean_rim_dist > max(20.0, bg_spread * 1.55)
                 or mean_rim_dist > (mean_hole_dist * 1.65 + 8.0)
