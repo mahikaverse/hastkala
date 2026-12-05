@@ -71,6 +71,10 @@ class ApiConfig {
       _resolvedBaseUrl = _envProdUrl;
     } else if (_envMode == 'auto') {
       await _resolveAuto();
+    } else {
+      final localUrls = _localCandidates();
+      final healthyLocal = await _firstHealthy(localUrls, const Duration(seconds: 2));
+      _resolvedBaseUrl = healthyLocal ?? _deviceLocalBaseUrl;
     }
 
     _initialized = true;
@@ -181,8 +185,13 @@ class ApiConfig {
     final list = <String>[baseUrl];
 
     final candidates = <String>[
-      if (_envProdUrl.isNotEmpty) _envProdUrl,
-      ..._localCandidates(),
+      if (_envMode == 'prod') ...[
+        if (_envProdUrl.isNotEmpty) _envProdUrl,
+        ..._localCandidates(),
+      ] else ...[
+        ..._localCandidates(),
+        if (_envProdUrl.isNotEmpty) _envProdUrl,
+      ],
     ];
 
     for (final c in candidates) {
