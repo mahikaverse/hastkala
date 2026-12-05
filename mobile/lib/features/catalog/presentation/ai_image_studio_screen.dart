@@ -126,7 +126,7 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
               contentType: MediaType('image', 'jpeg'),
             ),
           );
-          final res = await request.send().timeout(const Duration(seconds: 15));
+          final res = await request.send().timeout(const Duration(seconds: 90));
           if (res.statusCode == 200) {
             response = res;
             break;
