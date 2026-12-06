@@ -26,6 +26,7 @@ import '../features/catalog/presentation/ai_pricing_screen.dart';
 import '../features/catalog/presentation/ai_image_studio_screen.dart';
 import '../features/catalog/presentation/ai_product_background_studio_screen.dart';
 import '../features/catalog/presentation/ai_product_studio_screen.dart';
+import '../features/product_studio/presentation/product_studio_workspace_screen.dart';
 import '../features/products/screens/custom_camera_screen.dart';
 import '../features/catalog/presentation/catalog_screen.dart';
 import '../features/catalog/presentation/market_linkage_screen.dart';
@@ -77,6 +78,7 @@ abstract final class AppRoutes {
   static const String productBackgroundStudio = '/product-background-studio';
   static const String customCamera = '/custom-camera';
   static const String aiProductStudio = '/ai-product-studio';
+  static const String productStudioWorkspace = '/product-studio-workspace';
   static const String smartCatalog = '/smart-catalog';
   static const String aiPricing = '/ai-pricing';
   static const String marketLinkage = '/market-linkage';
@@ -211,6 +213,9 @@ class AppRouter {
         );
       case AppRoutes.aiProductStudio:
         return _buildRoute(const AIProductStudioScreen(), settings: settings);
+      case AppRoutes.productStudioWorkspace:
+        final projectId = settings.arguments as String?;
+        return _buildRoute(ProductStudioWorkspaceScreen(initialProjectId: projectId), settings: settings);
       case AppRoutes.smartCatalog:
         return _buildRoute(const CatalogScreen(), settings: settings);
       case AppRoutes.aiPricing:
