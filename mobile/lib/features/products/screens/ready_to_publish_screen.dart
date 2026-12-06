@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
@@ -12,6 +13,7 @@ import '../../../core/services/data_service.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/widgets/catalogue_step_header.dart';
 import '../models/product_draft.dart';
+import '../widgets/draft_image_widget.dart';
 import 'set_price_screen.dart';
 import 'voice_step1_details_screen.dart';
 import 'voice_step2_quantity_screen.dart';
@@ -78,19 +80,12 @@ class _ReadyToPublishScreenState extends State<ReadyToPublishScreen> {
   }
 
   Widget _buildImageWidget(String path) {
-    if (path.startsWith('data:')) {
-      final base64Str = path.contains(',') ? path.split(',').last : path;
-      try {
-        return Image.memory(base64Decode(base64Str), fit: BoxFit.cover);
-      } catch (_) {
-        return _buildPlaceholder();
-      }
-    }
-    final file = File(path);
-    if (file.existsSync()) {
-      return Image.file(file, fit: BoxFit.cover);
-    }
-    return _buildPlaceholder();
+    return DraftImageWidget(
+      imagePath: path,
+      allImages: widget.draft.allImages,
+      fit: BoxFit.cover,
+      placeholder: _buildPlaceholder(),
+    );
   }
 
   Widget _buildImage() {
@@ -190,7 +185,21 @@ class _ReadyToPublishScreenState extends State<ReadyToPublishScreen> {
     final draft = widget.draft;
     final lang = LanguageProvider.of(context);
 
-    return Scaffold(
+    return ScreenGuidanceScope(
+      speakOnEnter: false,
+      contextData: ScreenContextData(
+        route: AppRoutes.readyToPublish,
+        screenId: 'ready_to_publish',
+        title: 'Ready to Publish',
+        purpose: 'Review all product images, details, story, and final price before publishing.',
+        currentStep: 'Step ${draft.isReadyMade ? 4 : 5} of ${draft.isReadyMade ? 4 : 5}',
+        formState: {
+          'productName': draft.productName ?? '',
+          'price': draft.price,
+          'imageCount': draft.allImages.length,
+        },
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       body: GestureDetector(
         onHorizontalDragEnd: (details) {
@@ -327,6 +336,54 @@ class _ReadyToPublishScreenState extends State<ReadyToPublishScreen> {
                         ],
                       ),
                     ),
+                    if (draft.allImages.length > 1)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppDimensions.md,
+                          0,
+                          AppDimensions.md,
+                          AppDimensions.md,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'All Product Photos (${draft.allImages.length})',
+                              style: AppTextStyles.caption.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            SizedBox(
+                              height: 60,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: draft.allImages.length,
+                                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                                itemBuilder: (_, idx) => GestureDetector(
+                                  onTap: () => DraftImageWidget.openGalleryPreview(
+                                    context,
+                                    images: draft.allImages,
+                                    initialIndex: idx,
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: SizedBox(
+                                      width: 60,
+                                      height: 60,
+                                      child: DraftImageWidget.buildRawImage(
+                                        draft.allImages[idx],
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (draft.allImages.length > 1) ...[
                       const Divider(height: 1),
                       Padding(
@@ -526,6 +583,7 @@ class _ReadyToPublishScreenState extends State<ReadyToPublishScreen> {
       ),
           ],
         ),
+      ),
       ),
     );
   }

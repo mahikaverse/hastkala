@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../core/localization/language_provider.dart';
 import '../models/b2b_models.dart';
 import '../services/b2b_service.dart';
@@ -102,7 +103,15 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return PopScope(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: '/b2b-ai-matches',
+        screenId: 'b2b_ai_matches',
+        title: lang.t('b2bAiArtisanMatches'),
+        purpose: 'View AI-matched artisans for your bulk requirement and send enquiries.',
+        formState: {'matchCount': _filteredMatches.length},
+      ),
+      child: PopScope(
       canPop: true,
       child: Scaffold(
         backgroundColor: const Color(0xFFFDF8F0),
@@ -229,6 +238,7 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
                   ),
                 ),
               ),
+      ),
       ),
     );
   }

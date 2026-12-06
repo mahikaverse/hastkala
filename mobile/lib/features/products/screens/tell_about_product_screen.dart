@@ -18,6 +18,7 @@ import '../../../core/localization/language_provider.dart';
 import '../../../core/services/api_config.dart';
 import '../../../core/services/fast_catalog_extractor.dart';
 import '../models/product_draft.dart';
+import '../widgets/draft_image_widget.dart';
 
 class TellAboutProductScreen extends StatefulWidget {
   final ProductDraft draft;
@@ -548,69 +549,124 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
   }
 
   Widget _buildImagePreview() {
-    final path = widget.draft.imagePath;
+    final allImages = widget.draft.allImages;
+    final path = widget.draft.imagePath ?? (allImages.isNotEmpty ? allImages.first : null);
     if (path == null) return const SizedBox.shrink();
 
-    Widget image;
-    if (widget.draft.isBase64Image) {
-      image = Image.memory(
-        _decodeBase64(path),
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _buildImagePlaceholder(),
-      );
-    } else {
-      image = Image.file(
-        File(path),
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _buildImagePlaceholder(),
-      );
-    }
-
-    return Container(
-      height: 120,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.brown.withValues(alpha: 0.08),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          ClipRRect(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          height: 140,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: Colors.white,
             borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
-            child: SizedBox(width: double.infinity, height: 120, child: image),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.brown.withValues(alpha: 0.08),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
-          if (widget.draft.useEnhanced)
-            Positioned(
-              bottom: 8,
-              left: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.oliveGreen,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.auto_awesome, color: Colors.white, size: 12),
-                    const SizedBox(width: 4),
-                    Text(
-                      'AI Enhanced',
-                      style: AppTextStyles.labelSmall.copyWith(color: Colors.white, fontSize: 10),
-                    ),
-                  ],
+          child: Stack(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 140,
+                  child: DraftImageWidget(
+                    imagePath: path,
+                    allImages: allImages,
+                    fit: BoxFit.cover,
+                    placeholder: _buildImagePlaceholder(),
+                  ),
                 ),
               ),
+              Positioned(
+                bottom: 8,
+                right: 8,
+                child: IgnorePointer(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.zoom_in, size: 14, color: Colors.white),
+                        const SizedBox(width: 4),
+                        Text(
+                          allImages.length > 1 ? '1 / ${allImages.length} • Preview' : 'Preview',
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (widget.draft.useEnhanced)
+                Positioned(
+                  bottom: 8,
+                  left: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.oliveGreen,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.auto_awesome, color: Colors.white, size: 12),
+                        const SizedBox(width: 4),
+                        Text(
+                          'AI Enhanced',
+                          style: AppTextStyles.labelSmall.copyWith(color: Colors.white, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (allImages.length > 1) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 54,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: allImages.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, idx) {
+                return GestureDetector(
+                  onTap: () => DraftImageWidget.openGalleryPreview(
+                    context,
+                    images: allImages,
+                    initialIndex: idx,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      width: 54,
+                      height: 54,
+                      child: DraftImageWidget.buildRawImage(
+                        allImages[idx],
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
+          ),
         ],
-      ),
+      ],
     );
   }
 

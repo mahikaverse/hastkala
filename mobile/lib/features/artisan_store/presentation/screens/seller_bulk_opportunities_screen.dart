@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/guidance/guidance.dart';
 import '../../../../core/localization/language_provider.dart';
 import '../../../../core/models/marketplace_order.dart';
 import '../../../../core/services/data_service.dart';
@@ -147,7 +148,15 @@ class _SellerBulkOpportunitiesScreenState
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: '/seller-bulk-opportunities',
+        screenId: 'seller_bulk_opportunities',
+        title: lang.t('opportunitiesForYou'),
+        purpose: 'Review and accept or reject active B2B bulk buyer requirements.',
+        formState: {'opportunitiesCount': _opportunities.length},
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.brown,
@@ -223,6 +232,7 @@ class _SellerBulkOpportunitiesScreenState
                     },
                   ),
                 ),
+      ),
     );
   }
 }

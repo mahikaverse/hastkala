@@ -16,6 +16,7 @@ class ListingData {
   double mrp;
   int stockQuantity;
   String brand;
+  List<String> imageUrls;
   List<String> missingFields;
 
   ListingData({
@@ -36,6 +37,7 @@ class ListingData {
     this.mrp = 0,
     this.stockQuantity = 0,
     this.brand = 'HastKala Artisan',
+    this.imageUrls = const [],
     this.missingFields = const [],
   });
 
@@ -61,6 +63,9 @@ class ListingData {
       'MRP': '₹${mrp.toInt()}',
       'Stock': '$stockQuantity',
       'Brand': brand,
+      'Total Images': '${imageUrls.length}',
+      'Main Image URL': imageUrls.isNotEmpty ? imageUrls.first : '',
+      'Additional Image URLs': imageUrls.length > 1 ? imageUrls.sublist(1).join(' | ') : '',
     };
   }
 

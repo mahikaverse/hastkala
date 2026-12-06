@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../app/router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/guidance/guidance.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/models/models.dart';
@@ -185,7 +187,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: const ScreenContextData(
+        route: AppRoutes.editProfile,
+        screenId: 'edit_profile',
+        title: 'Edit Profile',
+        purpose: 'Edit artisan name, craft specialization, location, bio, and craft story.',
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.brown,
@@ -269,6 +278,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ],
               ),
             ),
+      ),
     );
   }
 

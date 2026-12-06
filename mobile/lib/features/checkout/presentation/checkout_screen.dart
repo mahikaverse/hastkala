@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/router.dart';
+import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
@@ -155,7 +157,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.checkout,
+        screenId: 'checkout',
+        title: lang.t('checkout'),
+        purpose: 'Confirm delivery address, choose payment method, and place order.',
+        formState: {
+          'paymentMethod': _selectedPayment,
+          'itemCount': _items.length,
+          'total': _total,
+        },
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(lang.t('checkout'), style: AppTextStyles.headlineSmall.copyWith(color: AppColors.cream)),
@@ -197,6 +211,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
       bottomNavigationBar: _items.isEmpty ? null : _buildBottomButton(),
+      ),
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../core/localization/language_provider.dart';
 import '../models/b2b_models.dart';
 import '../services/b2b_service.dart';
@@ -36,7 +37,15 @@ class _B2BOrdersScreenState extends State<B2BOrdersScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: '/b2b-orders',
+        screenId: 'b2b_orders',
+        title: lang.t('b2bMyOrders'),
+        purpose: 'View your bulk B2B orders and current status.',
+        formState: {'orderCount': _orders.length},
+      ),
+      child: Scaffold(
       backgroundColor: const Color(0xFFFDF8F0),
       appBar: AppBar(
         backgroundColor: const Color(0xFFFDF8F0),
@@ -86,6 +95,7 @@ class _B2BOrdersScreenState extends State<B2BOrdersScreen> {
                     },
                   ),
                 ),
+      ),
     );
   }
 

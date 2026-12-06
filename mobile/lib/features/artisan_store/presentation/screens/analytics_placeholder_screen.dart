@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/guidance/guidance.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
 
@@ -8,7 +9,15 @@ class AnalyticsPlaceholderScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: const ScreenContextData(
+        route: '/analytics-placeholder',
+        screenId: 'placeholder_limited',
+        title: 'Analytics (Coming Soon)',
+        purpose: 'Preview placeholder for upcoming store analytics.',
+        isPlaceholderOrLimited: true,
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.brown,
@@ -47,6 +56,7 @@ class AnalyticsPlaceholderScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
@@ -60,7 +61,15 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.productDetails,
+        screenId: 'product_details',
+        title: _product.name,
+        purpose: 'View product photos, craft story, price, add to cart, buy now, or request bulk order.',
+        formState: {'price': _product.price, 'quantity': _quantity},
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.dark,
@@ -87,6 +96,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             Positioned(bottom: 0, left: 0, right: 0, child: _buildBottomBar()),
           ],
         ),
+      ),
       ),
     );
   }

@@ -7,7 +7,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../app/router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/guidance/guidance.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/localization/language_provider.dart';
@@ -56,7 +58,15 @@ class _MarketplaceHubScreenState extends State<MarketplaceHubScreen> {
     final lang = LanguageProvider.of(context);
     final publishedCount = _publishedProducts.length;
 
-    return DefaultTabController(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.marketplaceHub,
+        screenId: 'marketplace_hub',
+        title: lang.t('marketplaceHub'),
+        purpose: 'Export catalog to CSV/Excel, prepare AI marketplace listings, and view export history.',
+        formState: {'publishedCount': publishedCount, 'exportCount': _exports.length},
+      ),
+      child: DefaultTabController(
       length: 3,
       child: Scaffold(
         backgroundColor: AppColors.background,
@@ -152,6 +162,7 @@ class _MarketplaceHubScreenState extends State<MarketplaceHubScreen> {
                   ),
           ],
         ),
+      ),
       ),
     );
   }

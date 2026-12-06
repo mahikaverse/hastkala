@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/marketplace_product.dart';
 
@@ -33,7 +34,15 @@ class _CompareScreenState extends State<CompareScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: '/b2b-compare',
+        screenId: 'compare_products',
+        title: lang.t('b2bCompareProducts'),
+        purpose: 'Compare selected products side by side.',
+        formState: {'count': _selectedProducts.length},
+      ),
+      child: Scaffold(
       backgroundColor: const Color(0xFFFDF8F0),
       appBar: AppBar(
         backgroundColor: const Color(0xFFFDF8F0),
@@ -177,6 +186,7 @@ class _CompareScreenState extends State<CompareScreen> {
                 ),
               ],
             ),
+      ),
     );
   }
 

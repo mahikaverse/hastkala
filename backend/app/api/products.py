@@ -60,6 +60,7 @@ class ProductCreatePayload(BaseModel):
     tags: Optional[List[str]] = Field(default_factory=list)
     image_base64: Optional[str] = None
     image_url: Optional[str] = None
+    image_urls: Optional[List[str]] = Field(default_factory=list)
     stock: Optional[int] = 10
     is_published: Optional[bool] = True
 
@@ -174,6 +175,7 @@ def create_product(payload: ProductCreatePayload):
         "specifications": payload.specifications or {},
         "tags": payload.tags or [],
         "image_url": final_image_url,
+        "image_urls": [u for u in ([final_image_url] + list(payload.image_urls or [])) if u],
         "stock": payload.stock or 10,
         "is_published": payload.is_published,
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

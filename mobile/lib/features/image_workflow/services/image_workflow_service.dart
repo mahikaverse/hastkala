@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/services/api_config.dart';
 import '../../../core/services/auth_service.dart';
 import '../models/image_workflow_models.dart';
+import 'workflow_error_mapper.dart';
 
 class ImageWorkflowService {
   static final ImageWorkflowService _instance = ImageWorkflowService._internal();
@@ -182,6 +183,14 @@ class ImageWorkflowService {
     double? brightness,
     double? contrast,
     double? sharpness,
+    double? coverage,
+    double? offsetX,
+    double? offsetY,
+    Map<String, dynamic>? dimensionStyle,
+    List<Map<String, dynamic>>? includedItems,
+    String? includedLayout,
+    int? selectedAccessoryIndex,
+    String? includedBgColor,
     Map<String, dynamic>? verifiedFacts,
   }) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}/api/image-workflow/process-image');
@@ -200,16 +209,112 @@ class ImageWorkflowService {
             if (brightness != null) 'brightness': brightness,
             if (contrast != null) 'contrast': contrast,
             if (sharpness != null) 'sharpness': sharpness,
+            if (coverage != null) 'coverage': coverage,
+            if (offsetX != null) 'offset_x': offsetX,
+            if (offsetY != null) 'offset_y': offsetY,
+            if (dimensionStyle != null) 'dimension_style': dimensionStyle,
+            if (includedItems != null) 'included_items': includedItems,
+            if (includedLayout != null) 'included_layout': includedLayout,
+            if (selectedAccessoryIndex != null) 'selected_accessory_index': selectedAccessoryIndex,
+            if (includedBgColor != null) 'included_bg_color': includedBgColor,
             if (verifiedFacts != null) 'verified_facts': verifiedFacts,
           }),
         )
         .timeout(const Duration(seconds: 90));
-    if (resp.statusCode != 200) throw Exception('Processing failed: ${resp.body}');
+    if (resp.statusCode != 200) {
+      throw _parseFriendlyError(resp.body);
+    }
     final data = jsonDecode(resp.body) as Map<String, dynamic>;
     if (data['project'] is Map) {
       return WorkflowProject.fromJson(Map<String, dynamic>.from(data['project'] as Map));
     }
     return getProject(projectId);
+  }
+
+  FriendlyWorkflowException _parseFriendlyError(String body) {
+    try {
+      final parsed = jsonDecode(body);
+      final detail = parsed is Map ? parsed['detail'] : null;
+      if (detail is Map) {
+        final en = detail['user_message_en']?.toString();
+        final hi = detail['user_message_hi']?.toString();
+        if (en != null && en.isNotEmpty) {
+          return FriendlyWorkflowException(
+            messageEn: en,
+            messageHi: hi ?? en,
+          );
+        }
+      }
+    } catch (_) {}
+    return const FriendlyWorkflowException(
+      messageEn: 'There was a problem preparing your photo. Please try again. Your original photo is safe.',
+      messageHi: 'फोटो तैयार करते समय थोड़ी समस्या आई है। कृपया दोबारा कोशिश करें। आपकी original फोटो सुरक्षित है।',
+    );
+  }
+
+  Future<WorkflowProject> updateSlotMeta({
+    required String projectId,
+    required String slotId,
+    String? title,
+    String? role,
+    bool restoreSuggested = false,
+  }) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}/api/image-workflow/update-slot');
+    final resp = await http
+        .post(
+          uri,
+          headers: _headers,
+          body: jsonEncode({
+            'project_id': projectId,
+            'slot_id': slotId,
+            if (title != null) 'title': title,
+            if (role != null) 'role': role,
+            'restore_suggested': restoreSuggested,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    if (resp.statusCode != 200) throw _parseFriendlyError(resp.body);
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    return WorkflowProject.fromJson(Map<String, dynamic>.from(data['project'] as Map));
+  }
+
+  Future<AIQualityReview> fetchAiReview(String projectId) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}/api/image-workflow/ai-review/$projectId');
+    final resp = await http.post(uri, headers: _headers).timeout(const Duration(seconds: 20));
+    if (resp.statusCode != 200) throw _parseFriendlyError(resp.body);
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    return AIQualityReview.fromJson(data);
+  }
+
+  Future<String> uploadAccessoryPhoto({
+    required String projectId,
+    required String slotId,
+    required String filePath,
+    bool removeBg = true,
+  }) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}/api/image-workflow/upload-accessory');
+    final req = http.MultipartRequest('POST', uri);
+    req.headers['x-user-id'] = _uid;
+    req.fields['project_id'] = projectId;
+    req.fields['slot_id'] = slotId;
+    req.fields['remove_bg'] = removeBg.toString();
+
+    final bytes = await File(filePath).readAsBytes();
+    final lower = filePath.toLowerCase();
+    final sub = lower.endsWith('.png') ? 'png' : (lower.endsWith('.webp') ? 'webp' : 'jpeg');
+    req.files.add(
+      http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: filePath.split(Platform.pathSeparator).last,
+        contentType: MediaType('image', sub),
+      ),
+    );
+    final streamed = await req.send().timeout(const Duration(seconds: 60));
+    final body = await streamed.stream.bytesToString();
+    if (streamed.statusCode != 200) throw Exception('Accessory upload failed: $body');
+    final data = jsonDecode(body) as Map<String, dynamic>;
+    return data['image_url']?.toString() ?? '';
   }
 
   Future<WorkflowProject> approveSlot(String projectId, String slotId) async {

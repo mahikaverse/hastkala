@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import zipfile
 from typing import Any, Dict, List, Optional
 
@@ -20,6 +21,7 @@ from app.product_image_workflow.marketplace_rules import (
     get_marketplace_summary,
     get_slot_marketplace_restrictions,
 )
+from app.product_image_workflow.quality_assistant import review_workflow_quality
 from app.product_image_workflow.quality_checker import inspect_image_quality
 from app.product_image_workflow.schemas import (
     AddSlotRequest,
@@ -31,12 +33,14 @@ from app.product_image_workflow.schemas import (
     SaveTemplateRequest,
     SlotActionRequest,
     SlotStatus,
+    UpdateSlotMetaRequest,
     WorkflowEditEntry,
     WorkflowProject,
     WorkflowSlot,
     WorkflowTemplate,
 )
 from app.product_image_workflow.storage_repo import (
+    download_image_if_remote,
     get_project,
     get_template,
     list_projects,
@@ -55,6 +59,7 @@ from app.product_studio.validator import validate_studio_image
 from app.product_studio.vision import analyze_product_images
 
 router = APIRouter(prefix="/api/image-workflow", tags=["Image Workflow"])
+logger = logging.getLogger("hastkala.image_workflow.routes")
 
 
 def _uid(x_user_id: Optional[str]) -> str:
@@ -74,11 +79,11 @@ def _find_slot(project_id: str, slot_id: str, user_id: str) -> tuple[WorkflowPro
     raise HTTPException(status_code=404, detail="Image slot not found.")
 
 
-def _load_pil(url: str) -> Image.Image:
-    p = resolve_workflow_image_path(url)
+def _load_pil(url: str, mode: str = "RGB") -> Image.Image:
+    p = download_image_if_remote(url)
     if not p.exists():
         raise FileNotFoundError(f"Image not found: {p}")
-    return Image.open(p).convert("RGB")
+    return Image.open(p).convert(mode)
 
 
 def _build_slot(
@@ -107,6 +112,7 @@ def _build_slot(
         sequence=seq,
         role=role,
         title=str(spec.get("title", "Product View")),
+        suggested_title=str(spec.get("title", "Product View")),
         capture_instructions=guidance,
         reference_example=guidance.reference_example,
         marketplace_restrictions=get_slot_marketplace_restrictions(marketplace, role, category),
@@ -267,14 +273,22 @@ async def upload_slot_photo(
     ]
     slot.history_index = 0
 
-    # Automatically remove background on main image OR auto-apply measurements on dimensions slot
+    # Automatically remove background on EVERY uploaded/captured photo and save cutout PNG
     has_dims = any(
         proj.verified_facts.get(k) is not None
         for k in ("length_cm", "width_cm", "height_cm", "weight_grams")
     )
-    if quality.passed and (slot.sequence == 0 or slot.role in ("main_image", "dimensions")):
-        try:
-            target_role = ImageRole.DIMENSIONS if (slot.role == "dimensions" and has_dims) else ImageRole.MAIN_IMAGE
+    try:
+        from app.product_studio.background_removal import (
+            extract_product_cutout,
+            frame_main_image_for_marketplace,
+        )
+
+        cutout_rgba, _ = extract_product_cutout(pil_img.convert("RGB"))
+        slot.cutout_url = save_workflow_image(proj.id, slot.id, "cutout", cutout_rgba, fmt="PNG")
+
+        if slot.role == "dimensions" and has_dims:
+            target_role = ImageRole.DIMENSIONS
             facts = VerifiedProductFacts(
                 product_name=proj.product_name or None,
                 category=proj.category,
@@ -291,28 +305,23 @@ async def upload_slot_photo(
                 category=proj.category,
                 facts=facts,
             )
-            hid = new_id("hist")
-            proc_url = save_workflow_image(
-                proj.id, slot.id, f"proc_{hid}", out_img, fmt="JPEG", quality=93
-            )
-            thumb_proc = save_workflow_image(
-                proj.id, slot.id, f"thumb_{hid}", make_thumbnail(out_img), fmt="JPEG", quality=85
-            )
-            slot.processed_url = proc_url
-            slot.thumbnail_url = thumb_proc
-            slot.history.append(
-                WorkflowEditEntry(
-                    id=hid,
-                    slot_id=slot.id,
-                    image_url=proc_url,
-                    operation=op,
-                    created_at=utc_now(),
-                )
-            )
-            slot.history_index = len(slot.history) - 1
+        else:
+            out_img = frame_main_image_for_marketplace(cutout_rgba, target_coverage=0.85, canvas_size=1200)
+            op = "auto_bg_removed"
+
+        hid = new_id("hist")
+        proc_url = save_workflow_image(proj.id, slot.id, f"proc_{hid}", out_img, fmt="JPEG", quality=93)
+        thumb_proc = save_workflow_image(proj.id, slot.id, f"thumb_{hid}", make_thumbnail(out_img), fmt="JPEG", quality=85)
+        slot.processed_url = proc_url
+        slot.thumbnail_url = thumb_proc
+        slot.history.append(
+            WorkflowEditEntry(id=hid, slot_id=slot.id, image_url=proc_url, operation=op, created_at=utc_now())
+        )
+        slot.history_index = len(slot.history) - 1
+        if quality.passed and (slot.sequence == 0 or slot.role in ("main_image", "dimensions")):
             slot.status = SlotStatus.EDITING
-        except Exception:
-            pass
+    except Exception as exc:
+        logger.warning(f"[IMAGE WORKFLOW] Auto bg removal skipped on upload for {slot.id}: {exc}")
 
     slot.updated_at = utc_now()
     proj.status = "capturing"
@@ -389,29 +398,68 @@ async def upload_batch_photos(
         target.history_index = 0
         target.updated_at = utc_now()
 
-        if auto_process and quality.passed and target.role == "main_image":
+        if auto_process:
             try:
-                out_img, op = generate_image_for_role(
-                    original_img=pil_img.convert("RGB"),
-                    role=ImageRole.MAIN_IMAGE,
-                    marketplace=proj.marketplace,
-                    category=proj.category,
-                    facts=VerifiedProductFacts(product_name=proj.product_name or None, category=proj.category),
+                from app.product_studio.background_removal import (
+                    extract_product_cutout,
+                    frame_main_image_for_marketplace,
                 )
+
+                cutout_rgba, _ = extract_product_cutout(pil_img.convert("RGB"))
+                target.cutout_url = save_workflow_image(proj.id, target.id, "cutout", cutout_rgba, fmt="PNG")
+                out_img = frame_main_image_for_marketplace(cutout_rgba, target_coverage=0.85, canvas_size=1200)
                 hid = new_id("hist")
                 proc_url = save_workflow_image(proj.id, target.id, f"proc_{hid}", out_img, fmt="JPEG", quality=93)
                 target.processed_url = proc_url
+                target.thumbnail_url = save_workflow_image(
+                    proj.id, target.id, f"thumb_{hid}", make_thumbnail(out_img), fmt="JPEG", quality=85
+                )
                 target.history.append(
-                    WorkflowEditEntry(id=hid, slot_id=target.id, image_url=proc_url, operation=op, created_at=utc_now())
+                    WorkflowEditEntry(
+                        id=hid,
+                        slot_id=target.id,
+                        image_url=proc_url,
+                        operation="auto_bg_removed",
+                        created_at=utc_now(),
+                    )
                 )
                 target.history_index = len(target.history) - 1
                 target.status = SlotStatus.EDITING
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(f"[IMAGE WORKFLOW] Batch auto bg removal skipped for {target.id}: {exc}")
 
     proj.status = "capturing"
     save_project(proj)
     return {"success": True, "project": proj.model_dump(mode="json")}
+
+
+@router.post("/upload-accessory")
+async def upload_accessory_photo(
+    project_id: str = Form(...),
+    slot_id: str = Form(...),
+    remove_bg: bool = Form(True),
+    file: UploadFile = File(...),
+    x_user_id: Optional[str] = Header(None),
+):
+    """Upload a separate photo for an included item or free gift, optionally removing its background."""
+    user_id = _uid(x_user_id)
+    proj, slot = _find_slot(project_id, slot_id, user_id)
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="Uploaded accessory file is empty.")
+    try:
+        img = fix_orientation(Image.open(io.BytesIO(contents)))
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid image file.")
+
+    kind = f"acc_{new_id('it')}"
+    if remove_bg:
+        from app.product_studio.background_removal import extract_product_cutout
+        cutout, _ = extract_product_cutout(img)
+        url = save_workflow_image(proj.id, slot.id, kind, cutout, fmt="PNG")
+    else:
+        url = save_workflow_image(proj.id, slot.id, kind, img.convert("RGB"), fmt="JPEG", quality=92)
+    return {"success": True, "image_url": url}
 
 
 @router.post("/quality-check")
@@ -517,6 +565,16 @@ def process_slot_image(req: ProcessImageRequest, x_user_id: Optional[str] = Head
             save_project(proj)
         return {"success": True, "slot": slot.model_dump(mode="json"), "project": proj.model_dump(mode="json")}
 
+    if req.action == "restore_original":
+        slot.processed_url = None
+        slot.edit_params = {}
+        slot.status = SlotStatus.CAPTURED
+        slot.updated_at = utc_now()
+        if slot.history:
+            slot.history_index = 0
+        save_project(proj)
+        return {"success": True, "slot": slot.model_dump(mode="json"), "project": proj.model_dump(mode="json")}
+
     if not slot.original_url:
         fallback_src = next((s for s in proj.slots if s.original_url), None)
         if fallback_src and slot.role in ("dimensions", "package_contents", "usage_instructions", "product_benefits", "lifestyle"):
@@ -544,6 +602,20 @@ def process_slot_image(req: ProcessImageRequest, x_user_id: Optional[str] = Head
         slot.edit_params["contrast"] = req.contrast
     if req.coverage is not None:
         slot.edit_params["coverage"] = req.coverage
+    if req.offset_x is not None:
+        slot.edit_params["offset_x"] = req.offset_x
+    if req.offset_y is not None:
+        slot.edit_params["offset_y"] = req.offset_y
+    if req.dimension_style is not None:
+        slot.edit_params["dimension_style"] = req.dimension_style
+    if req.included_items is not None:
+        slot.edit_params["included_items"] = req.included_items
+    if req.included_layout is not None:
+        slot.edit_params["included_layout"] = req.included_layout
+    if req.selected_accessory_index is not None:
+        slot.edit_params["selected_accessory_index"] = req.selected_accessory_index
+    if req.included_bg_color is not None:
+        slot.edit_params["included_bg_color"] = req.included_bg_color
 
     orig_img = _load_pil(slot.original_url)
     rot = int(slot.edit_params.get("rotation_deg") or 0) % 360
@@ -565,18 +637,52 @@ def process_slot_image(req: ProcessImageRequest, x_user_id: Optional[str] = Head
         },
     )
 
+    item_images: Dict[str, Image.Image] = {}
+    for it in slot.edit_params.get("included_items") or []:
+        if isinstance(it, dict) and it.get("image_url") and it.get("id"):
+            try:
+                item_images[str(it["id"])] = _load_pil(str(it["image_url"]), mode="RGBA")
+            except Exception:
+                pass
+
     color_desc = (proj.ai_analysis or {}).get("main_colour") or "natural artisan"
-    out_img, operation = generate_image_for_role(
-        original_img=orig_img,
-        role=role_enum,
-        marketplace=proj.marketplace,
-        category=proj.category,
-        facts=facts,
-        custom_instructions=slot.custom_instructions,
-        edit_params=slot.edit_params,
-        color_desc=color_desc,
-        seed=42 + len(slot.history),
-    )
+    try:
+        out_img, operation = generate_image_for_role(
+            original_img=orig_img,
+            role=role_enum,
+            marketplace=proj.marketplace,
+            category=proj.category,
+            facts=facts,
+            custom_instructions=slot.custom_instructions,
+            edit_params=slot.edit_params,
+            color_desc=color_desc,
+            seed=42 + len(slot.history),
+            item_images=item_images,
+        )
+    except ValueError as ve:
+        logger.warning(f"[IMAGE WORKFLOW] Validation/input error on slot {slot.id}: {ve}")
+        slot.status = SlotStatus.CAPTURED
+        save_project(proj)
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error_code": "MISSING_INPUT",
+                "user_message_en": str(ve),
+                "user_message_hi": "फोटो तैयार करने के लिए जरूरी जानकारी या माप डालिए।",
+            },
+        )
+    except Exception as exc:
+        logger.exception(f"[IMAGE WORKFLOW] Processing failed for slot {slot.id}: {exc}")
+        slot.status = SlotStatus.CAPTURED
+        save_project(proj)
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "error_code": "PROCESSING_FAILED",
+                "user_message_en": "There was a problem preparing your photo. Please try again. Your original photo is safe.",
+                "user_message_hi": "फोटो तैयार करते समय थोड़ी समस्या आई है। कृपया दोबारा कोशिश करें। आपकी original फोटो सुरक्षित है।",
+            },
+        )
 
     hist_id = new_id("hist")
     proc_url = save_workflow_image(proj.id, slot.id, f"proc_{hist_id}", out_img, fmt="JPEG", quality=93)
@@ -628,14 +734,34 @@ def validate_slot_image(req: SlotActionRequest, x_user_id: Optional[str] = Heade
     return {"success": True, "validation_report": slot.validation_report, "slot": slot.model_dump(mode="json")}
 
 
+def _slot_has_blocking_failure(slot: WorkflowSlot) -> bool:
+    """Return True only if validation failed and was not intentionally overridden by seller."""
+    if not (slot.validation_report and slot.validation_report.get("has_hard_failures")):
+        return False
+    checks = slot.validation_report.get("checks") or []
+    empty_fail = any(
+        c.get("name") == "Product Visibility" and c.get("is_hard_failure")
+        for c in checks
+    )
+    has_user_override = bool(
+        slot.edit_params.get("background_mode")
+        or slot.edit_params.get("coverage") is not None
+        or slot.processed_url is None
+    )
+    return empty_fail or not has_user_override
+
+
 @router.post("/approve-image")
 def approve_slot_image(req: SlotActionRequest, x_user_id: Optional[str] = Header(None)):
     user_id = _uid(x_user_id)
     proj, slot = _find_slot(req.project_id, req.slot_id, user_id)
     if not (slot.processed_url or slot.original_url):
         raise HTTPException(status_code=400, detail="Capture an image before approving this slot.")
-    if slot.validation_report and slot.validation_report.get("has_hard_failures"):
-        raise HTTPException(status_code=409, detail="Resolve hard marketplace compliance failures before approving.")
+    if _slot_has_blocking_failure(slot):
+        raise HTTPException(
+            status_code=409,
+            detail="Resolve hard marketplace compliance failures before approving.",
+        )
     slot.status = SlotStatus.APPROVED
     slot.updated_at = utc_now()
     save_project(proj)
@@ -695,6 +821,42 @@ def delete_workflow_slot(
     return {"success": True, "project": proj.model_dump(mode="json")}
 
 
+@router.post("/update-slot")
+def update_slot_metadata(req: UpdateSlotMetaRequest, x_user_id: Optional[str] = Header(None)):
+    """Rename a slot, change its image type/role, or restore its suggested name."""
+    user_id = _uid(x_user_id)
+    proj, slot = _find_slot(req.project_id, req.slot_id, user_id)
+    if req.restore_suggested:
+        if slot.suggested_title:
+            slot.title = slot.suggested_title
+    elif req.title is not None and req.title.strip():
+        if not slot.suggested_title:
+            slot.suggested_title = slot.title
+        slot.title = req.title.strip()
+    if req.role is not None and req.role.strip():
+        slot.role = req.role.strip()
+        slot.marketplace_restrictions = get_slot_marketplace_restrictions(
+            proj.marketplace, slot.role, proj.category
+        )
+    slot.updated_at = utc_now()
+    save_project(proj)
+    return {"success": True, "slot": slot.model_dump(mode="json"), "project": proj.model_dump(mode="json")}
+
+
+@router.get("/ai-review/{project_id}")
+@router.post("/ai-review/{project_id}")
+def ai_review_project(project_id: str, x_user_id: Optional[str] = Header(None)):
+    """Run AI Product Image Quality Assistant across all slots in a project."""
+    user_id = _uid(x_user_id)
+    try:
+        proj = get_project(project_id, user_id=user_id)
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    if not proj:
+        raise HTTPException(status_code=404, detail="Workflow project not found.")
+    return review_workflow_quality(proj)
+
+
 @router.get("/projects")
 def get_all_workflow_projects(x_user_id: Optional[str] = Header(None)):
     user_id = _uid(x_user_id)
@@ -733,7 +895,7 @@ def complete_workflow(req: CompleteWorkflowRequest, x_user_id: Optional[str] = H
     hard_failed = [
         s.title
         for s in proj.slots
-        if s.validation_report and s.validation_report.get("has_hard_failures")
+        if s.status != SlotStatus.APPROVED and _slot_has_blocking_failure(s)
     ]
     if unmet_required or hard_failed:
         raise HTTPException(

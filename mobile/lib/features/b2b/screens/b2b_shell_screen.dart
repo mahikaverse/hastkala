@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/widgets/hastkala_bottom_nav.dart';
 import '../../cart/presentation/cart_screen.dart';
@@ -69,6 +71,46 @@ class _B2BShellScreenState extends State<B2BShellScreen> {
       const CartScreen(embeddedInShell: true),
       _BuyerActivityScreen(onBackToHome: () => _switchScreen(_screenHome)),
     ];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final lang = LanguageProvider.of(context);
+      InteractiveWelcomeSheet.showIfNeeded(
+        context: context,
+        isSeller: false,
+        options: [
+          WelcomeOption(
+            icon: Icons.explore_outlined,
+            label: lang.t('navExplore'),
+            onTap: () => _switchScreen(_screenExplore),
+          ),
+          WelcomeOption(
+            icon: Icons.add_circle_outline_rounded,
+            label: lang.t('postRequirement'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const B2BRequirementFormScreen(),
+              ),
+            ),
+          ),
+          WelcomeOption(
+            icon: Icons.assignment_outlined,
+            label: lang.t('b2bMyRequirements'),
+            onTap: () => _switchScreen(_screenRequirements),
+          ),
+          WelcomeOption(
+            icon: Icons.shopping_cart_outlined,
+            label: lang.t('myCart'),
+            onTap: () => _switchScreen(_screenCart),
+          ),
+          WelcomeOption(
+            icon: Icons.receipt_long_outlined,
+            label: lang.t('myOrders'),
+            onTap: () => _switchScreen(_screenActivity),
+          ),
+        ],
+      );
+    });
   }
 
   @override
@@ -95,7 +137,34 @@ class _B2BShellScreenState extends State<B2BShellScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return PopScope(
+    final tabScreenIds = [
+      'b2b_home',
+      'b2b_explore',
+      'b2b_requirements',
+      'cart',
+      'order_tracking',
+    ];
+    final tabTitles = [
+      'B2B & Buyer Home',
+      'Explore Crafts',
+      lang.t('b2bMyRequirements'),
+      lang.t('myCart'),
+      'Activity & Orders',
+    ];
+    final activeId = tabScreenIds[_currentIndex.clamp(0, 4)];
+    final activeTitle = tabTitles[_currentIndex.clamp(0, 4)];
+
+    return ScreenGuidanceScope(
+      speakOnEnter:
+          ScreenContextController().welcomeShownThisSession || _currentIndex != 0,
+      contextData: ScreenContextData(
+        route: AppRoutes.b2bHome,
+        screenId: activeId,
+        title: activeTitle,
+        purpose: GuidanceScripts.screenIntro(activeId, lang.aiVoiceLangCode),
+        currentStep: activeTitle,
+      ),
+      child: PopScope(
       canPop: _currentIndex == _screenHome,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _currentIndex != _screenHome) {
@@ -126,6 +195,7 @@ class _B2BShellScreenState extends State<B2BShellScreen> {
             },
           ),
         ),
+      ),
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/router.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
@@ -26,18 +27,28 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: _isProcessing
-                  ? _buildProcessingState()
-                  : _buildWaitingForPhoto(),
-            ),
-          ],
+    return ScreenGuidanceScope(
+      speakOnEnter: false,
+      contextData: ScreenContextData(
+        route: AppRoutes.artisanAddProduct,
+        screenId: 'artisan_add_product',
+        title: 'Add Product',
+        purpose: 'Start Smart Product Photography Workflow to capture or upload photos.',
+        currentStep: _isProcessing ? 'Preparing photos' : 'Waiting for photo workflow',
+      ),
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(),
+              Expanded(
+                child: _isProcessing
+                    ? _buildProcessingState()
+                    : _buildWaitingForPhoto(),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -197,12 +208,23 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
         final lang = LanguageProvider.of(context);
         final prodName = result['productName']?.toString().trim();
         final cat = result['category']?.toString().trim();
+        final dims = result['dimensions'];
+        String? sizeStr;
+        if (dims is Map && dims.isNotEmpty) {
+          final unit = dims['dimension_unit']?.toString() ?? 'cm';
+          final parts = <String>[];
+          if (dims['length_cm'] != null) parts.add('L: ${dims['length_cm']} $unit');
+          if (dims['width_cm'] != null) parts.add('W: ${dims['width_cm']} $unit');
+          if (dims['height_cm'] != null) parts.add('H: ${dims['height_cm']} $unit');
+          if (parts.isNotEmpty) sizeStr = parts.join(' × ');
+        }
         final draft = ProductDraft(
           imagePath: urls.first,
           additionalImages: urls.length > 1 ? urls.sublist(1) : const [],
           useEnhanced: true,
           productName: (prodName != null && prodName.isNotEmpty) ? prodName : null,
           category: (cat != null && cat.isNotEmpty) ? cat : null,
+          size: sizeStr,
           voiceLanguage: lang.currentAiVoiceLanguage.speechLocale,
         );
         Navigator.pushReplacementNamed(

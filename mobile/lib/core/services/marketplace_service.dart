@@ -39,6 +39,7 @@ class MarketplaceService {
       mrp: product.price,
       stockQuantity: product.stockQuantity,
       brand: 'HastKala Artisan',
+      imageUrls: product.imageUrls.map((u) => ApiConfig.resolveImageUrl(u)).toList(),
     );
 
     return validateListing(listing, template);

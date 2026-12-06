@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../../../app/router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
+import '../../../../core/guidance/guidance.dart';
+import '../../../../core/localization/language_provider.dart';
 import '../../../../core/models/models.dart';
 import '../../../../core/services/data_service.dart';
 import '../../../../core/widgets/adaptive_product_image.dart';
@@ -16,6 +19,7 @@ class MyProductsScreen extends StatefulWidget {
 
 class _MyProductsScreenState extends State<MyProductsScreen> {
   final DataService _data = DataService();
+  final GlobalKey _addBtnKey = GlobalKey();
   String _selectedFilter = 'All';
 
   ArtisanStore? get _store =>
@@ -33,31 +37,52 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
   @override
   Widget build(BuildContext context) {
     final products = _myProducts;
+    final lang = LanguageProvider.of(context);
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.brown,
-        foregroundColor: AppColors.cream,
-        automaticallyImplyLeading: !widget.embeddedInShell,
-        title: Text('My Products', style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add_rounded, size: 24),
-            onPressed: () => Navigator.pushNamed(context, '/voice-add-product'),
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.myProducts,
+        screenId: 'my_products',
+        title: 'My Products',
+        purpose: 'View, filter, and open your products, or tap + to add a new product.',
+        formState: {'filter': _selectedFilter, 'productCount': products.length},
+        nextRecommendedActionId: 'add_new_product',
+        availableActions: [
+          GuidanceAction(
+            id: 'add_new_product',
+            label: lang.t('addProduct'),
+            description: GuidanceScripts.screenIntro('my_products', lang.aiVoiceLangCode),
+            route: AppRoutes.artisanAddProduct,
+            targetKey: _addBtnKey,
           ),
         ],
       ),
-      body: Column(
-        children: [
-          _buildFilterChips(),
-          Expanded(
-            child: products.isEmpty
-                ? _buildEmptyState()
-                : _buildProductGrid(products),
-          ),
-        ],
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          backgroundColor: AppColors.brown,
+          foregroundColor: AppColors.cream,
+          automaticallyImplyLeading: !widget.embeddedInShell,
+          title: Text('My Products', style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
+          centerTitle: true,
+          actions: [
+            IconButton(
+              key: _addBtnKey,
+              icon: const Icon(Icons.add_rounded, size: 24),
+              onPressed: () => Navigator.pushNamed(context, '/voice-add-product'),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            _buildFilterChips(),
+            Expanded(
+              child: products.isEmpty
+                  ? _buildEmptyState()
+                  : _buildProductGrid(products),
+            ),
+          ],
+        ),
       ),
     );
   }

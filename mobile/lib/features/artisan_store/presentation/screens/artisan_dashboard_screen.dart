@@ -5,6 +5,7 @@ import '../../../../app/router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
+import '../../../../core/guidance/guidance.dart';
 import '../../../../core/localization/language_provider.dart';
 import '../../../../core/models/models.dart';
 import '../../../../core/services/data_service.dart';
@@ -26,6 +27,7 @@ class ArtisanDashboardScreen extends StatefulWidget {
 
 class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
   final DataService _data = DataService();
+  final GlobalKey _addProductBtnKey = GlobalKey();
   int _currentNavIndex = 0;
 
   // Scheme carousel
@@ -61,6 +63,52 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _startSchemeTimer();
       _startExhibitionTimer();
+      if (!mounted) return;
+      final lang = LanguageProvider.of(context);
+      InteractiveWelcomeSheet.showIfNeeded(
+        context: context,
+        isSeller: true,
+        options: [
+          WelcomeOption(
+            icon: Icons.add_circle_outline_rounded,
+            label: lang.t('addProduct'),
+            onTap: () => Navigator.pushNamed(context, AppRoutes.artisanAddProduct),
+          ),
+          WelcomeOption(
+            icon: Icons.inventory_2_outlined,
+            label: lang.t('myProducts'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MyProductsScreen()),
+            ),
+          ),
+          WelcomeOption(
+            icon: Icons.account_balance_outlined,
+            label: lang.t('schemesEvents'),
+            onTap: () => setState(() => _currentNavIndex = 1),
+          ),
+          WelcomeOption(
+            icon: Icons.storefront_rounded,
+            label: lang.t('marketplaceHub'),
+            onTap: () => setState(() => _currentNavIndex = 2),
+          ),
+          WelcomeOption(
+            icon: Icons.handshake_outlined,
+            label: lang.t('bulkOpportunities'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const SellerBulkOpportunitiesScreen(),
+              ),
+            ),
+          ),
+          WelcomeOption(
+            icon: Icons.person_outline_rounded,
+            label: lang.t('navProfile'),
+            onTap: () => setState(() => _currentNavIndex = 3),
+          ),
+        ],
+      );
     });
   }
 
@@ -103,7 +151,8 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final lang = LanguageProvider.of(context);
+    final scaffold = Scaffold(
       backgroundColor: AppColors.background,
       body: _currentNavIndex == 0
           ? _buildHomeTab()
@@ -113,6 +162,41 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
                   ? const MarketplaceHubScreen()
                   : const ArtisanProfileNewScreen(),
       bottomNavigationBar: _buildBottomNav(),
+    );
+
+    if (_currentNavIndex != 0) return scaffold;
+
+    return ScreenGuidanceScope(
+      speakOnEnter: ScreenContextController().welcomeShownThisSession,
+      contextData: ScreenContextData(
+        route: AppRoutes.artisanDashboard,
+        screenId: 'artisan_dashboard',
+        title: 'Seller Dashboard',
+        purpose: 'Manage your craft store, add products, view schemes, bulk opportunities, and marketplace exports.',
+        nextRecommendedActionId: 'add_product',
+        availableActions: [
+          GuidanceAction(
+            id: 'add_product',
+            label: lang.t('addProduct'),
+            description: GuidanceScripts.screenIntro('artisan_dashboard', lang.aiVoiceLangCode),
+            route: AppRoutes.artisanAddProduct,
+            targetKey: _addProductBtnKey,
+          ),
+          GuidanceAction(
+            id: 'my_products',
+            label: lang.t('myProducts'),
+            description: GuidanceScripts.screenIntro('my_products', lang.aiVoiceLangCode),
+            route: AppRoutes.myProducts,
+          ),
+          GuidanceAction(
+            id: 'marketplace_hub',
+            label: lang.t('marketplaceHub'),
+            description: GuidanceScripts.screenIntro('marketplace_hub', lang.aiVoiceLangCode),
+            route: AppRoutes.marketplaceHub,
+          ),
+        ],
+      ),
+      child: scaffold,
     );
   }
 
@@ -334,6 +418,7 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
                   ),
                   const SizedBox(height: 14),
                   GestureDetector(
+                    key: _addProductBtnKey,
                     onTap: () => Navigator.pushNamed(context, AppRoutes.artisanAddProduct),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),

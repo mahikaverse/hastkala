@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../app/router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/guidance/guidance.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/localization/language_provider.dart';
@@ -367,7 +369,15 @@ Tags: $tags''';
       );
     }
 
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.shareEverywhere,
+        screenId: 'share_everywhere',
+        title: 'Share Everywhere',
+        purpose: 'Generate AI marketing messages in English or Hindi and share on WhatsApp or social media.',
+        formState: {'language': _selectedLanguage, 'hasMessage': _hasCurrentMessage},
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.brown,
@@ -399,6 +409,7 @@ Tags: $tags''';
             if (!_hasCurrentMessage && !_isGenerating && _errorMessage == null) _buildEmptyState(),
           ],
         ),
+      ),
       ),
     );
   }

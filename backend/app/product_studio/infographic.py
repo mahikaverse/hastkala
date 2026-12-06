@@ -46,10 +46,25 @@ def _draw_double_arrow(
         draw.polygon([(x2, y2), (x2 - head // 2, y2 - head), (x2 + head // 2, y2 - head)], fill=color)
 
 
+def _parse_hex_rgb(val: Optional[str], fallback: tuple[int, int, int]) -> tuple[int, int, int]:
+    if not val:
+        return fallback
+    s = str(val).strip().lstrip("#")
+    if len(s) == 8:
+        s = s[2:]
+    if len(s) == 6:
+        try:
+            return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16))
+        except Exception:
+            pass
+    return fallback
+
+
 def render_dimensions_infographic(
     product_cutout: Image.Image,
     facts: VerifiedProductFacts,
     canvas_size: int = 1200,
+    style: Optional[dict] = None,
 ) -> Image.Image:
     """
     Render clean dimension arrows and labels strictly from user-provided measurements.
@@ -62,48 +77,88 @@ def render_dimensions_infographic(
             "Dimensions are never estimated from photographs."
         )
 
+    st = style or {}
+    arrow_thickness = max(3, min(14, int(round(float(st.get("arrow_thickness", 5))))))
+    arrow_len_factor = max(0.5, min(1.0, float(st.get("arrow_length", 1.0))))
+    arrow_pos = str(st.get("arrow_position", "outside"))
+    arrow_color = _parse_hex_rgb(st.get("arrow_color"), (30, 30, 30))
+    font_size = max(18, min(56, int(round(float(st.get("font_size", 34))))))
+    font_bold = str(st.get("font_weight", "bold")).lower() == "bold"
+    font_color = _parse_hex_rgb(st.get("font_color"), (20, 20, 20))
+    label_pos = str(st.get("label_position", "center"))
+    show_label_bg = bool(st.get("show_label_bg", True))
+    label_bg_color = _parse_hex_rgb(st.get("label_bg_color"), (255, 255, 255))
+
     unit = facts.dimension_unit or "cm"
-    canvas = Image.new("RGB", (canvas_size, canvas_size), (250, 250, 250))
+    canvas = Image.new("RGB", (canvas_size, canvas_size), (255, 255, 255))
     draw = ImageDraw.Draw(canvas)
     title_font = _load_font(34, bold=True)
-    label_font = _load_font(26, bold=True)
+    label_font = _load_font(font_size, bold=font_bold)
     sub_font = _load_font(22, bold=False)
 
     # Header
     name = (facts.product_name or "Product Dimensions").strip()
-    draw.text((64, 52), name, fill=(20, 20, 20), font=title_font)
-    draw.text((64, 96), "Verified Product Measurements", fill=(105, 105, 105), font=sub_font)
-    draw.line([(64, 138), (canvas_size - 64, 138)], fill=(225, 225, 225), width=2)
+    draw.text((64, 48), name, fill=(20, 20, 20), font=title_font)
+    draw.text((64, 92), "Verified Product Measurements", fill=(105, 105, 105), font=sub_font)
+    draw.line([(64, 132), (canvas_size - 64, 132)], fill=(228, 228, 228), width=2)
 
     # Place centered cutout inside measurement area
     cropped = _tight_alpha_crop(product_cutout.convert("RGBA"))
-    box_w = int(canvas_size * 0.56)
-    box_h = int(canvas_size * 0.52)
+    box_w = int(canvas_size * 0.54)
+    box_h = int(canvas_size * 0.50)
     scale = min(box_w / max(1, cropped.width), box_h / max(1, cropped.height))
     dw = max(1, int(round(cropped.width * scale)))
     dh = max(1, int(round(cropped.height * scale)))
     resized = cropped.resize((dw, dh), Image.LANCZOS)
 
     px = (canvas_size - dw) // 2 - 20
-    py = 185 + (box_h - dh) // 2
+    py = 180 + (box_h - dh) // 2
     canvas.paste(resized, (px, py), resized.split()[3])
 
-    # Width / Length arrow below product
-    horiz_val = facts.width_cm if facts.width_cm is not None else facts.length_cm
-    horiz_label = "Width" if facts.width_cm is not None else "Length"
-    if horiz_val is not None:
-        ay = py + dh + 38
-        _draw_double_arrow(draw, (px, ay), (px + dw, ay))
-        txt = f"{horiz_label}: {horiz_val:g} {unit}"
+    gap = -24 if arrow_pos == "inside" else (18 if arrow_pos == "compact" else 38)
+    head = max(10, arrow_thickness * 3)
+
+    def _draw_label(txt: str, cx: float, cy: float) -> None:
         tw = draw.textlength(txt, font=label_font)
-        draw.text((px + (dw - tw) / 2, ay + 12), txt, fill=(20, 20, 20), font=label_font)
+        th = font_size + 6
+        ly = cy - th - 12 if label_pos == "above" else cy - th // 2
+        lx = cx - tw / 2
+        if show_label_bg:
+            draw.rounded_rectangle(
+                [(lx - 10, ly - 4), (lx + tw + 10, ly + th + 4)],
+                radius=8,
+                fill=label_bg_color,
+                outline=arrow_color,
+                width=1,
+            )
+        draw.text((lx, ly), txt, fill=font_color, font=label_font)
+
+    # Width arrow below product
+    if facts.width_cm is not None:
+        ay = min(canvas_size - 175, py + dh + gap)
+        span = int(dw * arrow_len_factor)
+        x1 = px + (dw - span) // 2
+        x2 = x1 + span
+        _draw_double_arrow(draw, (x1, ay), (x2, ay), color=arrow_color, width=arrow_thickness, head=head)
+        _draw_label(f"W: {facts.width_cm:g} {unit}", (x1 + x2) / 2, ay)
+
+    # Length/Depth arrow above product
+    if facts.length_cm is not None:
+        ay = max(155, py - gap)
+        span = int(dw * arrow_len_factor * 0.85)
+        x1 = px + (dw - span) // 2
+        x2 = x1 + span
+        _draw_double_arrow(draw, (x1, ay), (x2, ay), color=arrow_color, width=arrow_thickness, head=head)
+        _draw_label(f"L: {facts.length_cm:g} {unit}", (x1 + x2) / 2, ay)
 
     # Height arrow to the right of product
     if facts.height_cm is not None:
-        ax = px + dw + 38
-        _draw_double_arrow(draw, (ax, py), (ax, py + dh))
-        txt = f"Height: {facts.height_cm:g} {unit}"
-        draw.text((ax + 14, py + dh // 2 - 14), txt, fill=(20, 20, 20), font=label_font)
+        ax = min(canvas_size - 120, px + dw + gap)
+        span = int(dh * arrow_len_factor)
+        y1 = py + (dh - span) // 2
+        y2 = y1 + span
+        _draw_double_arrow(draw, (ax, y1), (ax, y2), color=arrow_color, width=arrow_thickness, head=head)
+        _draw_label(f"H: {facts.height_cm:g} {unit}", ax, (y1 + y2) / 2)
 
     # Bottom verified spec pills
     specs: List[str] = []
@@ -116,11 +171,12 @@ def render_dimensions_infographic(
     if facts.weight_grams is not None:
         specs.append(f"Weight: {facts.weight_grams:g} g")
 
-    bar_y = canvas_size - 130
-    draw.rounded_rectangle([(64, bar_y), (canvas_size - 64, bar_y + 72)], radius=14, fill=(240, 240, 240), outline=(215, 215, 215), width=2)
+    bar_y = canvas_size - 125
+    draw.rounded_rectangle([(64, bar_y), (canvas_size - 64, bar_y + 72)], radius=14, fill=(244, 244, 246), outline=(215, 215, 215), width=2)
     summary = "   |   ".join(specs)
-    sw = draw.textlength(summary, font=label_font)
-    draw.text(((canvas_size - sw) / 2, bar_y + 20), summary, fill=(20, 20, 20), font=label_font)
+    pill_font = _load_font(24, bold=True)
+    sw = draw.textlength(summary, font=pill_font)
+    draw.text(((canvas_size - sw) / 2, bar_y + 22), summary, fill=(20, 20, 20), font=pill_font)
     return canvas
 
 
@@ -168,5 +224,115 @@ def render_list_infographic(
         draw.text((left_x + 40 - nw / 2, y + 31), num_str, fill=(255, 255, 255), font=sub_font)
         draw.text((left_x + 78, y + 29), text[:54], fill=(25, 25, 25), font=item_font)
         y += 108
+
+    return canvas
+
+
+def _paste_fit(canvas: Image.Image, img: Image.Image, box: tuple[int, int, int, int]) -> None:
+    x1, y1, x2, y2 = box
+    bw, bh = max(1, x2 - x1), max(1, y2 - y1)
+    rgba = _tight_alpha_crop(img.convert("RGBA")) if img.mode == "RGBA" else img.convert("RGBA")
+    sc = min(bw / max(1, rgba.width), bh / max(1, rgba.height))
+    dw = max(1, int(round(rgba.width * sc)))
+    dh = max(1, int(round(rgba.height * sc)))
+    resized = rgba.resize((dw, dh), Image.LANCZOS)
+    canvas.paste(resized, (x1 + (bw - dw) // 2, y1 + (bh - dh) // 2), resized.split()[3])
+
+
+def render_free_gifts_infographic(
+    main_cutout: Optional[Image.Image],
+    items: List[dict],
+    item_images: dict[str, Image.Image],
+    layout: str = "main_with_accessories",
+    selected_index: int = 0,
+    bg_hex: str = "#FFFFFF",
+    canvas_size: int = 1200,
+) -> Image.Image:
+    """
+    Render What's Included / Free Gifts infographic strictly from seller-added items.
+    Supports: main_with_accessories, individual_gift, all_arranged, accessory_closeup.
+    """
+    bg_rgb = _parse_hex_rgb(bg_hex, (255, 255, 255))
+    canvas = Image.new("RGB", (canvas_size, canvas_size), bg_rgb)
+    draw = ImageDraw.Draw(canvas)
+    title_font = _load_font(42, bold=True)
+    badge_font = _load_font(20, bold=True)
+    name_font = _load_font(28, bold=True)
+    label_font = _load_font(22, bold=False)
+
+    header = "FREE GIFT INCLUDED" if layout == "individual_gift" else "WHAT'S IN THE BOX"
+    tw = draw.textlength(header, font=title_font)
+    draw.text(((canvas_size - tw) / 2, 44), header, fill=(25, 25, 25), font=title_font)
+    draw.line([(64, 112), (canvas_size - 64, 112)], fill=(228, 228, 228), width=2)
+
+    if layout in ("individual_gift", "accessory_closeup") and items:
+        idx = max(0, min(len(items) - 1, int(selected_index)))
+        it = items[idx]
+        im = item_images.get(str(it.get("id", "")))
+        if im is not None:
+            _paste_fit(canvas, im, (140, 150, canvas_size - 140, canvas_size - 220))
+        is_gift = bool(it.get("is_free_gift", False))
+        badge = "FREE GIFT" if is_gift else "INCLUDED ACCESSORY"
+        bcol = (225, 29, 72) if is_gift else (75, 85, 99)
+        bw = draw.textlength(badge, font=badge_font)
+        draw.text(((canvas_size - bw) / 2, canvas_size - 170), badge, fill=bcol, font=badge_font)
+        title = str(it.get("name") or "Accessory").strip()
+        lbl = str(it.get("label") or "").strip()
+        full = f"{title} ({lbl})" if lbl else title
+        nw = draw.textlength(full, font=name_font)
+        draw.text(((canvas_size - nw) / 2, canvas_size - 130), full, fill=(20, 20, 20), font=name_font)
+        return canvas
+
+    if layout == "all_arranged" and items:
+        visible = items[:6]
+        cols = 1 if len(visible) <= 1 else 2
+        rows = max(1, (len(visible) + cols - 1) // cols)
+        cell_w = (canvas_size - 120) // cols
+        cell_h = (canvas_size - 170) // rows
+        for i, it in enumerate(visible):
+            r, c = i // cols, i % cols
+            x1 = 60 + c * cell_w + 12
+            y1 = 140 + r * cell_h + 12
+            x2 = 60 + (c + 1) * cell_w - 12
+            y2 = 140 + (r + 1) * cell_h - 12
+            is_gift = bool(it.get("is_free_gift", False))
+            outline = (225, 29, 72) if is_gift else (215, 215, 215)
+            draw.rounded_rectangle([(x1, y1), (x2, y2)], radius=18, fill=(248, 249, 250), outline=outline, width=3 if is_gift else 2)
+            im = item_images.get(str(it.get("id", "")))
+            if im is not None:
+                _paste_fit(canvas, im, (x1 + 18, y1 + 18, x2 - 18, y2 - 92))
+            badge = "FREE GIFT" if is_gift else "INCLUDED"
+            bcol = (225, 29, 72) if is_gift else (75, 85, 99)
+            draw.text((x1 + 20, y2 - 80), badge, fill=bcol, font=badge_font)
+            name = str(it.get("name") or "Accessory")[:28]
+            draw.text((x1 + 20, y2 - 50), name, fill=(20, 20, 20), font=name_font)
+        return canvas
+
+    # Default: main_with_accessories
+    if main_cutout is not None:
+        _paste_fit(canvas, main_cutout, (56, 150, 600, canvas_size - 70))
+
+    visible = items[:4]
+    if visible:
+        slot_h = (canvas_size - 220) // len(visible)
+        for i, it in enumerate(visible):
+            y1 = 150 + i * slot_h + 10
+            y2 = 150 + (i + 1) * slot_h - 10
+            x1, x2 = 628, canvas_size - 56
+            is_gift = bool(it.get("is_free_gift", False))
+            outline = (225, 29, 72) if is_gift else (215, 215, 215)
+            draw.rounded_rectangle([(x1, y1), (x2, y2)], radius=18, fill=(248, 249, 250), outline=outline, width=3 if is_gift else 2)
+            thumb_sz = min(150, (y2 - y1) - 24)
+            im = item_images.get(str(it.get("id", "")))
+            if im is not None:
+                _paste_fit(canvas, im, (x1 + 14, y1 + 12, x1 + 14 + thumb_sz, y2 - 12))
+            tx = x1 + thumb_sz + 28
+            badge = "FREE GIFT" if is_gift else "INCLUDED"
+            bcol = (225, 29, 72) if is_gift else (75, 85, 99)
+            draw.text((tx, y1 + 22), badge, fill=bcol, font=badge_font)
+            draw.text((tx, y1 + 52), str(it.get("name") or "Accessory")[:24], fill=(20, 20, 20), font=name_font)
+            lbl = str(it.get("label") or "").strip()
+            if lbl:
+                draw.text((tx, y1 + 88), lbl[:28], fill=(95, 95, 95), font=label_font)
 
     return canvas

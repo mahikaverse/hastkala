@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../app/router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/guidance/guidance.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/models/models.dart';
@@ -141,22 +143,29 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.brown,
-        foregroundColor: AppColors.cream,
-        title: Text('Product Details', style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_rounded, size: 20),
-            onPressed: _navigateToEdit,
-            tooltip: 'Edit Product',
-          ),
-        ],
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.sellerProductDetail,
+        screenId: 'seller_product_detail',
+        title: product.name,
+        purpose: 'Review product details, change photo, edit fields, or share marketing messages.',
       ),
-      body: SingleChildScrollView(
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          backgroundColor: AppColors.brown,
+          foregroundColor: AppColors.cream,
+          title: Text('Product Details', style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream)),
+          centerTitle: true,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.edit_rounded, size: 20),
+              onPressed: _navigateToEdit,
+              tooltip: 'Edit Product',
+            ),
+          ],
+        ),
+        body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -224,6 +233,7 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
         ),
       ),
       bottomNavigationBar: _buildBottomActions(),
+      ),
     );
   }
 

@@ -7,6 +7,7 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../core/localization/language_provider.dart';
 import '../models/product_draft.dart';
 
@@ -45,7 +46,15 @@ class PublishSuccessScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return PopScope(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.publishSuccess,
+        screenId: 'publish_success',
+        title: 'Publish Success',
+        purpose: 'Product published successfully. Return to dashboard or view My Products.',
+        formState: {'productName': draft.productName ?? ''},
+      ),
+      child: PopScope(
       canPop: false,
 onPopInvokedWithResult: (didPop, _) {
           if (!didPop) {
@@ -191,6 +200,7 @@ onPopInvokedWithResult: (didPop, _) {
             ),
           ),
         ),
+      ),
       ),
     );
   }

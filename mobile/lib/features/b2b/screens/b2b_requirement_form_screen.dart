@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/marketplace_product.dart';
 import '../models/b2b_models.dart';
@@ -124,7 +125,15 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
         ? _selectedCategory
         : null;
 
-    return PopScope(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: '/b2b-requirement-form',
+        screenId: 'b2b_requirement_form',
+        title: isEdit ? lang.t('b2bEditRequirement') : lang.t('b2bPostRequirement'),
+        purpose: 'Fill in product title, category, quantity, budget, location, and deadline to find AI-matched artisans.',
+        formState: {'category': _selectedCategory ?? '', 'hasDeadline': _deadline != null},
+      ),
+      child: PopScope(
       canPop: true,
       child: Scaffold(
         backgroundColor: const Color(0xFFFDF8F0),
@@ -427,6 +436,7 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
           ),
         ),
       ),
+    ),
     ),
   );
 }

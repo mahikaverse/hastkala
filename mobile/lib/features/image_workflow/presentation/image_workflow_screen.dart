@@ -2,13 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/widgets/dual_language_selector_sheet.dart';
 import '../../../core/widgets/voice_mute_button.dart';
 import '../models/image_workflow_models.dart';
 import '../services/image_workflow_service.dart';
+import '../services/workflow_error_mapper.dart';
 import '../services/workflow_voice_service.dart';
+import 'final_gallery_review_screen.dart';
+import 'full_screen_image_preview.dart';
 import 'guided_capture_screen.dart';
 import 'workflow_slot_editor_screen.dart';
 
@@ -97,7 +102,38 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _toast('Could not start studio: $e');
+      _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
+    }
+  }
+
+  Future<void> _openSlotPreview(WorkflowSlot slot) async {
+    final action = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FullScreenImagePreview(slot: slot, isHi: _voice.isHindi),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'edit') {
+      await _openSimpleEditor(slot);
+    } else if (action == 'retake') {
+      await _captureForSlot(slot);
+    } else if (action == 'use' && slot.status != 'approved') {
+      setState(() => _busy = true);
+      try {
+        final u = await _service.approveSlot(_project!.id, slot.id);
+        if (mounted) {
+          setState(() {
+            _project = u;
+            _busy = false;
+          });
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() => _busy = false);
+          _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
+        }
+      }
     }
   }
 
@@ -142,7 +178,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _toast('Upload failed: $e');
+      _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
     }
   }
 
@@ -340,31 +376,59 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
     final proj = _project;
     if (proj == null) return;
     try {
-      await _service.completeWorkflow(proj.id, saveAsDraft: draft);
       if (draft) {
+        await _service.completeWorkflow(proj.id, saveAsDraft: true);
         _toast(_voice.isHindi ? 'ड्राफ्ट सुरक्षित हो गया।' : 'Draft saved.');
         return;
       }
       if (exportZipOnly) {
+        await _service.completeWorkflow(proj.id, saveAsDraft: false);
         final zip = await _service.exportZip(proj.id);
         await Share.shareXFiles([XFile(zip.path)], text: 'HastKala Product Gallery');
         return;
       }
-      final sorted = List<WorkflowSlot>.from(proj.slots)..sort((a, b) => a.sequence.compareTo(b.sequence));
-      final urls = sorted
-          .map((s) => _service.resolveUrl(s.processedUrl ?? s.originalUrl))
-          .where((u) => u.isNotEmpty)
-          .toList();
+
+      // Open Final Complete Gallery Preview + AI Quality Review before catalogue creation
+      final reviewResult = await Navigator.push<Map<String, dynamic>>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FinalGalleryReviewScreen(
+            initialProject: proj,
+            verifiedFacts: _dimensions,
+          ),
+        ),
+      );
+      if (!mounted) return;
+
+      // Refresh project state (user may have renamed, reordered, or added more)
+      try {
+        final refreshed = await _service.getProject(proj.id);
+        if (mounted) setState(() => _project = refreshed);
+      } catch (_) {}
+
+      if (reviewResult == null) return; // User tapped "Add More"
+
+      final finalProj = reviewResult['project'] as WorkflowProject? ?? proj;
+      final urls = (reviewResult['image_urls'] as List?)?.map((e) => e.toString()).toList() ??
+          finalProj.slots
+              .map((s) => _service.resolveUrl(s.processedUrl ?? s.originalUrl))
+              .where((u) => u.isNotEmpty)
+              .toList();
+      final names = (reviewResult['image_names'] as List?)?.map((e) => e.toString()).toList() ??
+          finalProj.slots.map((s) => s.title).toList();
+
       if (!mounted) return;
       Navigator.pop(context, {
-        'workflowProjectId': proj.id,
-        'productName': proj.productName,
-        'category': proj.category,
-        'marketplace': proj.marketplace,
+        'workflowProjectId': finalProj.id,
+        'productName': finalProj.productName,
+        'category': finalProj.category,
+        'marketplace': finalProj.marketplace,
         'approvedImageUrls': urls,
+        'approvedImageNames': names,
+        'dimensions': reviewResult['dimensions'] ?? _dimensions,
       });
     } catch (e) {
-      _toast('$e');
+      _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
     }
   }
 
@@ -394,7 +458,22 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final proj = _project;
+    return ScreenGuidanceScope(
+      speakOnEnter: false,
+      contextData: ScreenContextData(
+        route: AppRoutes.imageWorkflow,
+        screenId: 'image_workflow',
+        title: 'Smart Product Photo Studio',
+        purpose: 'Capture or upload product photos, edit backgrounds, add free gifts or dimensions, and review all images.',
+        currentStep: proj == null ? 'Select category & marketplace' : '${proj.slots.length} photo slot(s)',
+        formState: {
+          if (proj != null) 'category': proj.category,
+          if (proj != null) 'marketplace': proj.marketplace,
+          if (proj != null) 'slotCount': proj.slots.length,
+        },
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.brown,
@@ -459,6 +538,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
               ),
             )
           : (_project == null ? _buildSimpleSetup() : _buildFlexibleStudio(_project!)),
+      ),
     );
   }
 
@@ -551,14 +631,6 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
           ],
           onChanged: (v) => setState(() => _marketplace = v ?? 'amazon_india'),
         ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _nameCtrl,
-          decoration: InputDecoration(
-            labelText: _voice.isHindi ? 'प्रोडक्ट का नाम (वैकल्पिक)' : 'Product Name (optional)',
-            border: const OutlineInputBorder(),
-          ),
-        ),
         const SizedBox(height: 22),
         FilledButton.icon(
           style: FilledButton.styleFrom(
@@ -575,6 +647,45 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
         ),
       ],
     );
+  }
+
+  Future<void> _showAddSlotTypeSheet(WorkflowProject proj) async {
+    final options = [
+      ('main_image', _voice.isHindi ? 'मुख्य प्रोडक्ट फोटो' : 'Main Product Image', Icons.photo_camera_outlined),
+      ('package_contents', _voice.isHindi ? 'फ्री गिफ्ट / साथ में क्या है' : "What's Included / Free Gifts", Icons.card_giftcard_rounded),
+      ('dimensions', _voice.isHindi ? 'प्रोडक्ट नाप (Dimensions)' : 'Dimensions Graphic', Icons.straighten_rounded),
+      ('lifestyle', _voice.isHindi ? 'लाइफस्टाइल सीन' : 'Lifestyle Scene', Icons.weekend_outlined),
+      ('product_details', _voice.isHindi ? 'टेक्सचर / बारीक विवरण' : 'Texture / Detail', Icons.zoom_in_rounded),
+    ];
+    final picked = await showModalBottomSheet<(String, String)>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                _voice.isHindi ? 'कौन सी फोटो जोड़नी है?' : 'Choose Image Type to Add',
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              ),
+            ),
+            ...options.map((o) => ListTile(
+                  leading: Icon(o.$3, color: AppColors.brown),
+                  title: Text(o.$2),
+                  onTap: () => Navigator.pop(ctx, (o.$1, o.$2)),
+                )),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    final u = await _service.addSlot(
+      projectId: proj.id,
+      role: picked.$1,
+      title: picked.$2,
+    );
+    if (mounted) setState(() => _project = u);
   }
 
   Widget _buildFlexibleStudio(WorkflowProject proj) {
@@ -632,14 +743,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                 label: Text(_voice.isHindi ? 'नाप लिखें' : 'Dimensions'),
               ),
               TextButton.icon(
-                onPressed: () async {
-                  final u = await _service.addSlot(
-                    projectId: proj.id,
-                    role: 'alternate_angle',
-                    title: _voice.isHindi ? 'नई फोटो' : 'Extra Photo',
-                  );
-                  if (mounted) setState(() => _project = u);
-                },
+                onPressed: () => _showAddSlotTypeSheet(proj),
                 icon: const Icon(Icons.add_circle_outline, size: 18),
                 label: Text(_voice.isHindi ? 'और जोड़ें' : 'Add Slot'),
               ),
@@ -664,7 +768,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                 child: Row(
                   children: [
                     InkWell(
-                      onTap: () => s.originalUrl == null ? _captureForSlot(s) : _openSimpleEditor(s),
+                      onTap: () => s.originalUrl == null ? _captureForSlot(s) : _openSlotPreview(s),
                       child: Container(
                         width: 72,
                         height: 72,
@@ -673,7 +777,10 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                             ? const Icon(Icons.add_a_photo_outlined, color: Color(0xFF666666))
                             : ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
-                                child: Image.network(thumb, fit: BoxFit.cover),
+                                child: Image.network(
+                                  '$thumb${thumb.contains('?') ? '&' : '?'}v=${s.historyIndex}_${s.historyLength}',
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                       ),
                     ),
@@ -694,24 +801,42 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                                     ? (_voice.isHindi ? 'फोटो बाकी है' : 'Tap camera to add')
                                     : (s.status == 'approved'
                                         ? (_voice.isHindi ? 'तैयार है' : 'Approved')
-                                        : (_voice.isHindi ? 'सुधारने के लिए तैयार' : 'Ready to edit')),
+                                        : (_voice.isHindi ? 'प्रीव्यू / सुधारें' : 'Preview & Edit')),
                                 style: const TextStyle(fontSize: 12, color: Color(0xFF555555)),
                               ),
                             ],
                           ),
+                          if (s.originalUrl != null) ...[
+                            const SizedBox(height: 6),
+                            SizedBox(
+                              height: 30,
+                              child: FilledButton.tonalIcon(
+                                style: FilledButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                ),
+                                onPressed: () => _openSlotPreview(s),
+                                icon: const Icon(Icons.visibility_outlined, size: 15),
+                                label: Text(_voice.isHindi ? 'बड़ा प्रीव्यू देखें' : 'Preview'),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Camera',
                       icon: const Icon(Icons.camera_alt_outlined),
                       onPressed: () => _captureForSlot(s),
                     ),
                     if (s.originalUrl != null)
                       IconButton(
+                        tooltip: 'Edit',
                         icon: const Icon(Icons.auto_fix_high_outlined),
                         onPressed: () => _openSimpleEditor(s),
                       ),
                     IconButton(
+                      tooltip: 'Delete',
                       icon: const Icon(Icons.delete_outline, color: Color(0xFF888888)),
                       onPressed: () => _confirmDeleteSlot(s),
                     ),

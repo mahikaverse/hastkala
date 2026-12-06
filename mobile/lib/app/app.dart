@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/guidance/guidance.dart';
 import '../core/localization/language_provider.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
@@ -27,9 +28,16 @@ class _HastKalaAppState extends State<HastKalaApp> {
       child: MaterialApp(
         title: 'HastKala',
         debugShowCheckedModeBanner: false,
+        navigatorKey: ScreenContextController().navigatorKey,
+        navigatorObservers: [GuidanceNavigatorObserver()],
         theme: AppTheme.lightTheme,
         initialRoute: AppRoutes.splash,
         onGenerateRoute: AppRouter.generateRoute,
+        builder: (context, child) {
+          return GlobalAiAssistantOverlay(
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
       ),
     );
   }

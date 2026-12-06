@@ -46,6 +46,9 @@ def frame_main_image_for_marketplace(
     allow_shadow: bool = False,
     shadow_intensity: float = 0.0,
     crop_box: dict | None = None,
+    bg_rgb: tuple[int, int, int] = (255, 255, 255),
+    offset_x: float = 0.0,
+    offset_y: float = 0.0,
 ) -> Image.Image:
     """
     Place the extracted original product onto a pure white (#FFFFFF) square canvas:
@@ -76,10 +79,10 @@ def frame_main_image_for_marketplace(
     draw_h = max(1, int(round(ph * scale)))
     resized = cropped.resize((draw_w, draw_h), Image.LANCZOS)
 
-    paste_x = (out_dim - draw_w) // 2
-    paste_y = (out_dim - draw_h) // 2
+    paste_x = int(round((out_dim - draw_w) // 2 + offset_x * out_dim))
+    paste_y = int(round((out_dim - draw_h) // 2 + offset_y * out_dim))
 
-    canvas = Image.new("RGB", (out_dim, out_dim), (255, 255, 255))
+    canvas = Image.new("RGB", (out_dim, out_dim), bg_rgb)
 
     if allow_shadow and shadow_intensity > 0.01:
         si = max(0.0, min(1.0, float(shadow_intensity)))
@@ -87,9 +90,13 @@ def frame_main_image_for_marketplace(
         sy = min(out_dim - 10, paste_y + draw_h - max(2, int(draw_h * 0.02)))
         rx = max(12, int(draw_w * 0.42))
         ry = max(6, int(draw_h * 0.045))
-        cv2.ellipse(shadow_layer, (out_dim // 2, sy), (rx, ry), 0, 0, 360, 1.0, -1)
+        cx = max(10, min(out_dim - 10, paste_x + draw_w // 2))
+        cv2.ellipse(shadow_layer, (cx, sy), (rx, ry), 0, 0, 360, 1.0, -1)
         shadow_layer = cv2.GaussianBlur(shadow_layer, (45, 21), 0)
-        bg_arr = np.full((out_dim, out_dim, 3), 255.0, dtype=np.float32)
+        bg_arr = np.empty((out_dim, out_dim, 3), dtype=np.float32)
+        bg_arr[:, :, 0] = bg_rgb[0]
+        bg_arr[:, :, 1] = bg_rgb[1]
+        bg_arr[:, :, 2] = bg_rgb[2]
         bg_arr -= shadow_layer[:, :, None] * (28.0 * si)
         canvas = Image.fromarray(np.clip(bg_arr, 0, 255).astype(np.uint8), mode="RGB")
 

@@ -4,6 +4,7 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/user_role.dart';
 import '../../../core/widgets/dual_language_selector_sheet.dart';
@@ -18,6 +19,7 @@ class RoleSelectionScreen extends StatefulWidget {
 
 class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   UserRole? _selectedRole;
+  final GlobalKey _continueBtnKey = GlobalKey();
 
   void _onContinue() {
     if (_selectedRole == null) return;
@@ -27,7 +29,25 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.roleSelection,
+        screenId: 'role_selection',
+        title: 'Choose Account Role',
+        purpose: 'Select Seller (Artisan) or Buyer account type.',
+        completedActions: _selectedRole != null ? ['select_role'] : [],
+        pendingActions: _selectedRole == null ? ['select_role', 'continue'] : ['continue'],
+        nextRecommendedActionId: 'continue_role',
+        availableActions: [
+          GuidanceAction(
+            id: 'continue_role',
+            label: lang.t('continueBtn'),
+            description: GuidanceScripts.screenIntro('role_selection', lang.aiVoiceLangCode),
+            targetKey: _continueBtnKey,
+          ),
+        ],
+      ),
+      child: Scaffold(
       body: HastKalaBackground(
         child: Column(
           children: [
@@ -135,6 +155,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
               child: SizedBox(
                 height: AppDimensions.buttonHeightLG,
                 child: ElevatedButton(
+                  key: _continueBtnKey,
                   onPressed: _selectedRole != null ? _onContinue : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.terracotta,
@@ -159,6 +180,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/services/api_config.dart';
@@ -15,6 +17,7 @@ import '../../../core/services/tts_service.dart';
 import '../../../core/widgets/catalogue_step_header.dart';
 import '../../../core/widgets/dual_language_selector_sheet.dart';
 import '../models/product_draft.dart';
+import '../widgets/draft_image_widget.dart';
 import '../../../../core/localization/language_provider.dart';
 import 'ready_to_publish_screen.dart';
 import 'set_price_screen.dart';
@@ -504,7 +507,17 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
     _selectedLocaleId = activeVoice.speechLocale;
     _selectedLanguage = activeVoice.name;
     widget.draft.voiceLanguage = activeVoice.speechLocale;
-    return PopScope(
+    return ScreenGuidanceScope(
+      speakOnEnter: false,
+      contextData: ScreenContextData(
+        route: AppRoutes.voiceStep2Quantity,
+        screenId: 'voice_step2_quantity',
+        title: 'Step 2: Quantity & Variants',
+        purpose: 'Record or enter stock quantity, price, and product variants.',
+        currentStep: 'Step 2 of ${widget.draft.isReadyMade ? 4 : 5}',
+        formState: {'showExtractedForm': _showExtractedForm, 'isRecording': _isRecording},
+      ),
+      child: PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _handleBackStep();
@@ -539,6 +552,7 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -636,14 +650,6 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
     final path = widget.draft.imagePath;
     if (path == null) return const SizedBox.shrink();
 
-    Widget img;
-    if (widget.draft.isBase64Image) {
-      final b64 = path.contains(',') ? path.split(',').last : path;
-      img = Image.memory(base64Decode(b64), fit: BoxFit.cover);
-    } else {
-      img = Image.file(File(path), fit: BoxFit.cover);
-    }
-
     return Container(
       width: 44,
       height: 44,
@@ -651,7 +657,14 @@ class _VoiceStep2QuantityScreenState extends State<VoiceStep2QuantityScreen>
         borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
         border: Border.all(color: AppColors.borderLight),
       ),
-      child: ClipRRect(borderRadius: BorderRadius.circular(AppDimensions.radiusSM), child: img),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+        child: DraftImageWidget(
+          imagePath: path,
+          allImages: widget.draft.allImages,
+          fit: BoxFit.cover,
+        ),
+      ),
     );
   }
 

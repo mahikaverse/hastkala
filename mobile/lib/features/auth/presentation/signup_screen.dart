@@ -4,6 +4,7 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/user_role.dart';
 import '../../../core/services/auth_service.dart';
@@ -125,7 +126,15 @@ class _SignupScreenState extends State<SignupScreen> {
     final bottomPadding = MediaQuery.of(context).viewInsets.bottom;
     final lang = LanguageProvider.of(context);
 
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.signup,
+        screenId: 'signup',
+        title: 'Create Account',
+        purpose: 'Register a new account with name, email, phone, and password.',
+        validationErrors: _errorMessage != null ? [_errorMessage!] : const [],
+      ),
+      child: Scaffold(
       body: HastKalaBackground(
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
@@ -375,6 +384,7 @@ class _SignupScreenState extends State<SignupScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../app/router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/guidance/guidance.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/localization/language_provider.dart';
@@ -196,7 +198,15 @@ class _MarketplaceListingScreenState extends State<MarketplaceListingScreen> {
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
 
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.marketplaceListing,
+        screenId: 'marketplace_listing',
+        title: '${_template.name} ${lang.t('listingPreparation')}',
+        purpose: 'Prepare AI-optimized marketplace listings and export Excel.',
+        formState: {'readyCount': _ready.length, 'totalCount': _listings.length},
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: _template.color,
@@ -222,6 +232,7 @@ class _MarketplaceListingScreenState extends State<MarketplaceListingScreen> {
           _buildActionBar(lang),
           Expanded(child: _buildProductList(lang)),
         ],
+      ),
       ),
     );
   }

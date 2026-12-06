@@ -79,7 +79,8 @@ def save_workflow_image(
             )
             public_url = sb.storage.from_("product-studio").get_public_url(storage_key)
             if public_url:
-                return str(public_url)
+                sep = "&" if "?" in str(public_url) else "?"
+                return f"{str(public_url).rstrip('?')}{sep}v={uuid.uuid4().hex[:8]}"
         except Exception as e:
             logger.debug(f"[WF STORAGE] Supabase skipped: {e}")
 
@@ -90,7 +91,28 @@ def resolve_workflow_image_path(url: str) -> Path:
     cleaned = (url or "").split("?")[0]
     if "/uploads/image_workflow/" in cleaned:
         return WF_UPLOADS_DIR / cleaned.split("/uploads/image_workflow/", 1)[1]
+    if "/workflow/" in cleaned:
+        rel = cleaned.split("/workflow/", 1)[1]
+        local_candidate = WF_UPLOADS_DIR / rel
+        if local_candidate.exists():
+            return local_candidate
     return Path(cleaned)
+
+
+def download_image_if_remote(url: str) -> Path:
+    """Resolve local path, or download remote http(s) URL into local cache."""
+    local_path = resolve_workflow_image_path(url)
+    if local_path.exists():
+        return local_path
+    cleaned = (url or "").strip()
+    if cleaned.startswith("http://") or cleaned.startswith("https://"):
+        import urllib.request
+        cache_name = f"cache_{uuid.uuid5(uuid.NAMESPACE_URL, cleaned.split('?')[0]).hex}.jpg"
+        cache_path = WF_UPLOADS_DIR / cache_name
+        if not cache_path.exists():
+            urllib.request.urlretrieve(cleaned, str(cache_path))
+        return cache_path
+    return local_path
 
 
 def save_project(project: WorkflowProject) -> WorkflowProject:

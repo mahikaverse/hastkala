@@ -4,6 +4,7 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/widgets/dual_language_selector_sheet.dart';
@@ -25,6 +26,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
+  final GlobalKey _loginBtnKey = GlobalKey();
 
   @override
   void dispose() {
@@ -76,7 +78,24 @@ class _LoginScreenState extends State<LoginScreen> {
     final bottomPadding = MediaQuery.of(context).viewInsets.bottom;
     final lang = LanguageProvider.of(context);
 
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.login,
+        screenId: 'login',
+        title: 'Login',
+        purpose: 'Sign in with email and password or open account registration.',
+        validationErrors: _errorMessage != null ? [_errorMessage!] : const [],
+        nextRecommendedActionId: 'login_submit',
+        availableActions: [
+          GuidanceAction(
+            id: 'login_submit',
+            label: lang.t('login'),
+            description: GuidanceScripts.screenIntro('login', lang.aiVoiceLangCode),
+            targetKey: _loginBtnKey,
+          ),
+        ],
+      ),
+      child: Scaffold(
       body: HastKalaBackground(
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
@@ -229,6 +248,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                             // Login button
                             _AuthButton(
+                              key: _loginBtnKey,
                               label: lang.t('login'),
                               isLoading: _isLoading,
                               onPressed: _handleLogin,
@@ -293,6 +313,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -428,6 +449,7 @@ class _AuthButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   const _AuthButton({
+    super.key,
     required this.label,
     required this.isLoading,
     required this.onPressed,

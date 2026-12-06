@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../app/router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/guidance/guidance.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/models/models.dart';
@@ -392,7 +394,15 @@ class _SellerEditProductScreenState extends State<SellerEditProductScreen> {
       );
     }
 
-    return PopScope(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.editProduct,
+        screenId: 'seller_edit_product',
+        title: 'Edit Product',
+        purpose: 'Update product title, category, material, price, stock, and craft story.',
+        formState: {'productType': _productType, 'isPublished': _isPublished},
+      ),
+      child: PopScope(
       canPop: !_hasUnsavedChanges,
       onPopInvokedWithResult: (didPop, _) async {
         if (!didPop && _hasUnsavedChanges) {
@@ -562,6 +572,7 @@ class _SellerEditProductScreenState extends State<SellerEditProductScreen> {
         ),
         bottomNavigationBar: _buildSaveBar(),
       ),
+    ),
     );
   }
 

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/guidance/guidance.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/localization/language_provider.dart';
@@ -75,7 +77,15 @@ class _ProductSelectionScreenState extends State<ProductSelectionScreen> {
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
 
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.marketplaceProductSelection,
+        screenId: 'marketplace_product_selection',
+        title: lang.t('selectProducts'),
+        purpose: 'Select published products to prepare for ${_template.name}.',
+        formState: {'selectedCount': _selectedIds.length},
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: _template.color,
@@ -94,6 +104,7 @@ class _ProductSelectionScreenState extends State<ProductSelectionScreen> {
         ],
       ),
       bottomNavigationBar: _buildBottomBar(lang),
+      ),
     );
   }
 

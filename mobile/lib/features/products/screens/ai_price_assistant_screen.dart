@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
@@ -12,6 +14,7 @@ import '../../../core/services/api_config.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/widgets/catalogue_step_header.dart';
 import '../models/product_draft.dart';
+import '../widgets/draft_image_widget.dart';
 import 'ready_to_publish_screen.dart';
 import 'voice_step1_details_screen.dart';
 import 'voice_step2_quantity_screen.dart';
@@ -434,26 +437,15 @@ class _AIPriceAssistantScreenState extends State<AIPriceAssistantScreen> {
   }
 
   Widget _buildProductThumbnail() {
-    Widget imageWidget;
     final path = widget.draft.imagePath;
-
-    if (widget.draft.isBase64Image && path != null) {
-      final base64Str = path.contains(',') ? path.split(',').last : path;
-      try {
-        imageWidget = Image.memory(base64Decode(base64Str), fit: BoxFit.cover);
-      } catch (_) {
-        imageWidget = _placeholderImage();
-      }
-    } else if (path != null) {
-      final file = File(path);
-      if (file.existsSync()) {
-        imageWidget = Image.file(file, fit: BoxFit.cover);
-      } else {
-        imageWidget = _placeholderImage();
-      }
-    } else {
-      imageWidget = _placeholderImage();
-    }
+    final Widget imageWidget = (path != null && path.isNotEmpty)
+        ? DraftImageWidget(
+            imagePath: path,
+            allImages: widget.draft.allImages,
+            fit: BoxFit.cover,
+            placeholder: _placeholderImage(),
+          )
+        : _placeholderImage();
 
     return Container(
       padding: const EdgeInsets.all(AppDimensions.md),
@@ -516,7 +508,22 @@ class _AIPriceAssistantScreenState extends State<AIPriceAssistantScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return Scaffold(
+    return ScreenGuidanceScope(
+      speakOnEnter: false,
+      contextData: ScreenContextData(
+        route: AppRoutes.aiPriceAssistant,
+        screenId: 'ai_price_assistant',
+        title: lang.t('aiPriceAssistant'),
+        purpose: 'Compare your expected price with AI market price range and select final price.',
+        currentStep: 'Step 4 of ${widget.draft.isReadyMade ? 4 : 5}',
+        formState: {
+          'expectedPrice': _expectedPrice,
+          'suggestedPrice': _suggestedPrice,
+          'marketMin': _marketMin,
+          'marketMax': _marketMax,
+        },
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       body: GestureDetector(
         onHorizontalDragEnd: (details) {
@@ -544,6 +551,7 @@ class _AIPriceAssistantScreenState extends State<AIPriceAssistantScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

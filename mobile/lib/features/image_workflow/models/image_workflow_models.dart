@@ -85,11 +85,13 @@ class WorkflowSlot {
   final int sequence;
   final String role;
   final String title;
+  final String? suggestedTitle;
   final CaptureGuidance captureInstructions;
   final List<String> marketplaceRestrictions;
   final bool required;
   final String? originalUrl;
   final String? processedUrl;
+  final String? cutoutUrl;
   final String? thumbnailUrl;
   final String status;
   final QualityReport? qualityReport;
@@ -103,11 +105,13 @@ class WorkflowSlot {
     required this.sequence,
     required this.role,
     required this.title,
+    this.suggestedTitle,
     required this.captureInstructions,
     required this.marketplaceRestrictions,
     required this.required,
     this.originalUrl,
     this.processedUrl,
+    this.cutoutUrl,
     this.thumbnailUrl,
     required this.status,
     this.qualityReport,
@@ -126,6 +130,7 @@ class WorkflowSlot {
       sequence: (json['sequence'] as num?)?.toInt() ?? 0,
       role: json['role']?.toString() ?? 'alternate_angle',
       title: json['title']?.toString() ?? 'Product View',
+      suggestedTitle: json['suggested_title']?.toString(),
       captureInstructions: CaptureGuidance.fromJson(
         Map<String, dynamic>.from((json['capture_instructions'] as Map?) ?? {}),
       ),
@@ -133,6 +138,7 @@ class WorkflowSlot {
       required: json['required'] == true,
       originalUrl: json['original_url']?.toString(),
       processedUrl: json['processed_url']?.toString(),
+      cutoutUrl: json['cutout_url']?.toString(),
       thumbnailUrl: json['thumbnail_url']?.toString(),
       status: json['status']?.toString() ?? 'pending_capture',
       qualityReport: json['quality_report'] is Map
@@ -203,6 +209,93 @@ class WorkflowTemplateItem {
       category: json['category']?.toString() ?? '',
       marketplace: json['marketplace']?.toString() ?? 'amazon_india',
       isSystem: json['is_system'] == true,
+    );
+  }
+}
+
+class AIQualityIssue {
+  final String id;
+  final String slotId;
+  final String slotTitle;
+  final String? imageUrl;
+  final String category;
+  final String severity; // 'critical', 'warning', 'suggestion'
+  final String problemEn;
+  final String problemHi;
+  final String spokenEn;
+  final String spokenHi;
+  final String recommendationEn;
+  final String recommendationHi;
+  final String? fixAction;
+  final String? fixLabelEn;
+  final String? fixLabelHi;
+
+  const AIQualityIssue({
+    required this.id,
+    required this.slotId,
+    required this.slotTitle,
+    this.imageUrl,
+    required this.category,
+    required this.severity,
+    required this.problemEn,
+    required this.problemHi,
+    required this.spokenEn,
+    required this.spokenHi,
+    required this.recommendationEn,
+    required this.recommendationHi,
+    this.fixAction,
+    this.fixLabelEn,
+    this.fixLabelHi,
+  });
+
+  factory AIQualityIssue.fromJson(Map<String, dynamic> json) {
+    return AIQualityIssue(
+      id: json['id']?.toString() ?? '',
+      slotId: json['slot_id']?.toString() ?? '',
+      slotTitle: json['slot_title']?.toString() ?? '',
+      imageUrl: json['image_url']?.toString(),
+      category: json['category']?.toString() ?? 'general',
+      severity: json['severity']?.toString() ?? 'suggestion',
+      problemEn: json['problem_en']?.toString() ?? '',
+      problemHi: json['problem_hi']?.toString() ?? '',
+      spokenEn: json['spoken_en']?.toString() ?? '',
+      spokenHi: json['spoken_hi']?.toString() ?? '',
+      recommendationEn: json['recommendation_en']?.toString() ?? '',
+      recommendationHi: json['recommendation_hi']?.toString() ?? '',
+      fixAction: json['fix_action']?.toString(),
+      fixLabelEn: json['fix_label_en']?.toString(),
+      fixLabelHi: json['fix_label_hi']?.toString(),
+    );
+  }
+}
+
+class AIQualityReview {
+  final int totalImages;
+  final int issueCount;
+  final bool hasCritical;
+  final String summaryHi;
+  final String summaryEn;
+  final List<AIQualityIssue> issues;
+
+  const AIQualityReview({
+    required this.totalImages,
+    required this.issueCount,
+    required this.hasCritical,
+    required this.summaryHi,
+    required this.summaryEn,
+    required this.issues,
+  });
+
+  factory AIQualityReview.fromJson(Map<String, dynamic> json) {
+    return AIQualityReview(
+      totalImages: (json['total_images'] as num?)?.toInt() ?? 0,
+      issueCount: (json['issue_count'] as num?)?.toInt() ?? 0,
+      hasCritical: json['has_critical'] == true,
+      summaryHi: json['summary_hi']?.toString() ?? '',
+      summaryEn: json['summary_en']?.toString() ?? '',
+      issues: (json['issues'] as List? ?? [])
+          .map((e) => AIQualityIssue.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
     );
   }
 }

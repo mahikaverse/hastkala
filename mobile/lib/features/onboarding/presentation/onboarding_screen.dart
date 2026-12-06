@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/services/app_intro_audio_service.dart';
 import '../../../core/services/auth_service.dart';
@@ -18,6 +19,7 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen>
     with WidgetsBindingObserver {
   final PageController _pageController = PageController();
+  final GlobalKey _nextBtnKey = GlobalKey();
   int _currentPage = 0;
 
   @override
@@ -77,7 +79,24 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
 
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.onboarding,
+        screenId: 'onboarding',
+        title: 'HastKala Onboarding',
+        purpose: 'Introduction to HastKala and language selection.',
+        currentStep: 'Slide ${_currentPage + 1} of 3',
+        nextRecommendedActionId: 'next_slide',
+        availableActions: [
+          GuidanceAction(
+            id: 'next_slide',
+            label: _currentPage < 2 ? 'Next' : 'Get Started',
+            description: GuidanceScripts.screenIntro('onboarding', lang.aiVoiceLangCode),
+            targetKey: _nextBtnKey,
+          ),
+        ],
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.cream,
       body: SafeArea(
         child: Column(
@@ -135,6 +154,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             _buildBottomNav(),
           ],
         ),
+      ),
       ),
     );
   }
@@ -279,6 +299,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
           // Circular next button
           InkWell(
+            key: _nextBtnKey,
             onTap: _nextPage,
             borderRadius: BorderRadius.circular(26),
             child: Container(

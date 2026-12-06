@@ -59,6 +59,7 @@ class WorkflowSlot(BaseModel):
     sequence: int
     role: str
     title: str
+    suggested_title: Optional[str] = None
     capture_instructions: CaptureGuidance
     reference_example: str = ""
     marketplace_restrictions: List[str] = Field(default_factory=list)
@@ -66,6 +67,7 @@ class WorkflowSlot(BaseModel):
     required: bool = True
     original_url: Optional[str] = None
     processed_url: Optional[str] = None
+    cutout_url: Optional[str] = None
     thumbnail_url: Optional[str] = None
     status: SlotStatus = SlotStatus.PENDING_CAPTURE
     quality_report: Optional[QualityReport] = None
@@ -148,6 +150,13 @@ class ProcessImageRequest(BaseModel):
     sharpness: Optional[float] = None
     contrast: Optional[float] = None
     coverage: Optional[float] = None
+    offset_x: Optional[float] = None
+    offset_y: Optional[float] = None
+    dimension_style: Optional[Dict[str, Any]] = None
+    included_items: Optional[List[Dict[str, Any]]] = None
+    included_layout: Optional[str] = None
+    selected_accessory_index: Optional[int] = None
+    included_bg_color: Optional[str] = None
     verified_facts: Optional[Dict[str, Any]] = None
 
 
@@ -159,3 +168,29 @@ class SlotActionRequest(BaseModel):
 class CompleteWorkflowRequest(BaseModel):
     project_id: str
     save_as_draft: bool = False
+
+
+class UpdateSlotMetaRequest(BaseModel):
+    project_id: str
+    slot_id: str
+    title: Optional[str] = None
+    role: Optional[str] = None
+    restore_suggested: bool = False
+
+
+class QualityIssueItem(BaseModel):
+    id: str
+    slot_id: str
+    slot_title: str
+    image_url: Optional[str] = None
+    category: str
+    severity: str  # "critical", "warning", "suggestion"
+    problem_en: str
+    problem_hi: str
+    spoken_en: str
+    spoken_hi: str
+    recommendation_en: str
+    recommendation_hi: str
+    fix_action: Optional[str] = None
+    fix_label_en: Optional[str] = None
+    fix_label_hi: Optional[str] = None

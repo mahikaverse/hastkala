@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../app/router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/guidance/guidance.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/localization/language_provider.dart';
@@ -113,26 +115,35 @@ class _SchemesEventsScreenState extends State<SchemesEventsScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.brown,
-        foregroundColor: AppColors.cream,
-        title: Text(
-          lang.t('schemesAndEvents'),
-          style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream),
-        ),
-        centerTitle: true,
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.schemesEvents,
+        screenId: 'schemes_events',
+        title: lang.t('schemesAndEvents'),
+        purpose: 'Browse government schemes and craft exhibitions with read-aloud support.',
+        currentStep: _selectedTab == 0 ? 'Government Schemes' : 'Exhibitions',
       ),
-      body: Column(
-        children: [
-          _buildTabBar(),
-          Expanded(
-            child: _selectedTab == 0
-                ? _buildSchemesTab()
-                : _buildExhibitionsTab(),
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          backgroundColor: AppColors.brown,
+          foregroundColor: AppColors.cream,
+          title: Text(
+            lang.t('schemesAndEvents'),
+            style: AppTextStyles.titleMedium.copyWith(color: AppColors.cream),
           ),
-        ],
+          centerTitle: true,
+        ),
+        body: Column(
+          children: [
+            _buildTabBar(),
+            Expanded(
+              child: _selectedTab == 0
+                  ? _buildSchemesTab()
+                  : _buildExhibitionsTab(),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -3,13 +3,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/guidance/guidance.dart';
 import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/widgets/catalogue_step_header.dart';
 import '../models/product_draft.dart';
+import '../widgets/draft_image_widget.dart';
 import 'ready_to_publish_screen.dart';
 import 'voice_step1_details_screen.dart';
 import 'voice_step2_quantity_screen.dart';
@@ -78,27 +81,16 @@ class _SetPriceScreenState extends State<SetPriceScreen> {
   }
 
   Widget _buildProductSummary() {
-    Widget imageWidget;
     final path = widget.draft.imagePath;
     final lang = LanguageProvider.of(context);
-
-    if (widget.draft.isBase64Image && path != null) {
-      final base64Str = path.contains(',') ? path.split(',').last : path;
-      try {
-        imageWidget = Image.memory(base64Decode(base64Str), fit: BoxFit.cover);
-      } catch (_) {
-        imageWidget = _placeholderImage();
-      }
-    } else if (path != null) {
-      final file = File(path);
-      if (file.existsSync()) {
-        imageWidget = Image.file(file, fit: BoxFit.cover);
-      } else {
-        imageWidget = _placeholderImage();
-      }
-    } else {
-      imageWidget = _placeholderImage();
-    }
+    final Widget imageWidget = (path != null && path.isNotEmpty)
+        ? DraftImageWidget(
+            imagePath: path,
+            allImages: widget.draft.allImages,
+            fit: BoxFit.cover,
+            placeholder: _placeholderImage(),
+          )
+        : _placeholderImage();
 
     return Container(
       padding: const EdgeInsets.all(AppDimensions.md),
@@ -170,7 +162,17 @@ class _SetPriceScreenState extends State<SetPriceScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    return Scaffold(
+    return ScreenGuidanceScope(
+      speakOnEnter: false,
+      contextData: ScreenContextData(
+        route: AppRoutes.setPrice,
+        screenId: 'set_price',
+        title: lang.t('setYourPrice'),
+        purpose: 'Enter expected selling price and check AI market price recommendation.',
+        currentStep: 'Step 4 of ${widget.draft.isReadyMade ? 4 : 5}',
+        formState: {'expectedPrice': widget.draft.expectedPrice ?? widget.draft.price},
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       body: GestureDetector(
         onHorizontalDragEnd: (details) {
@@ -336,6 +338,7 @@ class _SetPriceScreenState extends State<SetPriceScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

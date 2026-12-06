@@ -473,6 +473,7 @@ class DataService {
         'tags': mp.tags,
         'image_base64': base64Img,
         'image_url': mp.imageUrls.isNotEmpty ? mp.imageUrls.first : '',
+        'image_urls': mp.imageUrls,
         'stock': draft.quantity ?? 10,
         'is_published': isPublished,
       };
@@ -485,11 +486,24 @@ class DataService {
 
       if (resp.statusCode == 201 || resp.statusCode == 200) {
         final data = jsonDecode(resp.body);
-        final remoteUrl = data['product']?['image_url']?.toString();
-        if (remoteUrl != null && remoteUrl.isNotEmpty) {
+        final prod = data['product'];
+        final List<String> remoteUrls = (prod?['image_urls'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .where((e) => e.isNotEmpty)
+                .toList() ??
+            [];
+        final remoteUrl = prod?['image_url']?.toString();
+        if (remoteUrls.isEmpty && remoteUrl != null && remoteUrl.isNotEmpty) {
+          remoteUrls.add(remoteUrl);
+        }
+        if (remoteUrls.isNotEmpty) {
           final idx = _products.indexWhere((p) => p.id == prodId);
           if (idx != -1) {
-            final updated = _products[idx].copyWith(imageUrls: [remoteUrl]);
+            final merged = <String>[
+              ...remoteUrls,
+              ..._products[idx].imageUrls.where((u) => !remoteUrls.contains(u)),
+            ];
+            final updated = _products[idx].copyWith(imageUrls: merged);
             _products[idx] = updated;
             _registerInMockLists(updated);
             _saveCachedProducts();

@@ -7,7 +7,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
+import '../../../../app/router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/guidance/guidance.dart';
 import '../../../../core/helpers/artisan_image_helper.dart';
 import '../../../../core/localization/language_provider.dart';
 import '../../../../core/models/models.dart';
@@ -201,6 +203,8 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
   // ─── VOICE RECORDING & TRANSCRIPTION ───────────────────────────────────────
 
   Future<void> _startRecording() async {
+    ScreenContextController().pauseForRecording();
+    await AiGuidanceService().stopSpeaking();
     try {
       final dir = await getTemporaryDirectory();
       _recordedAudioPath = '${dir.path}/artisan_story_${DateTime.now().millisecondsSinceEpoch}.wav';
@@ -268,6 +272,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
       }
     }
     if (mounted) setState(() => _isTranscribing = false);
+    ScreenContextController().resumeAfterRecording();
   }
 
   // ─── AI STORY POLISH ────────────────────────────────────────────────────────
@@ -339,7 +344,14 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
 
     final profile = _profile;
 
-    return Scaffold(
+    return ScreenGuidanceScope(
+      contextData: ScreenContextData(
+        route: AppRoutes.artisanProfileNew,
+        screenId: 'artisan_profile_new',
+        title: 'Artisan Profile',
+        purpose: 'View profile, record voice craft story, edit profile, or change language.',
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.background,
@@ -392,6 +404,7 @@ class _ArtisanProfileNewScreenState extends State<ArtisanProfileNewScreen>
             _buildActionButtons(),
           ],
         ),
+      ),
       ),
     );
   }
