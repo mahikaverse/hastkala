@@ -273,6 +273,10 @@ class LanguageProvider extends ChangeNotifier {
   static LanguageProvider of(BuildContext context) {
     return context.dependOnInheritedWidgetOfExactType<_LanguageInherited>()!.data;
   }
+
+  static LanguageProvider? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<_LanguageInherited>()?.data;
+  }
 }
 
 class _LanguageInherited extends InheritedNotifier {

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/localization/language_provider.dart';
+import '../../../core/widgets/dual_language_selector_sheet.dart';
+import '../../../core/widgets/voice_mute_button.dart';
 import '../models/image_workflow_models.dart';
 import '../services/image_workflow_service.dart';
 import '../services/workflow_voice_service.dart';
@@ -113,6 +116,38 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.cream),
         ),
         actions: [
+          InkWell(
+            onTap: () async {
+              await DualLanguageSelectorSheet.show(context);
+              if (mounted) {
+                setState(() {});
+                await _voice.replay();
+              }
+            },
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.cream.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.cream.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.record_voice_over_rounded, color: AppColors.cream, size: 15),
+                  const SizedBox(width: 5),
+                  Text(
+                    LanguageProvider.maybeOf(context)?.currentAiVoiceLanguage.nativeName ??
+                        (_voice.isHindi ? 'हिंदी' : 'English'),
+                    style: const TextStyle(color: AppColors.cream, fontWeight: FontWeight.w700, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const VoiceMuteButton(color: AppColors.cream),
           IconButton(
             tooltip: 'Undo',
             onPressed: _busy || _slot.historyIndex <= 0 ? null : () => _applyEdits(action: 'undo'),

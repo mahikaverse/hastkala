@@ -9,7 +9,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(ImageWorkflowScreen), findsOneWidget);
-    expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.record_voice_over_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.volume_up_rounded), findsAtLeastNWidgets(1));
     expect(find.byIcon(Icons.chair_outlined), findsOneWidget);
   });
 

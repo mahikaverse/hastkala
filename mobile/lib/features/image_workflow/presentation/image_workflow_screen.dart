@@ -3,6 +3,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/localization/language_provider.dart';
+import '../../../core/widgets/dual_language_selector_sheet.dart';
+import '../../../core/widgets/voice_mute_button.dart';
 import '../models/image_workflow_models.dart';
 import '../services/image_workflow_service.dart';
 import '../services/workflow_voice_service.dart';
@@ -383,19 +386,39 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: AppColors.cream),
         ),
         actions: [
-          TextButton(
-            onPressed: () async {
-              await _voice.setLanguage(_voice.isHindi ? 'en' : 'hi');
-              setState(() {});
-              await _voice.replay();
+          InkWell(
+            onTap: () async {
+              await DualLanguageSelectorSheet.show(context);
+              if (mounted) {
+                setState(() {});
+                await _voice.replay();
+              }
             },
-            child: Text(
-              _voice.isHindi ? 'EN' : 'हिंदी',
-              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.cream),
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.cream.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.cream.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.record_voice_over_rounded, color: AppColors.cream, size: 15),
+                  const SizedBox(width: 5),
+                  Text(
+                    LanguageProvider.maybeOf(context)?.currentAiVoiceLanguage.nativeName ??
+                        (_voice.isHindi ? 'हिंदी' : 'English'),
+                    style: const TextStyle(color: AppColors.cream, fontWeight: FontWeight.w700, fontSize: 12),
+                  ),
+                ],
+              ),
             ),
           ),
+          const VoiceMuteButton(color: AppColors.cream),
           IconButton(tooltip: 'Replay Voice', onPressed: _voice.replay, icon: const Icon(Icons.volume_up_rounded)),
-          IconButton(tooltip: 'Pause/Resume', onPressed: _voice.pauseOrResume, icon: const Icon(Icons.pause_circle_outline)),
           if (_project != null)
             IconButton(
               tooltip: 'Voice Command',

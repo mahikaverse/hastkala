@@ -1,4 +1,3 @@
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../../core/services/tts_service.dart';
@@ -18,25 +17,22 @@ class WorkflowVoiceService {
   factory WorkflowVoiceService() => _instance;
   WorkflowVoiceService._internal();
 
-  static const _prefKey = 'hastkala_studio_voice_lang';
   final TtsService _tts = TtsService();
   final stt.SpeechToText _stt = stt.SpeechToText();
 
-  String _lang = 'hi'; // Default Hindi for artisan voice-first guidance
   String _lastInstruction = '';
   bool _sttAvailable = false;
 
-  String get lang => _lang;
-  bool get isHindi => _lang == 'hi';
+  /// Always synced with HastKala's global AI Voice Language (set via DualLanguageSelectorSheet).
+  String get lang => _tts.currentLanguage;
+  bool get isHindi => lang == 'hi';
+  bool get isNonEnglish => lang != 'en';
   bool get isSpeaking => _tts.isSpeaking;
   bool get isPaused => _tts.isPaused;
   bool get sttAvailable => _sttAvailable;
 
   Future<void> init() async {
     await _tts.initialize();
-    final prefs = await SharedPreferences.getInstance();
-    _lang = prefs.getString(_prefKey) ?? 'hi';
-    await _tts.setVoiceLanguage(_lang);
     try {
       _sttAvailable = await _stt.initialize();
     } catch (_) {
@@ -45,17 +41,26 @@ class WorkflowVoiceService {
   }
 
   Future<void> setLanguage(String langCode) async {
-    _lang = langCode == 'en' ? 'en' : 'hi';
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefKey, _lang);
-    await _tts.setVoiceLanguage(_lang);
+    await _tts.setVoiceLanguage(langCode);
+  }
+
+  String _pick(Map<String, String> localized, String fallbackEn) {
+    return localized[lang] ?? localized['hi'] ?? fallbackEn;
+  }
+
+  Future<void> speakMap(Map<String, String> localized, String fallbackEn) async {
+    final text = _pick(localized, fallbackEn);
+    _lastInstruction = text;
+    try {
+      await _tts.speak(text, language: lang);
+    } catch (_) {}
   }
 
   Future<void> speak(String hindiText, String englishText) async {
-    final text = _lang == 'hi' ? hindiText : englishText;
+    final text = lang == 'en' ? englishText : hindiText;
     _lastInstruction = text;
     try {
-      await _tts.speak(text, language: _lang);
+      await _tts.speak(text, language: lang);
     } catch (_) {}
   }
 
@@ -65,7 +70,7 @@ class WorkflowVoiceService {
       return;
     }
     try {
-      await _tts.speak(_lastInstruction, language: _lang);
+      await _tts.speak(_lastInstruction, language: lang);
     } catch (_) {}
   }
 
@@ -81,40 +86,28 @@ class WorkflowVoiceService {
 
   Future<void> stop() => _tts.stop();
 
-  Future<void> speakWelcome() => speak(
-        'नमस्ते! चलिए आपके प्रोडक्ट की अच्छी फोटो बनाते हैं। सबसे पहले अपने प्रोडक्ट की श्रेणी चुनिए और फिर कैमरा या गैलरी से फोटो जोड़िए।',
-        'Namaste! Let us take great photos of your product. First choose your product category, then tap Camera or Gallery.',
-      );
+  Future<void> speakWelcome() => speakMap({
+        'hi': 'नमस्ते! चलिए आपके प्रोडक्ट की अच्छी फोटो बनाते हैं। सबसे पहले अपने प्रोडक्ट की श्रेणी चुनिए और फिर कैमरा या गैलरी से फोटो जोड़िए।',
+        'mr': 'नमस्कार! चला तुमच्या उत्पादनाचे छान फोटो काढूया. आधी उत्पादनाचा प्रकार निवडा आणि मग कॅमेरा किंवा गॅलरीतून फोटो जोडा.',
+        'gu': 'નમસ્તે! ચાલો તમારા ઉત્પાદનના સારા ફોટા પાડીએ. પહેલા કેટેગરી પસંદ કરો અને પછી કેમેરા અથવા ગેલેરીમાંથી ફોટો ઉમેરો.',
+        'pa': 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਆਓ ਤੁਹਾਡੇ ਉਤਪਾਦ ਦੀਆਂ ਵਧੀਆ ਫੋਟੋਆਂ ਖਿੱਚੀਏ। ਪਹਿਲਾਂ ਸ਼੍ਰੇਣੀ ਚੁਣੋ ਅਤੇ ਫਿਰ ਕੈਮਰਾ ਜਾਂ ਗੈਲਰੀ ਤੋਂ ਫੋਟੋ ਸ਼ਾਮਲ ਕਰੋ।',
+        'ta': 'வணக்கம்! உங்கள் தயாரிப்பின் அழகான புகைப்படங்களை எடுப்போம். முதலில் வகையைத் தேர்ந்தெடுத்து கேமரா அல்லது கேலரியிலிருந்து புகைப்படம் சேர்க்கவும்.',
+        'te': 'నమస్కారం! మీ ఉత్పత్తికి మంచి ఫోటోలు తీద్దాం. ముందుగా వర్గాన్ని ఎంచుకుని, కెమెరా లేదా గ్యాలరీ నుండి ఫోటో జోడించండి.',
+        'en': 'Namaste! Let us take great photos of your product. Choose your product category, then tap Camera or Gallery.',
+      }, 'Namaste! Let us take great photos of your product.');
 
-  Future<void> speakStudioReady() => speak(
-        'अपना प्रोडक्ट यहाँ रखिए। अब फोटो खींचिए। हम इसका बैकग्राउंड साफ कर देंगे, फोटो को बेहतर बनाएंगे और ऑनलाइन बेचने के लिए तैयार करेंगे।',
-        'Place your product here and take a photo. We will clean the background, improve lighting, and prepare it for selling online.',
-      );
+  Future<void> speakStudioReady() => speakMap({
+        'hi': 'अपना प्रोडक्ट यहाँ रखिए। अब फोटो खींचिए। हम इसका बैकग्राउंड साफ कर देंगे और फोटो को बेहतर बनाएंगे।',
+        'mr': 'तुमचे उत्पादन येथे ठेवा आणि फोटो काढा. आम्ही बॅकग्राउंड स्वच्छ करू आणि फोटो अधिक चांगला बनवू.',
+        'gu': 'તમારું ઉત્પાદન અહીં મૂકો અને ફોટો પાડો. અમે બેકગ્રાઉન્ડ સાફ કરીશું અને ફોટો સારો બનાવીશું.',
+        'en': 'Place your product here and take a photo. We will clean the background and enhance your photo.',
+      }, 'Place your product here and take a photo.');
 
   String rolePromptText(String role) {
-    if (_lang == 'hi') {
+    if (lang == 'en') {
       switch (role) {
         case 'main_image':
-          return 'अपने पूरे प्रोडक्ट की सामने से फोटो खींचिए। ध्यान रहे, प्रोडक्ट पूरा दिखाई देना चाहिए।';
-        case 'alternate_angle':
-          return 'अब प्रोडक्ट को थोड़ा घुमाइए और साइड या पीछे से फोटो लीजिए।';
-        case 'product_details':
-          return 'अब कैमरा थोड़ा पास लाइए और इसकी बारीक डिजाइन की फोटो लीजिए।';
-        case 'lifestyle':
-          return 'अब दिखाइए कि यह प्रोडक्ट घर में रखने पर कैसा दिखेगा।';
-        case 'dimensions':
-          return 'अब प्रोडक्ट के सामने से साफ फोटो लीजिए ताकि हम सही नाप लिख सकें।';
-        case 'interior_view':
-          return 'अब प्रोडक्ट को खोलकर अंदर के हिस्से की फोटो लीजिए।';
-        case 'package_contents':
-          return 'ग्राहक को बॉक्स में जो भी सामान मिलेगा, उसे साथ रखकर फोटो लीजिए।';
-        default:
-          return 'प्रोडक्ट की एक साफ और अच्छी रोशनी वाली फोटो लीजिए।';
-      }
-    } else {
-      switch (role) {
-        case 'main_image':
-          return 'Take a clear front photo of your full product. Make sure the whole item fits inside the frame.';
+          return 'Take a clear front photo of your full product. Keep the entire item inside the frame.';
         case 'alternate_angle':
           return 'Turn the product slightly and take a side or back photo.';
         case 'product_details':
@@ -131,22 +124,66 @@ class WorkflowVoiceService {
           return 'Take a clear, well-lit photo of your product.';
       }
     }
+    if (lang == 'mr') {
+      switch (role) {
+        case 'main_image':
+          return 'संपूर्ण उत्पादनाचा समोरून स्पष्ट फोटो काढा. उत्पादन पूर्ण दिसले पाहिजे.';
+        case 'alternate_angle':
+          return 'आता उत्पादन थोडे फिरवा आणि बाजूचा किंवा मागचा फोटो काढा.';
+        case 'product_details':
+          return 'कॅमेरा थोडा जवळ आणा आणि बारीक नक्षीचा फोटो काढा.';
+        default:
+          return 'स्वच्छ आणि चांगल्या प्रकाशात उत्पादनाचा फोटो काढा.';
+      }
+    }
+    if (lang == 'gu') {
+      switch (role) {
+        case 'main_image':
+          return 'સંપૂર્ણ ઉત્પાદનનો સામેથી સ્પષ્ટ ફોટો પાડો. ઉત્પાદન પૂરું દેખાવું જોઈએ.';
+        case 'alternate_angle':
+          return 'હવે ઉત્પાદનને થોડું ફેરવો અને બાજુ અથવા પાછળનો ફોટો પાડો.';
+        case 'product_details':
+          return 'કેમેરા થોડો નજીક લાવો અને ઝીણી ડિઝાઇનનો ફોટો પાડો.';
+        default:
+          return 'સારા પ્રકાશમાં ઉત્પાદનનો સ્પષ્ટ ફોટો પાડો.';
+      }
+    }
+    switch (role) {
+      case 'main_image':
+        return 'अपने पूरे प्रोडक्ट की सामने से फोटो खींचिए। ध्यान रहे, प्रोडक्ट पूरा दिखाई देना चाहिए।';
+      case 'alternate_angle':
+        return 'अब प्रोडक्ट को थोड़ा घुमाइए और साइड या पीछे से फोटो लीजिए।';
+      case 'product_details':
+        return 'अब कैमरा थोड़ा पास लाइए और इसकी बारीक डिजाइन की फोटो लीजिए।';
+      case 'lifestyle':
+        return 'अब दिखाइए कि यह प्रोडक्ट घर में रखने पर कैसा दिखेगा।';
+      case 'dimensions':
+        return 'अब प्रोडक्ट के सामने से साफ फोटो लीजिए ताकि हम सही नाप लिख सकें।';
+      case 'interior_view':
+        return 'अब प्रोडक्ट को खोलकर अंदर के हिस्से की फोटो लीजिए।';
+      case 'package_contents':
+        return 'ग्राहक को बॉक्स में जो भी सामान मिलेगा, उसे साथ रखकर फोटो लीजिए।';
+      default:
+        return 'प्रोडक्ट की एक साफ और अच्छी रोशनी वाली फोटो लीजिए।';
+    }
   }
 
   Future<void> speakForRole(String role) async {
     final text = rolePromptText(role);
     _lastInstruction = text;
     try {
-      await _tts.speak(text, language: _lang);
+      await _tts.speak(text, language: lang);
     } catch (_) {}
   }
 
   Future<void> speakQualityFeedback(bool passed, List<String> issues) async {
     if (passed) {
-      await speak(
-        'शाबाश! फोटो बहुत साफ आई है। अब आप इसे इस्तेमाल कर सकते हैं।',
-        'Great! Your photo is clear and sharp. Tap Use Photo to continue.',
-      );
+      await speakMap({
+        'hi': 'शाबाश! फोटो बहुत साफ आई है। अब आप इसे इस्तेमाल कर सकते हैं।',
+        'mr': 'छान! फोटो खूप स्पष्ट आला आहे. आता तुम्ही हा फोटो वापरू शकता.',
+        'gu': 'શાબાશ! ફોટો ખૂબ જ સ્પષ્ટ આવ્યો છે. હવે તમે આ ફોટો વાપરી શકો છો.',
+        'en': 'Great! Your photo is clear and sharp. Tap Use Photo to continue.',
+      }, 'Great! Your photo is clear and sharp.');
       return;
     }
     final first = issues.isNotEmpty ? issues.first.toLowerCase() : '';
@@ -168,15 +205,19 @@ class WorkflowVoiceService {
     }
   }
 
-  Future<void> speakDimensionPrompt() => speak(
-        'आपके प्रोडक्ट की लंबाई, चौड़ाई और ऊंचाई कितनी है? सेंटीमीटर में लिखिए।',
-        'What are your product length, width, and height? Enter the measurements in centimeters.',
-      );
+  Future<void> speakDimensionPrompt() => speakMap({
+        'hi': 'आपके प्रोडक्ट की लंबाई, चौड़ाई और ऊंचाई कितनी है? सेंटीमीटर में लिखिए।',
+        'mr': 'तुमच्या उत्पादनाची लांबी, रुंदी आणि उंची किती आहे? सेंटीमीटरमध्ये लिहा.',
+        'gu': 'તમારા ઉત્પાદનની લંબાઈ, પહોળાઈ અને ઊંચાઈ કેટલી છે? સેન્ટીમીટરમાં લખો.',
+        'en': 'What are your product length, width, and height? Enter measurements in centimeters.',
+      }, 'Enter your product length, width, and height.');
 
-  Future<void> speakApproved() => speak(
-        'बढ़िया! यह फोटो मंजूर हो गई है।',
-        'Great! This photo is approved.',
-      );
+  Future<void> speakApproved() => speakMap({
+        'hi': 'बढ़िया! यह फोटो मंजूर हो गई है।',
+        'mr': 'छान! हा फोटो मंजूर झाला आहे.',
+        'gu': 'સરસ! આ ફોટો મંજૂર થઈ ગયો છે.',
+        'en': 'Great! This photo is approved.',
+      }, 'Great! This photo is approved.');
 
   Future<void> listenForCommand({
     required void Function(VoiceStudioCommand cmd) onCommand,
@@ -188,15 +229,15 @@ class WorkflowVoiceService {
       } catch (_) {}
     }
     if (!_sttAvailable) {
-      onError?.call(_lang == 'hi'
-          ? 'माइक अभी उपलब्ध नहीं है, कृपया बटन दबाएं।'
-          : 'Voice commands unavailable offline. Please use the buttons.');
+      onError?.call(lang == 'en'
+          ? 'Voice commands unavailable offline. Please use the buttons.'
+          : 'माइक अभी उपलब्ध नहीं है, कृपया बटन दबाएं।');
       return;
     }
 
     await _tts.stop();
     await _stt.listen(
-      localeId: _lang == 'hi' ? 'hi_IN' : 'en_IN',
+      localeId: _tts.currentLocale.replaceAll('-', '_'),
       listenFor: const Duration(seconds: 5),
       onResult: (res) {
         if (!res.finalResult) return;
