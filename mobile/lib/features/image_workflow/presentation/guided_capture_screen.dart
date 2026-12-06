@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../models/image_workflow_models.dart';
 import '../services/image_workflow_service.dart';
 import '../services/workflow_voice_service.dart';
@@ -34,6 +35,10 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
   bool _camReady = false;
   bool _busy = false;
   bool _listening = false;
+  double _minZoom = 1.0;
+  double _maxZoom = 1.0;
+  double _currentZoom = 1.0;
+  double _baseZoom = 1.0;
 
   String? _capturedPath;
   WorkflowSlot? _inspectedSlot;
@@ -65,6 +70,9 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
     try {
       await ctrl.initialize();
       await ctrl.setFlashMode(_flashMode);
+      _minZoom = await ctrl.getMinZoomLevel();
+      _maxZoom = await ctrl.getMaxZoomLevel();
+      _currentZoom = _minZoom;
       if (mounted) setState(() => _camReady = true);
     } catch (_) {}
   }
@@ -234,7 +242,22 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
     return Stack(
       children: [
         if (_camReady && _controller != null)
-          Positioned.fill(child: CameraPreview(_controller!))
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onScaleStart: (_) => _baseZoom = _currentZoom,
+              onScaleUpdate: (details) async {
+                if (_maxZoom <= _minZoom) return;
+                final next = (_baseZoom * details.scale).clamp(_minZoom, _maxZoom);
+                if ((next - _currentZoom).abs() < 0.02) return;
+                setState(() => _currentZoom = next);
+                try {
+                  await _controller?.setZoomLevel(next);
+                } catch (_) {}
+              },
+              child: CameraPreview(_controller!),
+            ),
+          )
         else
           Center(
             child: Text(
@@ -243,6 +266,25 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                   : 'Camera starting...\nOr tap Gallery below.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70, fontSize: 15),
+            ),
+          ),
+        if (_camReady && _maxZoom > _minZoom)
+          Positioned(
+            bottom: 118,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.brown.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  '${_currentZoom.toStringAsFixed(1)}x',
+                  style: const TextStyle(color: AppColors.cream, fontWeight: FontWeight.w700, fontSize: 12.5),
+                ),
+              ),
             ),
           ),
         if (_showGrid) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _GridPainter()))),
@@ -344,13 +386,13 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
         ),
         Container(
           width: double.infinity,
-          color: Colors.white,
+          color: AppColors.background,
           padding: const EdgeInsets.all(18),
           child: _busy
               ? Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const CircularProgressIndicator(color: Color(0xFF111111), strokeWidth: 2.5),
+                    const CircularProgressIndicator(color: AppColors.brown, strokeWidth: 2.5),
                     const SizedBox(width: 12),
                     Text(_voice.isHindi ? 'फोटो की जांच हो रही है...' : 'Checking photo clarity & light...'),
                   ],
@@ -365,7 +407,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                           Icon(
                             qr.passed ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
                             size: 26,
-                            color: qr.passed ? const Color(0xFF2E6F40) : const Color(0xFFB3261E),
+                            color: qr.passed ? AppColors.oliveGreen : AppColors.error,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -376,7 +418,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: qr.passed ? const Color(0xFF2E6F40) : const Color(0xFFB3261E),
+                                color: qr.passed ? AppColors.oliveGreen : AppColors.error,
                               ),
                             ),
                           ),
@@ -384,7 +426,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                       ),
                       ...qr.issues.map((i) => Padding(
                             padding: const EdgeInsets.only(top: 4),
-                            child: Text('• $i', style: const TextStyle(color: Color(0xFFB3261E), fontSize: 13)),
+                            child: Text('• $i', style: const TextStyle(color: AppColors.error, fontSize: 13)),
                           )),
                     ],
                     const SizedBox(height: 16),
@@ -394,7 +436,8 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                           child: OutlinedButton.icon(
                             onPressed: _retake,
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF111111),
+                              foregroundColor: AppColors.brown,
+                              side: const BorderSide(color: AppColors.brown),
                               padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
                             icon: const Icon(Icons.refresh_rounded),
@@ -405,7 +448,8 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                         Expanded(
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF2E6F40),
+                              backgroundColor: AppColors.oliveGreen,
+                              foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
                             onPressed: (qr != null && qr.passed)

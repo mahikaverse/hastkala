@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../models/image_workflow_models.dart';
 import '../services/image_workflow_service.dart';
 import '../services/workflow_voice_service.dart';
@@ -489,14 +490,14 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF111111),
+        backgroundColor: AppColors.brown,
+        foregroundColor: AppColors.cream,
         elevation: 0,
         title: Text(
           _voice.isHindi ? 'फ़ोटो स्टूडियो' : 'Photo Studio',
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: AppColors.cream),
         ),
         actions: [
           TextButton(
@@ -505,7 +506,10 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
               setState(() {});
               await _voice.replay();
             },
-            child: Text(_voice.isHindi ? 'EN' : 'हिंदी', style: const TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(
+              _voice.isHindi ? 'EN' : 'हिंदी',
+              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.cream),
+            ),
           ),
           IconButton(tooltip: 'Replay Voice', onPressed: _voice.replay, icon: const Icon(Icons.volume_up_rounded)),
           IconButton(tooltip: 'Pause/Resume', onPressed: _voice.pauseOrResume, icon: const Icon(Icons.pause_circle_outline)),
@@ -514,7 +518,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
               tooltip: 'Voice Command',
               onPressed: _listening ? null : _runVoiceCommand,
               icon: Icon(_listening ? Icons.mic : Icons.mic_none_rounded,
-                  color: _listening ? const Color(0xFF2E6F40) : const Color(0xFF111111)),
+                  color: _listening ? AppColors.mustardGoldLight : AppColors.cream),
             ),
         ],
       ),
@@ -523,7 +527,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const CircularProgressIndicator(color: Color(0xFF111111)),
+                  const CircularProgressIndicator(color: AppColors.brown),
                   const SizedBox(height: 12),
                   Text(_voice.isHindi ? 'कृपया प्रतीक्षा करें...' : 'Enhancing photo...'),
                 ],
@@ -582,13 +586,13 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
-                  color: selected ? const Color(0xFF111111) : const Color(0xFFF6F6F6),
+                  color: selected ? AppColors.brown : AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: selected ? const Color(0xFF111111) : const Color(0xFFE0E0E0)),
+                  border: Border.all(color: selected ? AppColors.brown : AppColors.borderLight),
                 ),
                 child: Row(
                   children: [
-                    Icon(c['icon'] as IconData, color: selected ? Colors.white : const Color(0xFF111111)),
+                    Icon(c['icon'] as IconData, color: selected ? AppColors.cream : AppColors.brown),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -597,7 +601,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: selected ? Colors.white : const Color(0xFF111111),
+                          color: selected ? AppColors.cream : AppColors.charcoal,
                         ),
                       ),
                     ),
@@ -633,7 +637,8 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
         const SizedBox(height: 22),
         FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF111111),
+            backgroundColor: AppColors.terracotta,
+            foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 16),
           ),
           onPressed: _startStudio,
@@ -658,7 +663,8 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
               Expanded(
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF111111),
+                    backgroundColor: AppColors.terracotta,
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   onPressed: () {
@@ -673,7 +679,9 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF111111),
+                    foregroundColor: AppColors.brown,
+                    side: const BorderSide(color: AppColors.brown),
+                    backgroundColor: AppColors.surface,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   onPressed: _pickMultipleFromGallery,
@@ -801,7 +809,8 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                 Expanded(
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF2E6F40),
+                      backgroundColor: AppColors.oliveGreen,
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     onPressed: capturedCount == 0 ? null : () => _finishAndContinue(draft: false),
