@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../models/image_workflow_models.dart';
 import '../services/image_workflow_service.dart';
+import '../services/workflow_voice_service.dart';
 
 class GuidedCaptureScreen extends StatefulWidget {
   final WorkflowProject project;
@@ -23,6 +24,7 @@ class GuidedCaptureScreen extends StatefulWidget {
 
 class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
   final _service = ImageWorkflowService();
+  final _voice = WorkflowVoiceService();
 
   CameraController? _controller;
   List<CameraDescription> _cameras = [];
@@ -31,7 +33,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
   bool _showGrid = true;
   bool _camReady = false;
   bool _busy = false;
-  bool _showGuideSheet = true;
+  bool _listening = false;
 
   String? _capturedPath;
   WorkflowSlot? _inspectedSlot;
@@ -39,7 +41,13 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
   @override
   void initState() {
     super.initState();
-    _initCamera();
+    _initVoiceAndCamera();
+  }
+
+  Future<void> _initVoiceAndCamera() async {
+    await _voice.init();
+    await _voice.speakForRole(widget.slot.role);
+    await _initCamera();
   }
 
   Future<void> _initCamera() async {
@@ -63,6 +71,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
 
   @override
   void dispose() {
+    _voice.stop();
     _controller?.dispose();
     super.dispose();
   }
@@ -119,11 +128,47 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
         _inspectedSlot = updatedSlot;
         _busy = false;
       });
+      final qr = updatedSlot.qualityReport;
+      if (qr != null) {
+        await _voice.speakQualityFeedback(qr.passed, qr.issues);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _showErr('Quality check failed: $e');
+      _showErr('Photo check failed: $e');
     }
+  }
+
+  Future<void> _startVoiceCommand() async {
+    setState(() => _listening = true);
+    await _voice.listenForCommand(
+      onCommand: (cmd) async {
+        if (!mounted) return;
+        setState(() => _listening = false);
+        switch (cmd) {
+          case VoiceStudioCommand.takePhoto:
+            if (_capturedPath == null) await _capturePhoto();
+            break;
+          case VoiceStudioCommand.retake:
+            _retake();
+            break;
+          case VoiceStudioCommand.openGallery:
+            await _pickGallery();
+            break;
+          case VoiceStudioCommand.approve:
+            if (_inspectedSlot?.qualityReport?.passed == true) {
+              Navigator.pop(context, _inspectedSlot);
+            }
+            break;
+          default:
+            break;
+        }
+      },
+      onError: (msg) {
+        if (mounted) setState(() => _listening = false);
+        _showErr(msg);
+      },
+    );
   }
 
   void _retake() {
@@ -131,6 +176,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
       _capturedPath = null;
       _inspectedSlot = null;
     });
+    _voice.speakForRole(widget.slot.role);
   }
 
   void _showErr(String m) {
@@ -140,77 +186,103 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final g = widget.slot.captureInstructions;
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         title: Text(
-          'IMAGE ${(widget.slot.sequence + 1).toString().padLeft(2, '0')} – ${widget.slot.title}',
+          '${(widget.slot.sequence + 1).toString().padLeft(2, '0')} · ${widget.slot.title}',
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
         actions: [
+          TextButton(
+            onPressed: () async {
+              await _voice.setLanguage(_voice.isHindi ? 'en' : 'hi');
+              setState(() {});
+              await _voice.speakForRole(widget.slot.role);
+            },
+            child: Text(
+              _voice.isHindi ? 'EN' : 'हिंदी',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Replay Voice',
+            onPressed: _voice.replay,
+            icon: const Icon(Icons.volume_up_rounded),
+          ),
+          IconButton(
+            tooltip: 'Voice Command',
+            onPressed: _listening ? null : _startVoiceCommand,
+            icon: Icon(_listening ? Icons.mic : Icons.mic_none_rounded,
+                color: _listening ? Colors.greenAccent : Colors.white),
+          ),
           IconButton(
             tooltip: 'Toggle Grid',
             onPressed: () => setState(() => _showGrid = !_showGrid),
             icon: Icon(_showGrid ? Icons.grid_on : Icons.grid_off),
           ),
-          IconButton(
-            tooltip: 'Capture Guide',
-            onPressed: () => setState(() => _showGuideSheet = !_showGuideSheet),
-            icon: Icon(_showGuideSheet ? Icons.info : Icons.info_outline),
-          ),
         ],
       ),
-      body: _capturedPath != null ? _buildPreviewAndQuality() : _buildCameraView(g),
+      body: _capturedPath != null ? _buildPreviewAndQuality() : _buildCameraView(),
     );
   }
 
-  Widget _buildCameraView(CaptureGuidance g) {
+  Widget _buildCameraView() {
+    final promptText = _voice.rolePromptText(widget.slot.role);
     return Stack(
       children: [
         if (_camReady && _controller != null)
           Positioned.fill(child: CameraPreview(_controller!))
         else
-          const Center(
+          Center(
             child: Text(
-              'Camera initializing...\nOr choose a photo from Gallery below.',
+              _voice.isHindi
+                  ? 'कैमरा शुरू हो रहा है...\nया नीचे गैलरी बटन दबाएं।'
+                  : 'Camera starting...\nOr tap Gallery below.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70),
+              style: const TextStyle(color: Colors.white70, fontSize: 15),
             ),
           ),
         if (_showGrid) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _GridPainter()))),
-        if (_showGuideSheet)
-          Positioned(
-            top: 10,
-            left: 12,
-            right: 12,
+        Positioned(
+          top: 12,
+          left: 12,
+          right: 12,
+          child: InkWell(
+            onTap: _voice.replay,
             child: Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.94),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Text('Capture Guide · ${widget.project.category}',
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                  const SizedBox(height: 6),
-                  _guideLine('Angle', g.angle),
-                  _guideLine('Position', g.positioning),
-                  _guideLine('Distance', g.distance),
-                  _guideLine('Lighting', g.lighting),
-                  _guideLine('Background', g.background),
-                  _guideLine('Must show', g.mustBeVisible),
-                  _guideLine('Avoid', g.avoid),
+                  const CircleAvatar(
+                    radius: 18,
+                    backgroundColor: Color(0xFF111111),
+                    child: Icon(Icons.volume_up_rounded, color: Colors.white, size: 18),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      promptText,
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF111111)),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.pause_circle_outline, color: Color(0xFF111111)),
+                    onPressed: _voice.pauseOrResume,
+                  ),
                 ],
               ),
             ),
           ),
+        ),
         Positioned(
-          bottom: 24,
+          bottom: 26,
           left: 16,
           right: 16,
           child: Row(
@@ -218,7 +290,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
             children: [
               IconButton(
                 onPressed: _pickGallery,
-                icon: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 28),
+                icon: const Icon(Icons.photo_library_rounded, color: Colors.white, size: 32),
               ),
               IconButton(
                 onPressed: _toggleFlash,
@@ -227,14 +299,14 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                       ? Icons.flash_on
                       : (_flashMode == FlashMode.auto ? Icons.flash_auto : Icons.flash_off),
                   color: Colors.white,
-                  size: 26,
+                  size: 28,
                 ),
               ),
               GestureDetector(
                 onTap: _capturePhoto,
                 child: Container(
-                  width: 72,
-                  height: 72,
+                  width: 78,
+                  height: 78,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 4),
@@ -242,8 +314,8 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                   ),
                   child: Center(
                     child: Container(
-                      width: 56,
-                      height: 56,
+                      width: 60,
+                      height: 60,
                       decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
                     ),
                   ),
@@ -251,7 +323,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
               ),
               IconButton(
                 onPressed: _switchCamera,
-                icon: const Icon(Icons.cameraswitch_outlined, color: Colors.white, size: 26),
+                icon: const Icon(Icons.cameraswitch_rounded, color: Colors.white, size: 28),
               ),
             ],
           ),
@@ -273,14 +345,14 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
         Container(
           width: double.infinity,
           color: Colors.white,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           child: _busy
-              ? const Row(
+              ? Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    CircularProgressIndicator(color: Color(0xFF111111), strokeWidth: 2.5),
-                    SizedBox(width: 12),
-                    Text('Inspecting blur, lighting & framing...'),
+                    const CircularProgressIndicator(color: Color(0xFF111111), strokeWidth: 2.5),
+                    const SizedBox(width: 12),
+                    Text(_voice.isHindi ? 'फोटो की जांच हो रही है...' : 'Checking photo clarity & light...'),
                   ],
                 )
               : Column(
@@ -291,51 +363,56 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                       Row(
                         children: [
                           Icon(
-                            qr.passed ? Icons.check_circle : Icons.warning_amber_rounded,
+                            qr.passed ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
+                            size: 26,
                             color: qr.passed ? const Color(0xFF2E6F40) : const Color(0xFFB3261E),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            qr.passed ? 'Quality Check Passed' : 'Quality Check Failed — Retake Recommended',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: qr.passed ? const Color(0xFF2E6F40) : const Color(0xFFB3261E),
+                          Expanded(
+                            child: Text(
+                              qr.passed
+                                  ? (_voice.isHindi ? 'फोटो बिल्कुल साफ है!' : 'Photo looks great!')
+                                  : (_voice.isHindi ? 'कृपया दोबारा फोटो लें' : 'Please retake this photo'),
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: qr.passed ? const Color(0xFF2E6F40) : const Color(0xFFB3261E),
+                              ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${qr.width}x${qr.height}px · Blur ${qr.blurScore.toStringAsFixed(0)} · Brightness ${qr.brightness.toStringAsFixed(0)}',
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF666666)),
-                      ),
                       ...qr.issues.map((i) => Padding(
                             padding: const EdgeInsets.only(top: 4),
-                            child: Text('• $i', style: const TextStyle(color: Color(0xFFB3261E), fontSize: 12.5)),
-                          )),
-                      ...qr.recommendations.map((r) => Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text('• $r', style: const TextStyle(color: Color(0xFF8A5A00), fontSize: 12.5)),
+                            child: Text('• $i', style: const TextStyle(color: Color(0xFFB3261E), fontSize: 13)),
                           )),
                     ],
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     Row(
                       children: [
                         Expanded(
-                          child: OutlinedButton(
+                          child: OutlinedButton.icon(
                             onPressed: _retake,
-                            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF111111)),
-                            child: const Text('Retake'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF111111),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: Text(_voice.isHindi ? 'दोबारा लें' : 'Retake'),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 12),
                         Expanded(
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111111)),
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF2E6F40),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
                             onPressed: (qr != null && qr.passed)
                                 ? () => Navigator.pop(context, _inspectedSlot)
                                 : null,
-                            child: const Text('Accept Photo'),
+                            icon: const Icon(Icons.check_rounded),
+                            label: Text(_voice.isHindi ? 'यह फोटो रखें' : 'Use Photo'),
                           ),
                         ),
                       ],
@@ -344,20 +421,6 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                 ),
         ),
       ],
-    );
-  }
-
-  Widget _guideLine(String label, String val) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5)),
-            TextSpan(text: val, style: const TextStyle(fontSize: 11.5, color: Color(0xFF333333))),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -375,11 +438,11 @@ class _GridPainter extends CustomPainter {
       canvas.drawLine(Offset(0, dy), Offset(size.width, dy), paint);
     }
     final framePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.55)
+      ..color = Colors.white.withValues(alpha: 0.65)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
+      ..strokeWidth = 2;
     canvas.drawRect(
-      Rect.fromLTRB(size.width * 0.1, size.height * 0.15, size.width * 0.9, size.height * 0.82),
+      Rect.fromLTRB(size.width * 0.1, size.height * 0.16, size.width * 0.9, size.height * 0.80),
       framePaint,
     );
   }

@@ -150,3 +150,27 @@ def test_capture_quality_process_validate_approve_export():
     assert r_zip.status_code == 200
     zf = zipfile.ZipFile(io.BytesIO(r_zip.content))
     assert "Hastkala_Image_Workflow/01_main_image.jpg" in zf.namelist()
+
+
+def test_upload_batch_exceeds_five_images():
+    headers = {"x-user-id": "wf_batch_user"}
+    r_cr = client.post(
+        "/api/image-workflow/create",
+        json={"category": "Pottery and Ceramics", "marketplace": "amazon_india", "preferred_count": 3},
+        headers=headers,
+    )
+    assert r_cr.status_code == 200
+    pid = r_cr.json()["project"]["id"]
+
+    files = [("files", (f"img_{i}.jpg", _sharp_photo(), "image/jpeg")) for i in range(6)]
+    with patch("app.product_studio.background_removal.remove_background_from_pil", side_effect=_fake_cutout):
+        r_batch = client.post(
+            "/api/image-workflow/upload-batch",
+            data={"project_id": pid, "auto_process": "true"},
+            files=files,
+            headers=headers,
+        )
+    assert r_batch.status_code == 200
+    slots = r_batch.json()["project"]["slots"]
+    assert len(slots) == 6
+    assert all(s["original_url"] for s in slots)

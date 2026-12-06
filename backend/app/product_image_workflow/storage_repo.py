@@ -71,11 +71,15 @@ def save_workflow_image(
     if settings.SUPABASE_URL and settings.SUPABASE_SECRET_KEY:
         try:
             sb = get_supabase()
+            storage_key = f"workflow/{project_id}/{filename}"
             sb.storage.from_("product-studio").upload(
-                f"workflow/{project_id}/{filename}",
+                storage_key,
                 path.read_bytes(),
                 {"content-type": f"image/{ext}", "upsert": "true"},
             )
+            public_url = sb.storage.from_("product-studio").get_public_url(storage_key)
+            if public_url:
+                return str(public_url)
         except Exception as e:
             logger.debug(f"[WF STORAGE] Supabase skipped: {e}")
 

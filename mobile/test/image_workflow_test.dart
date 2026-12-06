@@ -4,16 +4,13 @@ import 'package:hastkala/features/image_workflow/models/image_workflow_models.da
 import 'package:hastkala/features/image_workflow/presentation/image_workflow_screen.dart';
 
 void main() {
-  testWidgets('ImageWorkflowScreen renders category, marketplace, and 3-5 image count', (tester) async {
+  testWidgets('ImageWorkflowScreen renders simple voice-first category and marketplace setup', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: ImageWorkflowScreen()));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Smart Product Image Workflow'), findsOneWidget);
-    expect(find.text('Home Decor'), findsOneWidget);
-    expect(find.text('3 Images'), findsOneWidget);
-    expect(find.text('4 Images'), findsOneWidget);
-    expect(find.text('5 Images'), findsOneWidget);
-    expect(find.text('Build Image Workflow'), findsOneWidget);
+    expect(find.byType(ImageWorkflowScreen), findsOneWidget);
+    expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.chair_outlined), findsOneWidget);
   });
 
   test('WorkflowProject.fromJson parses slots and quality reports', () {

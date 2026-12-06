@@ -116,6 +116,47 @@ class ImageWorkflowService {
     return WorkflowProject.fromJson(Map<String, dynamic>.from(data['project'] as Map));
   }
 
+  Future<WorkflowProject> uploadBatchPhotos({
+    required String projectId,
+    required List<String> filePaths,
+    bool autoProcess = true,
+  }) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}/api/image-workflow/upload-batch');
+    final req = http.MultipartRequest('POST', uri);
+    req.headers['x-user-id'] = _uid;
+    req.fields['project_id'] = projectId;
+    req.fields['auto_process'] = autoProcess.toString();
+
+    for (final filePath in filePaths) {
+      final bytes = await File(filePath).readAsBytes();
+      final lower = filePath.toLowerCase();
+      final sub = lower.endsWith('.png') ? 'png' : (lower.endsWith('.webp') ? 'webp' : 'jpeg');
+      req.files.add(
+        http.MultipartFile.fromBytes(
+          'files',
+          bytes,
+          filename: filePath.split(Platform.pathSeparator).last,
+          contentType: MediaType('image', sub),
+        ),
+      );
+    }
+    final streamed = await req.send().timeout(const Duration(seconds: 90));
+    final body = await streamed.stream.bytesToString();
+    if (streamed.statusCode != 200) throw Exception('Batch upload failed: $body');
+    final data = jsonDecode(body) as Map<String, dynamic>;
+    return WorkflowProject.fromJson(Map<String, dynamic>.from(data['project'] as Map));
+  }
+
+  Future<List<WorkflowProject>> listProjects() async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}/api/image-workflow/projects');
+    final resp = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 15));
+    if (resp.statusCode != 200) return [];
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    return (data['projects'] as List? ?? [])
+        .map((e) => WorkflowProject.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
   Future<WorkflowProject> processSlot({
     required String projectId,
     required String slotId,
@@ -125,6 +166,7 @@ class ImageWorkflowService {
     int? rotationDeg,
     double? brightness,
     double? sharpness,
+    Map<String, dynamic>? verifiedFacts,
   }) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}/api/image-workflow/process-image');
     final resp = await http
@@ -140,6 +182,7 @@ class ImageWorkflowService {
             if (rotationDeg != null) 'rotation_deg': rotationDeg,
             if (brightness != null) 'brightness': brightness,
             if (sharpness != null) 'sharpness': sharpness,
+            if (verifiedFacts != null) 'verified_facts': verifiedFacts,
           }),
         )
         .timeout(const Duration(seconds: 90));

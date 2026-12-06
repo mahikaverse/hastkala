@@ -278,6 +278,94 @@ async def upload_slot_photo(
     }
 
 
+@router.post("/upload-batch")
+async def upload_batch_photos(
+    project_id: str = Form(...),
+    files: List[UploadFile] = File(...),
+    auto_process: bool = Form(True),
+    x_user_id: Optional[str] = Header(None),
+):
+    """Upload one or multiple gallery images without a fixed 5-image limit."""
+    user_id = _uid(x_user_id)
+    try:
+        proj = get_project(project_id, user_id=user_id)
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    if not proj:
+        raise HTTPException(status_code=404, detail="Workflow project not found.")
+    if not files:
+        raise HTTPException(status_code=400, detail="Please select at least 1 image.")
+    if len(proj.slots) + len(files) > 30:
+        raise HTTPException(status_code=400, detail="Maximum 30 images allowed per product.")
+
+    for upload in files:
+        ct = (upload.content_type or "").lower()
+        fname = (upload.filename or "").lower()
+        if ct and ct not in ALLOWED_TYPES and not any(fname.endswith(ext) for ext in (".jpg", ".jpeg", ".png", ".webp")):
+            raise HTTPException(status_code=400, detail=f"Unsupported image format: {upload.filename}")
+        raw = await upload.read()
+        if not raw or len(raw) > MAX_SIZE:
+            raise HTTPException(status_code=400, detail=f"Invalid or oversized image: {upload.filename}")
+        pil_img = fix_orientation(Image.open(io.BytesIO(raw)))
+
+        # Fill first pending slot if available, else append a new flexible slot
+        target = next((s for s in proj.slots if not s.original_url), None)
+        if target is None:
+            target = _build_slot(
+                proj.id,
+                len(proj.slots),
+                {"role": "alternate_angle", "title": f"Photo {len(proj.slots) + 1}", "required": False},
+                proj.marketplace,
+                proj.category,
+            )
+            proj.slots.append(target)
+
+        fmt = "PNG" if pil_img.mode == "RGBA" else "JPEG"
+        orig_url = save_workflow_image(proj.id, target.id, "original", pil_img, fmt=fmt, quality=95)
+        thumb_url = save_workflow_image(proj.id, target.id, "thumb", make_thumbnail(pil_img), fmt="JPEG", quality=85)
+        quality = inspect_image_quality(pil_img, category=proj.category, role=target.role)
+
+        target.original_url = orig_url
+        target.thumbnail_url = thumb_url
+        target.quality_report = quality
+        target.status = SlotStatus.QUALITY_APPROVED if quality.passed else SlotStatus.QUALITY_CHECK_FAILED
+        target.history = [
+            WorkflowEditEntry(
+                id=new_id("hist"),
+                slot_id=target.id,
+                image_url=orig_url,
+                operation="upload",
+                created_at=utc_now(),
+            )
+        ]
+        target.history_index = 0
+        target.updated_at = utc_now()
+
+        if auto_process and quality.passed and target.role == "main_image":
+            try:
+                out_img, op = generate_image_for_role(
+                    original_img=pil_img.convert("RGB"),
+                    role=ImageRole.MAIN_IMAGE,
+                    marketplace=proj.marketplace,
+                    category=proj.category,
+                    facts=VerifiedProductFacts(product_name=proj.product_name or None, category=proj.category),
+                )
+                hid = new_id("hist")
+                proc_url = save_workflow_image(proj.id, target.id, f"proc_{hid}", out_img, fmt="JPEG", quality=93)
+                target.processed_url = proc_url
+                target.history.append(
+                    WorkflowEditEntry(id=hid, slot_id=target.id, image_url=proc_url, operation=op, created_at=utc_now())
+                )
+                target.history_index = len(target.history) - 1
+                target.status = SlotStatus.EDITING
+            except Exception:
+                pass
+
+    proj.status = "capturing"
+    save_project(proj)
+    return {"success": True, "project": proj.model_dump(mode="json")}
+
+
 @router.post("/quality-check")
 def rerun_quality_check(req: SlotActionRequest, x_user_id: Optional[str] = Header(None)):
     user_id = _uid(x_user_id)
