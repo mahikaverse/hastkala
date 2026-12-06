@@ -266,6 +266,43 @@ async def upload_slot_photo(
         )
     ]
     slot.history_index = 0
+
+    # Automatically remove background on the first/main product image after capture
+    if quality.passed and (slot.sequence == 0 or slot.role == "main_image"):
+        try:
+            out_img, op = generate_image_for_role(
+                original_img=pil_img.convert("RGB"),
+                role=ImageRole.MAIN_IMAGE,
+                marketplace=proj.marketplace,
+                category=proj.category,
+                facts=VerifiedProductFacts(
+                    product_name=proj.product_name or None,
+                    category=proj.category,
+                ),
+            )
+            hid = new_id("hist")
+            proc_url = save_workflow_image(
+                proj.id, slot.id, f"proc_{hid}", out_img, fmt="JPEG", quality=93
+            )
+            thumb_proc = save_workflow_image(
+                proj.id, slot.id, f"thumb_{hid}", make_thumbnail(out_img), fmt="JPEG", quality=85
+            )
+            slot.processed_url = proc_url
+            slot.thumbnail_url = thumb_proc
+            slot.history.append(
+                WorkflowEditEntry(
+                    id=hid,
+                    slot_id=slot.id,
+                    image_url=proc_url,
+                    operation=op,
+                    created_at=utc_now(),
+                )
+            )
+            slot.history_index = len(slot.history) - 1
+            slot.status = SlotStatus.EDITING
+        except Exception:
+            pass
+
     slot.updated_at = utc_now()
     proj.status = "capturing"
     save_project(proj)
@@ -442,7 +479,7 @@ def process_slot_image(req: ProcessImageRequest, x_user_id: Optional[str] = Head
             slot.processed_url = None if e.operation == "capture" else e.image_url
             slot.updated_at = utc_now()
             save_project(proj)
-        return {"success": True, "slot": slot.model_dump(mode="json")}
+        return {"success": True, "slot": slot.model_dump(mode="json"), "project": proj.model_dump(mode="json")}
 
     if req.action == "redo":
         if slot.history_index < len(slot.history) - 1:
@@ -451,10 +488,15 @@ def process_slot_image(req: ProcessImageRequest, x_user_id: Optional[str] = Head
             slot.processed_url = None if e.operation == "capture" else e.image_url
             slot.updated_at = utc_now()
             save_project(proj)
-        return {"success": True, "slot": slot.model_dump(mode="json")}
+        return {"success": True, "slot": slot.model_dump(mode="json"), "project": proj.model_dump(mode="json")}
 
     if not slot.original_url:
-        raise HTTPException(status_code=400, detail="Capture or upload an image for this slot first.")
+        fallback_src = next((s for s in proj.slots if s.original_url), None)
+        if fallback_src and slot.role in ("dimensions", "package_contents", "usage_instructions", "product_benefits", "lifestyle"):
+            slot.original_url = fallback_src.original_url
+            slot.thumbnail_url = fallback_src.thumbnail_url
+        else:
+            raise HTTPException(status_code=400, detail="Capture or upload an image for this slot first.")
 
     slot.status = SlotStatus.PROCESSING
     save_project(proj)

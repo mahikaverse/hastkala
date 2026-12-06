@@ -7,6 +7,7 @@ import '../models/image_workflow_models.dart';
 import '../services/image_workflow_service.dart';
 import '../services/workflow_voice_service.dart';
 import 'guided_capture_screen.dart';
+import 'workflow_slot_editor_screen.dart';
 
 class ImageWorkflowScreen extends StatefulWidget {
   final String? initialProjectId;
@@ -105,11 +106,11 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
       MaterialPageRoute(builder: (_) => GuidedCaptureScreen(project: proj, slot: slot)),
     );
     final refreshed = await _service.getProject(proj.id);
-    if (mounted) setState(() => _project = refreshed);
-    // Auto-clean Main Image background in the background if quality passed
-    final updated = refreshed.slots.firstWhere((s) => s.id == slot.id);
-    if (updated.status == 'quality_approved' && updated.role == 'main_image' && updated.processedUrl == null) {
-      await _autoEnhanceSlot(updated, bgMode: 'pure_white');
+    if (!mounted) return;
+    setState(() => _project = refreshed);
+    final updated = refreshed.slots.firstWhere((s) => s.id == slot.id, orElse: () => slot);
+    if (updated.originalUrl != null) {
+      await _openSimpleEditor(updated);
     }
   }
 
@@ -232,17 +233,21 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
 
     setState(() => _busy = true);
     try {
-      final withDimSlot = await _service.addSlot(
-        projectId: proj.id,
-        role: 'dimensions',
-        title: _voice.isHindi ? 'प्रोडक्ट का नाप' : 'Product Dimensions',
-      );
-      final dimSlot = withDimSlot.slots.last;
-      // Copy first captured photo into dimensions slot via upload if needed, or process first photo
+      WorkflowSlot? dimSlot = proj.slots.cast<WorkflowSlot?>().firstWhere(
+            (s) => s?.role == 'dimensions',
+            orElse: () => null,
+          );
+      if (dimSlot == null) {
+        final withDimSlot = await _service.addSlot(
+          projectId: proj.id,
+          role: 'dimensions',
+          title: _voice.isHindi ? 'प्रोडक्ट का नाप' : 'Product Dimensions',
+        );
+        dimSlot = withDimSlot.slots.last;
+      }
       final updated = await _service.processSlot(
         projectId: proj.id,
-        slotId: sourceSlot.id,
-        backgroundMode: null,
+        slotId: dimSlot.id,
         verifiedFacts: _dimensions,
       );
       if (mounted) {
@@ -251,8 +256,10 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
           _busy = false;
         });
       }
-      // Also remove empty placeholder if unused
-      await _service.deleteSlot(proj.id, dimSlot.id);
+      await _voice.speak(
+        'नाप की फोटो तैयार हो गई है।',
+        'Your dimensions photo is ready.',
+      );
     } catch (e) {
       if (mounted) setState(() => _busy = false);
       _toast('$e');
@@ -262,147 +269,23 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
   Future<void> _openSimpleEditor(WorkflowSlot slot) async {
     final proj = _project;
     if (proj == null) return;
-    bool showBefore = false;
-    int rot = 0;
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) {
-          final imgUrl = _service.resolveUrl(showBefore ? slot.originalUrl : (slot.processedUrl ?? slot.originalUrl));
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${slot.sequence + 1}. ${slot.title}',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      SegmentedButton<bool>(
-                        segments: [
-                          ButtonSegment(value: true, label: Text(_voice.isHindi ? 'पहले' : 'Before')),
-                          ButtonSegment(value: false, label: Text(_voice.isHindi ? 'बाद में' : 'After')),
-                        ],
-                        selected: {showBefore},
-                        onSelectionChanged: (v) => setS(() => showBefore = v.first),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    height: 220,
-                    width: double.infinity,
-                    color: const Color(0xFFF6F6F6),
-                    child: imgUrl.isEmpty
-                        ? const Icon(Icons.image_outlined, size: 48)
-                        : Image.network('$imgUrl?v=${slot.historyIndex}_${slot.historyLength}', fit: BoxFit.contain),
-                  ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      ActionChip(
-                        avatar: const Icon(Icons.auto_fix_high, size: 18),
-                        label: Text(_voice.isHindi ? 'सफेद बैकग्राउंड' : 'White Background'),
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _autoEnhanceSlot(slot, bgMode: 'pure_white');
-                        },
-                      ),
-                      ActionChip(
-                        avatar: const Icon(Icons.weekend_outlined, size: 18),
-                        label: Text(_voice.isHindi ? 'घर जैसा बैकग्राउंड' : 'Lifestyle Scene'),
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _autoEnhanceSlot(slot, bgMode: 'lifestyle_ai');
-                        },
-                      ),
-                      ActionChip(
-                        avatar: const Icon(Icons.wb_sunny_outlined, size: 18),
-                        label: Text(_voice.isHindi ? 'रोशनी सुधारें' : 'Fix Lighting'),
-                        onPressed: () async {
-                          Navigator.pop(ctx);
-                          setState(() => _busy = true);
-                          final u = await _service.processSlot(
-                            projectId: proj.id,
-                            slotId: slot.id,
-                            brightness: 1.12,
-                            sharpness: 1.25,
-                          );
-                          if (mounted) setState(() { _project = u; _busy = false; });
-                        },
-                      ),
-                      ActionChip(
-                        avatar: const Icon(Icons.rotate_right, size: 18),
-                        label: Text(_voice.isHindi ? 'घुमाएं' : 'Rotate'),
-                        onPressed: () async {
-                          rot = (rot + 90) % 360;
-                          Navigator.pop(ctx);
-                          setState(() => _busy = true);
-                          final u = await _service.processSlot(projectId: proj.id, slotId: slot.id, rotationDeg: rot);
-                          if (mounted) setState(() { _project = u; _busy = false; });
-                        },
-                      ),
-                      ActionChip(
-                        avatar: const Icon(Icons.undo, size: 18),
-                        label: Text(_voice.isHindi ? 'पीछे जाएं' : 'Undo'),
-                        onPressed: () async {
-                          Navigator.pop(ctx);
-                          final u = await _service.processSlot(projectId: proj.id, slotId: slot.id, action: 'undo');
-                          if (mounted) setState(() => _project = u);
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _captureForSlot(slot);
-                          },
-                          icon: const Icon(Icons.camera_alt_outlined),
-                          label: Text(_voice.isHindi ? 'दोबारा लें' : 'Retake'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2E6F40)),
-                          onPressed: () async {
-                            Navigator.pop(ctx);
-                            try {
-                              final u = await _service.approveSlot(proj.id, slot.id);
-                              if (mounted) setState(() => _project = u);
-                              await _voice.speakApproved();
-                            } catch (e) {
-                              _toast('$e');
-                            }
-                          },
-                          icon: const Icon(Icons.check_rounded),
-                          label: Text(_voice.isHindi ? 'मंजूर करें' : 'Approve'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+    final res = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WorkflowSlotEditorScreen(
+          project: proj,
+          slot: slot,
+          verifiedFacts: _dimensions,
+        ),
       ),
     );
+    final refreshed = await _service.getProject(proj.id);
+    if (!mounted) return;
+    setState(() => _project = refreshed);
+    if (res == 'retake') {
+      final target = refreshed.slots.firstWhere((s) => s.id == slot.id, orElse: () => slot);
+      await _captureForSlot(target);
+    }
   }
 
   Future<void> _confirmDeleteSlot(WorkflowSlot slot) async {

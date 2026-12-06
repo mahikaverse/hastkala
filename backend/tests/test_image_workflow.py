@@ -118,7 +118,11 @@ def test_capture_quality_process_validate_approve_export():
         )
         assert r_ok.status_code == 200
         assert r_ok.json()["quality_report"]["passed"] is True
-        assert r_ok.json()["slot"]["status"] == "quality_approved"
+        if s["sequence"] == 0:
+            assert r_ok.json()["slot"]["status"] == "editing"
+            assert r_ok.json()["slot"]["processed_url"]
+        else:
+            assert r_ok.json()["slot"]["status"] == "quality_approved"
 
     # Process slot 0 (main_image) + approve all
     with patch("app.product_studio.background_removal.remove_background_from_pil", side_effect=_fake_cutout):
