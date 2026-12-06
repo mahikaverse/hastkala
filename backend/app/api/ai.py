@@ -27,7 +27,7 @@ def get_remove_session():
     global _rem_bg_session
     if _rem_bg_session is None:
         from rembg import new_session
-        for model_name in ("birefnet-general-lite", "isnet-general-use", "u2net"):
+        for model_name in ("isnet-general-use", "u2net", "birefnet-general-lite"):
             try:
                 logger.info(f"[BG REMOVE] Initializing rembg {model_name} session...")
                 _rem_bg_session = new_session(model_name)
@@ -264,24 +264,27 @@ def remove_background_from_pil(img: Image.Image) -> Image.Image:
         img = img.convert("RGB")
 
     orig_rgb = np.array(img.convert("RGB"), dtype=np.uint8)
-    img_bytes = pil_to_bytes(img, fmt="PNG")
-    logger.info(f"[BG REMOVE] Image bytes to rembg: {len(img_bytes)}")
+    infer_img = img.convert("RGB")
+    if max(infer_img.size) > 1024:
+        infer_img = resize_if_large(infer_img, max_dim=1024)
 
-    # Single fast u2net pass (avoids pymatting Cholesky hangs & preserves enclosed handle holes)
-    raw_bytes = remove(img_bytes, session=session, alpha_matting=False)
-    if not raw_bytes:
+    # Single fast pass with only_mask=True (skips PNG encode/decode & avoids pymatting hangs)
+    mask_pil = remove(infer_img, session=session, only_mask=True, alpha_matting=False)
+    if mask_pil is None:
         raise ValueError("[BG REMOVE ERROR] rembg returned empty output")
-    raw_rgba = np.array(Image.open(io.BytesIO(raw_bytes)).convert("RGBA"), dtype=np.uint8)
-    raw_alpha = raw_rgba[:, :, 3]
-
-    if raw_alpha.shape[:2] == orig_rgb.shape[:2]:
-        refined_alpha = _remove_enclosed_background_holes(
-            orig_rgb, raw_alpha, raw_alpha=raw_alpha
+    raw_alpha = np.array(mask_pil.convert("L"), dtype=np.uint8)
+    if raw_alpha.shape[:2] != orig_rgb.shape[:2]:
+        raw_alpha = cv2.resize(
+            raw_alpha,
+            (orig_rgb.shape[1], orig_rgb.shape[0]),
+            interpolation=cv2.INTER_LINEAR,
         )
-        res_arr = np.dstack([orig_rgb, refined_alpha])
-        result = Image.fromarray(res_arr, mode="RGBA")
-    else:
-        result = Image.fromarray(raw_rgba, mode="RGBA")
+
+    refined_alpha = _remove_enclosed_background_holes(
+        orig_rgb, raw_alpha, raw_alpha=raw_alpha
+    )
+    res_arr = np.dstack([orig_rgb, refined_alpha])
+    result = Image.fromarray(res_arr, mode="RGBA")
 
     result = _refine_and_tight_crop_rgba(result, pad=6)
     logger.info(f"[BG REMOVE] Cleaned size: {result.size}, completed in {time.time() - t0:.2f}s")
