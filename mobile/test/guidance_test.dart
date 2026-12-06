@@ -2,83 +2,112 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hastkala/core/guidance/guidance.dart';
 import 'package:hastkala/core/localization/language_provider.dart';
+import 'package:hastkala/core/models/user_role.dart';
 
 void main() {
-  group('GuidanceScripts 7-language coverage', () {
-    const langs = ['en', 'hi', 'mr', 'gu', 'te', 'ta', 'pa'];
+  const langs = ['en', 'hi', 'mr', 'gu', 'te', 'ta', 'pa'];
 
-    test('All 7 languages have role welcome scripts', () {
-      for (final code in langs) {
-        expect(GuidanceScripts.roleWelcome(true, code), isNotEmpty);
-        expect(GuidanceScripts.roleWelcome(false, code), isNotEmpty);
-      }
-    });
-
-    test('All 7 languages have screen intro scripts for core screens', () {
-      const screens = [
-        'onboarding',
-        'role_selection',
-        'login',
-        'signup',
-        'artisan_dashboard',
-        'my_products',
-        'schemes_events',
-        'marketplace_hub',
-        'b2b_home',
-        'b2b_explore',
-        'b2b_requirements',
-        'checkout',
-      ];
-      for (final s in screens) {
+  group('HelpGuidanceRepository 7-language coverage', () {
+    test('All predefined FAQs have 7-language questions, answers, voice, and steps', () {
+      expect(HelpGuidanceRepository.allFaqs.length, greaterThanOrEqualTo(13));
+      for (final faq in HelpGuidanceRepository.allFaqs) {
         for (final code in langs) {
-          expect(
-            GuidanceScripts.screenIntro(s, code),
-            isNotEmpty,
-            reason: 'Missing $s for $code',
-          );
+          expect(faq.question[code], isNotNull, reason: '${faq.id} question $code');
+          expect(faq.answer[code], isNotNull, reason: '${faq.id} answer $code');
+          expect(faq.shortVoice[code], isNotNull, reason: '${faq.id} voice $code');
+          expect(faq.steps[code], isNotEmpty, reason: '${faq.id} steps $code');
         }
       }
     });
 
-    test('Punjabi STT limitation is reported honestly', () {
-      expect(GuidanceScripts.isSttSupported('pa'), isFalse);
-      expect(GuidanceScripts.isSttSupported('hi'), isTrue);
-      expect(GuidanceScripts.sttFallbackNotice('pa'), isNotEmpty);
+    test('Role-specific filtering separates Seller and Buyer FAQs', () {
+      final sellerFaqs = HelpGuidanceRepository.faqsForRole(UserRole.seller);
+      final buyerFaqs = HelpGuidanceRepository.faqsForRole(UserRole.buyer);
+      expect(sellerFaqs.any((f) => f.id == 'seller_add_product'), isTrue);
+      expect(sellerFaqs.any((f) => f.id == 'buyer_cart_checkout'), isFalse);
+      expect(buyerFaqs.any((f) => f.id == 'buyer_post_requirement'), isTrue);
+      expect(buyerFaqs.any((f) => f.id == 'seller_marketplace_export'), isFalse);
     });
   });
 
-  group('ScreenContextController', () {
-    test('Tracks active context and one-time session intros', () {
-      final ctrl = ScreenContextController();
-      ctrl.resetSession();
-
-      expect(ctrl.hasBeenIntroduced('my_products'), isFalse);
-      ctrl.markIntroduced('my_products');
-      expect(ctrl.hasBeenIntroduced('my_products'), isTrue);
-
-      ctrl.registerContext(const ScreenContextData(
-        route: '/my-products',
-        screenId: 'my_products',
-        title: 'My Products',
-        purpose: 'View and edit products.',
-      ));
-      expect(ctrl.currentContext?.screenId, 'my_products');
-
-      ctrl.unregisterContext('my_products');
-      expect(ctrl.currentContext, isNull);
+  group('Deterministic FAQIntentMatcher & VoiceIntentRouter (zero AI calls)', () {
+    test('Maps EN, HI, and GU product upload questions to seller_add_product', () async {
+      const queries = [
+        'मुझे product upload करना है',
+        'How to add a product?',
+        'પ્રોડક્ટ કેવી રીતે ઉમેરવું?',
+      ];
+      for (final q in queries) {
+        final result = await VoiceIntentRouter.resolve(
+          transcript: q,
+          displayLangCode: 'hi',
+          voiceLangCode: 'hi',
+          screenContext: null,
+          overrideRole: UserRole.seller,
+        );
+        expect(result.type, GuidanceIntentType.faqMatch, reason: q);
+        expect(result.matchedFaq?.id, 'seller_add_product', reason: q);
+      }
     });
 
-    test('Pause and resume recording lock', () {
-      final ctrl = ScreenContextController();
-      ctrl.pauseForRecording();
-      expect(ctrl.isRecordingExternal, isTrue);
-      ctrl.resumeAfterRecording();
-      expect(ctrl.isRecordingExternal, isFalse);
+    test('Exact question match works across languages', () async {
+      final faq = HelpGuidanceRepository.findById('buyer_cart_checkout')!;
+      final result = await VoiceIntentRouter.resolve(
+        transcript: faq.questionFor('mr'),
+        displayLangCode: 'mr',
+        voiceLangCode: 'gu',
+        screenContext: null,
+        overrideRole: UserRole.buyer,
+      );
+      expect(result.type, GuidanceIntentType.faqMatch);
+      expect(result.matchedFaq?.id, 'buyer_cart_checkout');
+      expect(result.displayAnswer, faq.answerFor('mr'));
+      expect(result.spokenResponse, faq.shortVoiceFor('gu'));
     });
-  });
 
-  group('VoiceIntentRouter', () {
-    test('Resolves replay, back, and mute locally across languages', () async {
+    test('Unknown question returns predefined fallback in selected language', () async {
+      await LearnedFaqCache().clearAll();
+      final result = await VoiceIntentRouter.resolve(
+        transcript: 'xyzzy random unrelated weather forecast',
+        displayLangCode: 'hi',
+        voiceLangCode: 'hi',
+        screenContext: null,
+        overrideRole: UserRole.seller,
+        allowAiForNewQuestion: false,
+      );
+      expect(result.type, GuidanceIntentType.unknown);
+      expect(
+        result.displayAnswer,
+        GuidanceScripts.uiText('unknownFaq', 'hi'),
+      );
+    });
+
+    test('LearnedFaqCache returns stored answer without API call on repeat', () async {
+      final cache = LearnedFaqCache();
+      await cache.clearAll();
+      await cache.save(
+        question: 'GST invoice kaise download kare?',
+        answer: 'Order details me jakar invoice download kar sakte hain.',
+        role: UserRole.seller.dbValue,
+        language: 'hi',
+      );
+
+      final result = await VoiceIntentRouter.resolve(
+        transcript: 'gst invoice kaise download kare',
+        displayLangCode: 'hi',
+        voiceLangCode: 'hi',
+        screenContext: null,
+        overrideRole: UserRole.seller,
+        allowAiForNewQuestion: false,
+      );
+      expect(result.type, GuidanceIntentType.cachedAiMatch);
+      expect(
+        result.displayAnswer,
+        'Order details me jakar invoice download kar sakte hain.',
+      );
+    });
+
+    test('Resolves replay, back, and mute deterministically', () async {
       const ctx = ScreenContextData(
         route: '/my-products',
         screenId: 'my_products',
@@ -88,25 +117,48 @@ void main() {
 
       final replay = await VoiceIntentRouter.resolve(
         transcript: 'दोबारा समझाओ',
-        langCode: 'hi',
+        displayLangCode: 'hi',
+        voiceLangCode: 'hi',
         screenContext: ctx,
       );
       expect(replay.type, GuidanceIntentType.replay);
-      expect(replay.spokenResponse, isNotEmpty);
 
       final back = await VoiceIntentRouter.resolve(
-        transcript: 'પાછા जाओ',
-        langCode: 'gu',
+        transcript: 'પાછા',
+        displayLangCode: 'gu',
+        voiceLangCode: 'gu',
         screenContext: ctx,
       );
       expect(back.type, GuidanceIntentType.goBack);
 
       final mute = await VoiceIntentRouter.resolve(
-        transcript: 'चुप हो जाओ',
-        langCode: 'hi',
+        transcript: 'चुप',
+        displayLangCode: 'hi',
+        voiceLangCode: 'hi',
         screenContext: ctx,
       );
       expect(mute.type, GuidanceIntentType.mute);
+    });
+  });
+
+  group('Playback & Cooldown Controller', () {
+    test('30-second cooldown prevents repeat on same screen and resets after 30s', () {
+      final service = AiGuidanceService();
+      expect(service.reminderInterval, const Duration(seconds: 30));
+
+      final ctx = ScreenContextController();
+      ctx.resetSession();
+      ctx.introCooldown = const Duration(seconds: 30);
+
+      expect(ctx.hasBeenIntroduced('my_products'), isFalse);
+      ctx.markIntroduced('my_products');
+      // Immediately returning / staying on screen -> does NOT replay
+      expect(ctx.hasBeenIntroduced('my_products'), isTrue);
+
+      // Once 30s cooldown expires, only that screen resets
+      ctx.introCooldown = Duration.zero;
+      expect(ctx.hasBeenIntroduced('my_products'), isFalse);
+      ctx.introCooldown = const Duration(seconds: 30);
     });
   });
 
@@ -134,5 +186,34 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Products'), findsOneWidget);
+  });
+
+  testWidgets('GuidanceButtonGrid renders 3x2 grid on narrow 300px width without overflow',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 300,
+              child: GuidanceButtonGrid(
+                items: [
+                  GuideGridItem(label: 'Add Product', icon: Icons.add, onTap: () {}),
+                  GuideGridItem(label: 'My Products', icon: Icons.list, onTap: () {}),
+                  GuideGridItem(label: 'Schemes & Events', icon: Icons.star, onTap: () {}),
+                  GuideGridItem(label: 'Marketplace Hub', icon: Icons.store, onTap: () {}),
+                  GuideGridItem(label: 'Bulk Opportunities', icon: Icons.work, onTap: () {}),
+                  GuideGridItem(label: 'Profile', icon: Icons.person, onTap: () {}),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Add Product'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
   });
 }

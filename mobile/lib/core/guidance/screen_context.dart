@@ -106,7 +106,8 @@ class ScreenContextController extends ChangeNotifier {
       ValueNotifier<GuidanceHighlight?>(null);
 
   final List<ScreenContextData> _stack = [];
-  final Set<String> _introducedScreenIds = {};
+  final Map<String, DateTime> _introducedAt = {};
+  Duration introCooldown = const Duration(seconds: 30);
   bool _isRecordingExternal = false;
   bool _welcomeShownThisSession = false;
 
@@ -121,16 +122,19 @@ class ScreenContextController extends ChangeNotifier {
   }
 
   void resetSession() {
-    _introducedScreenIds.clear();
+    _introducedAt.clear();
     _welcomeShownThisSession = false;
     clearHighlight();
   }
 
-  bool hasBeenIntroduced(String screenId) =>
-      _introducedScreenIds.contains(screenId);
+  bool hasBeenIntroduced(String screenId) {
+    final ts = _introducedAt[screenId];
+    if (ts == null) return false;
+    return DateTime.now().difference(ts) < introCooldown;
+  }
 
   void markIntroduced(String screenId) {
-    _introducedScreenIds.add(screenId);
+    _introducedAt[screenId] = DateTime.now();
   }
 
   void registerContext(ScreenContextData data) {

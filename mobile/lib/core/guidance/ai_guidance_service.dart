@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../services/deepgram_stream_service.dart';
 import '../services/tts_service.dart';
@@ -8,13 +8,14 @@ import 'guidance_scripts.dart';
 import 'screen_context.dart';
 import 'voice_intent_router.dart';
 
-/// Centralized AI voice guidance coordinator.
-/// Reuses the existing [TtsService] singleton and [DeepgramStreamService],
-/// enforcing timing, mute, anti-overlap, and recording-lock rules.
-class AiGuidanceService extends ChangeNotifier {
+/// Centralized deterministic playback & reminder controller.
+/// Reuses [TtsService] and [DeepgramStreamService] without duplicate engines.
+class AiGuidanceService extends ChangeNotifier with WidgetsBindingObserver {
   static final AiGuidanceService _instance = AiGuidanceService._internal();
   factory AiGuidanceService() => _instance;
-  AiGuidanceService._internal();
+  AiGuidanceService._internal() {
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   final TtsService _tts = TtsService();
   final ScreenContextController _ctx = ScreenContextController();
@@ -22,16 +23,39 @@ class AiGuidanceService extends ChangeNotifier {
 
   bool _isListening = false;
   bool _isThinking = false;
+  bool _isAppForeground = true;
   String _lastTranscript = '';
   String _lastSpokenMessage = '';
   String? _statusNotice;
   Timer? _introDebounce;
 
+  /// Per-screen cooldown before replaying when returning from another screen.
+  Duration get reminderInterval => _ctx.introCooldown;
+
   bool get isListening => _isListening;
   bool get isThinking => _isThinking;
+  bool get isAppForeground => _isAppForeground;
   String get lastTranscript => _lastTranscript;
   String get lastSpokenMessage => _lastSpokenMessage;
   String? get statusNotice => _statusNotice;
+  String get currentVoiceLocale => _tts.currentLocale;
+
+  void configureReminderInterval(Duration interval) {
+    _ctx.introCooldown = interval;
+    notifyListeners();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final active = state == AppLifecycleState.resumed;
+    if (_isAppForeground != active) {
+      _isAppForeground = active;
+      if (!active) {
+        stopSpeaking();
+      }
+      notifyListeners();
+    }
+  }
 
   Future<void> speakScreenIntroIfNeeded({
     required String screenId,
@@ -39,7 +63,7 @@ class AiGuidanceService extends ChangeNotifier {
     bool force = false,
   }) async {
     _introDebounce?.cancel();
-    if (_ctx.isRecordingExternal || _isListening) return;
+    if (!_isAppForeground || _ctx.isRecordingExternal || _isListening) return;
     if (!force && _ctx.hasBeenIntroduced(screenId)) return;
 
     final text = GuidanceScripts.screenIntro(screenId, langCode);
@@ -47,7 +71,7 @@ class AiGuidanceService extends ChangeNotifier {
 
     _ctx.markIntroduced(screenId);
     _introDebounce = Timer(const Duration(milliseconds: 350), () {
-      if (_ctx.isRecordingExternal || _isListening) return;
+      if (!_isAppForeground || _ctx.isRecordingExternal || _isListening) return;
       speak(text, langCode: langCode);
     });
   }
@@ -64,7 +88,7 @@ class AiGuidanceService extends ChangeNotifier {
     if (text.trim().isEmpty) return;
     _lastSpokenMessage = text;
     notifyListeners();
-    if (_tts.isMuted || _ctx.isRecordingExternal) return;
+    if (!_isAppForeground || _tts.isMuted || _ctx.isRecordingExternal) return;
     await _tts.initialize();
     await _tts.speak(text, language: langCode);
   }
@@ -106,6 +130,17 @@ class AiGuidanceService extends ChangeNotifier {
     await replayCurrent(langCode: langCode);
   }
 
+  /// Developer-only test helper to verify TTS output in any of the 7 languages.
+  Future<void> developerPlayLanguageSample(String testLangCode) async {
+    final ctx = _ctx.currentContext;
+    final screenId = ctx?.screenId ?? 'artisan_dashboard';
+    final text = GuidanceScripts.screenIntro(screenId, testLangCode);
+    if (text.isEmpty) return;
+    await _tts.initialize();
+    await _tts.setVoiceLanguage(testLangCode);
+    await speak(text, langCode: testLangCode);
+  }
+
   Future<GuidanceIntentResult?> startVoiceQuestion({
     required String langCode,
     required void Function(String partial) onPartialTranscript,
@@ -116,7 +151,6 @@ class AiGuidanceService extends ChangeNotifier {
     _statusNotice = null;
     _lastTranscript = '';
 
-    // Respect regional STT capability & surface honest fallback notice
     String sttLang = langCode;
     if (!GuidanceScripts.isSttSupported(langCode)) {
       _statusNotice = GuidanceScripts.sttFallbackNotice(langCode);
@@ -129,7 +163,7 @@ class AiGuidanceService extends ChangeNotifier {
       onPartialTranscript(text);
       notifyListeners();
     };
-    _stt!.onError = (err) {
+    _stt!.onError = (_) {
       _statusNotice = GuidanceScripts.uiText('micUnavailable', langCode);
       notifyListeners();
     };
@@ -148,7 +182,8 @@ class AiGuidanceService extends ChangeNotifier {
   }
 
   Future<GuidanceIntentResult> stopAndProcessVoiceQuestion({
-    required String langCode,
+    required String displayLangCode,
+    required String voiceLangCode,
   }) async {
     _isListening = false;
     _isThinking = true;
@@ -166,7 +201,8 @@ class AiGuidanceService extends ChangeNotifier {
     _lastTranscript = finalTranscript;
     final intent = await VoiceIntentRouter.resolve(
       transcript: finalTranscript,
-      langCode: langCode,
+      displayLangCode: displayLangCode,
+      voiceLangCode: voiceLangCode,
       screenContext: _ctx.currentContext,
     );
 
@@ -181,14 +217,15 @@ class AiGuidanceService extends ChangeNotifier {
       await _ctx.highlightAction(intent.highlightActionId!);
     }
     if (intent.spokenResponse.isNotEmpty) {
-      await speak(intent.spokenResponse, langCode: langCode);
+      await speak(intent.spokenResponse, langCode: voiceLangCode);
     }
     return intent;
   }
 
   Future<GuidanceIntentResult> askTextQuestion({
     required String question,
-    required String langCode,
+    required String displayLangCode,
+    required String voiceLangCode,
   }) async {
     _isThinking = true;
     _lastTranscript = question;
@@ -196,7 +233,8 @@ class AiGuidanceService extends ChangeNotifier {
 
     final intent = await VoiceIntentRouter.resolve(
       transcript: question,
-      langCode: langCode,
+      displayLangCode: displayLangCode,
+      voiceLangCode: voiceLangCode,
       screenContext: _ctx.currentContext,
     );
 
@@ -211,7 +249,7 @@ class AiGuidanceService extends ChangeNotifier {
       await _ctx.highlightAction(intent.highlightActionId!);
     }
     if (intent.spokenResponse.isNotEmpty) {
-      await speak(intent.spokenResponse, langCode: langCode);
+      await speak(intent.spokenResponse, langCode: voiceLangCode);
     }
     return intent;
   }

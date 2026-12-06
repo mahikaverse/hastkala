@@ -50,10 +50,6 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller.forward();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      AppIntroAudioService().startIntroMusic();
-    });
-
     _navigationTimer = Timer(const Duration(seconds: 5), () {
       _checkAuthAndNavigate();
     });
