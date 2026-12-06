@@ -264,7 +264,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
     );
   }
 
-  Future<void> _completeAndExport({bool draft = false}) async {
+  Future<void> _completeAndExport({bool draft = false, bool exportZipOnly = false}) async {
     final proj = _project;
     if (proj == null) return;
     try {
@@ -273,8 +273,25 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
         _toast('Workflow saved as draft. You can resume anytime.');
         return;
       }
-      final zip = await _service.exportZip(proj.id);
-      await Share.shareXFiles([XFile(zip.path)], text: 'HastKala Approved Image Gallery');
+      if (exportZipOnly) {
+        final zip = await _service.exportZip(proj.id);
+        await Share.shareXFiles([XFile(zip.path)], text: 'HastKala Approved Image Gallery');
+        return;
+      }
+      final sorted = List<WorkflowSlot>.from(proj.slots)
+        ..sort((a, b) => a.sequence.compareTo(b.sequence));
+      final approvedUrls = sorted
+          .map((s) => _service.resolveUrl(s.processedUrl ?? s.originalUrl))
+          .where((u) => u.isNotEmpty)
+          .toList();
+      if (!mounted) return;
+      Navigator.pop(context, {
+        'workflowProjectId': proj.id,
+        'productName': proj.productName,
+        'category': proj.category,
+        'marketplace': proj.marketplace,
+        'approvedImageUrls': approvedUrls,
+      });
     } catch (e) {
       _toast('$e');
     }
@@ -291,6 +308,11 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
         title: const Text('Smart Product Image Workflow', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
         actions: [
           if (_project != null) ...[
+            IconButton(
+              tooltip: 'Export ZIP',
+              onPressed: () => _completeAndExport(exportZipOnly: true),
+              icon: const Icon(Icons.archive_outlined),
+            ),
             IconButton(
               tooltip: 'Save Template',
               onPressed: _saveAsTemplate,
@@ -544,7 +566,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                   child: FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111111)),
                     onPressed: () => _completeAndExport(draft: false),
-                    child: const Text('Approve & Export Gallery'),
+                    child: const Text('Approve & Continue'),
                   ),
                 ),
               ],

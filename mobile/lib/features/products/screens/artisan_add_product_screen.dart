@@ -21,7 +21,7 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _openCamera());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openImageWorkflow());
   }
 
   @override
@@ -111,7 +111,7 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
           ),
           const SizedBox(height: AppDimensions.xxl),
           GestureDetector(
-            onTap: _openCamera,
+            onTap: _openImageWorkflow,
             child: Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppDimensions.xl,
@@ -181,6 +181,42 @@ class _ArtisanAddProductScreenState extends State<ArtisanAddProductScreen> {
     );
   }
 
+  Future<void> _openImageWorkflow() async {
+    final result = await Navigator.pushNamed(context, AppRoutes.imageWorkflow);
+    if (!mounted) return;
+    if (result == null) {
+      Navigator.pop(context);
+      return;
+    }
+    if (result is Map<String, dynamic>) {
+      final urls = (result['approvedImageUrls'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (urls.isNotEmpty) {
+        final lang = LanguageProvider.of(context);
+        final prodName = result['productName']?.toString().trim();
+        final cat = result['category']?.toString().trim();
+        final draft = ProductDraft(
+          imagePath: urls.first,
+          additionalImages: urls.length > 1 ? urls.sublist(1) : const [],
+          useEnhanced: true,
+          productName: (prodName != null && prodName.isNotEmpty) ? prodName : null,
+          category: (cat != null && cat.isNotEmpty) ? cat : null,
+          voiceLanguage: lang.currentAiVoiceLanguage.speechLocale,
+        );
+        Navigator.pushReplacementNamed(
+          context,
+          AppRoutes.tellAboutProduct,
+          arguments: draft,
+        );
+        return;
+      }
+    }
+    Navigator.pop(context);
+  }
+
+  // ignore: unused_element
   void _openCamera() async {
     final result = await Navigator.pushNamed(context, AppRoutes.customCamera);
     if (!mounted) return;
