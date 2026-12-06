@@ -178,3 +178,50 @@ def test_upload_batch_exceeds_five_images():
     slots = r_batch.json()["project"]["slots"]
     assert len(slots) == 6
     assert all(s["original_url"] for s in slots)
+
+
+def test_dimensions_facts_auto_apply_and_studio_templates():
+    headers = {"x-user-id": "wf_dims_user"}
+    r_cr = client.post(
+        "/api/image-workflow/create",
+        json={"category": "Home Decor", "marketplace": "amazon_india", "preferred_count": 2},
+        headers=headers,
+    )
+    assert r_cr.status_code == 200
+    pid = r_cr.json()["project"]["id"]
+
+    r_facts = client.post(
+        "/api/image-workflow/facts",
+        json={
+            "project_id": pid,
+            "verified_facts": {"length_cm": 24, "width_cm": 15, "height_cm": 30, "dimension_unit": "cm"},
+        },
+        headers=headers,
+    )
+    assert r_facts.status_code == 200
+
+    r_add = client.post(
+        "/api/image-workflow/add-slot",
+        json={"project_id": pid, "role": "dimensions", "title": "Product Dimensions"},
+        headers=headers,
+    )
+    assert r_add.status_code == 200
+    dim_slot_id = r_add.json()["slot"]["id"]
+
+    with patch("app.product_studio.background_removal.remove_background_from_pil", side_effect=_fake_cutout):
+        r_up = client.post(
+            "/api/image-workflow/upload",
+            data={"project_id": pid, "slot_id": dim_slot_id},
+            files={"file": ("dim.jpg", _sharp_photo(), "image/jpeg")},
+            headers=headers,
+        )
+        assert r_up.status_code == 200
+        assert r_up.json()["slot"]["processed_url"]
+
+        r_tpl = client.post(
+            "/api/image-workflow/process-image",
+            json={"project_id": pid, "slot_id": dim_slot_id, "background_mode": "marble_beauty"},
+            headers=headers,
+        )
+        assert r_tpl.status_code == 200
+        assert r_tpl.json()["slot"]["processed_url"]

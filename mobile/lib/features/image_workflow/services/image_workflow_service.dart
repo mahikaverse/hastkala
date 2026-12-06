@@ -157,6 +157,20 @@ class ImageWorkflowService {
         .toList();
   }
 
+  Future<WorkflowProject> saveFacts(String projectId, Map<String, dynamic> verifiedFacts) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}/api/image-workflow/facts');
+    final resp = await http
+        .post(
+          uri,
+          headers: _headers,
+          body: jsonEncode({'project_id': projectId, 'verified_facts': verifiedFacts}),
+        )
+        .timeout(const Duration(seconds: 15));
+    if (resp.statusCode != 200) throw Exception('Failed to save measurements');
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    return WorkflowProject.fromJson(Map<String, dynamic>.from(data['project'] as Map));
+  }
+
   Future<WorkflowProject> processSlot({
     required String projectId,
     required String slotId,

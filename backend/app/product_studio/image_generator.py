@@ -9,7 +9,11 @@ import cv2
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
 
-from app.api.ai import _fetch_ai_scene_background, harmonize_scene_pil
+from app.api.ai import (
+    _fetch_ai_scene_background,
+    _render_editorial_scene_backdrop,
+    harmonize_scene_pil,
+)
 from app.product_studio.background_removal import (
     extract_product_cutout,
     frame_main_image_for_marketplace,
@@ -160,6 +164,18 @@ def generate_image_for_role(
             shadow_intensity=float(params.get("shadow_intensity", 0.45)),
         )
         return result, "studio_warm_backdrop"
+
+    if bg_mode in ("travertine_luxury", "marble_beauty", "linen_editorial", "terracotta_sandstone"):
+        cutout, _ = extract_product_cutout(_apply_crop_box(original_img, crop_box))
+        bg_img = _render_editorial_scene_backdrop(bg_mode, size=1080)
+        result = harmonize_scene_pil(
+            subject_rgba=cutout,
+            bg_image=bg_img,
+            output_size=1080,
+            lighting_intensity=float(params.get("brightness", 1.0)),
+            shadow_intensity=float(params.get("shadow_intensity", 0.65)),
+        )
+        return result, f"studio_template_{bg_mode}"
 
     if role == ImageRole.DIMENSIONS:
         cutout, _ = extract_product_cutout(_apply_crop_box(original_img, crop_box))

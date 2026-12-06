@@ -267,18 +267,29 @@ async def upload_slot_photo(
     ]
     slot.history_index = 0
 
-    # Automatically remove background on the first/main product image after capture
-    if quality.passed and (slot.sequence == 0 or slot.role == "main_image"):
+    # Automatically remove background on main image OR auto-apply measurements on dimensions slot
+    has_dims = any(
+        proj.verified_facts.get(k) is not None
+        for k in ("length_cm", "width_cm", "height_cm", "weight_grams")
+    )
+    if quality.passed and (slot.sequence == 0 or slot.role in ("main_image", "dimensions")):
         try:
+            target_role = ImageRole.DIMENSIONS if (slot.role == "dimensions" and has_dims) else ImageRole.MAIN_IMAGE
+            facts = VerifiedProductFacts(
+                product_name=proj.product_name or None,
+                category=proj.category,
+                **{
+                    k: v
+                    for k, v in proj.verified_facts.items()
+                    if k in VerifiedProductFacts.model_fields and k not in ("product_name", "category")
+                },
+            )
             out_img, op = generate_image_for_role(
                 original_img=pil_img.convert("RGB"),
-                role=ImageRole.MAIN_IMAGE,
+                role=target_role,
                 marketplace=proj.marketplace,
                 category=proj.category,
-                facts=VerifiedProductFacts(
-                    product_name=proj.product_name or None,
-                    category=proj.category,
-                ),
+                facts=facts,
             )
             hid = new_id("hist")
             proc_url = save_workflow_image(
@@ -459,6 +470,22 @@ def assign_workflow_roles(
             if a.get("capture_instructions") and isinstance(a["capture_instructions"], dict):
                 slot.capture_instructions = CaptureGuidance(**a["capture_instructions"])
             slot.updated_at = utc_now()
+    save_project(proj)
+    return {"success": True, "project": proj.model_dump(mode="json")}
+
+
+@router.post("/facts")
+def save_verified_facts(
+    payload: Dict[str, Any],
+    x_user_id: Optional[str] = Header(None),
+):
+    user_id = _uid(x_user_id)
+    project_id = str(payload.get("project_id") or "")
+    verified_facts = payload.get("verified_facts") or {}
+    proj = get_project(project_id, user_id=user_id)
+    if not proj:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    proj.verified_facts.update(verified_facts)
     save_project(proj)
     return {"success": True, "project": proj.model_dump(mode="json")}
 

@@ -228,14 +228,14 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
     };
     if (_dimensions.length <= 1) return;
 
-    final sourceSlot = proj.slots.firstWhere((s) => s.originalUrl != null, orElse: () => proj.slots.first);
-    if (sourceSlot.originalUrl == null) {
-      _toast(_voice.isHindi ? 'पहले कम से कम एक फोटो जोड़ें।' : 'Add at least one product photo first.');
-      return;
-    }
+    final sourceSlot = proj.slots.cast<WorkflowSlot?>().firstWhere(
+          (s) => s?.originalUrl != null,
+          orElse: () => null,
+        );
 
     setState(() => _busy = true);
     try {
+      await _service.saveFacts(proj.id, _dimensions);
       WorkflowSlot? dimSlot = proj.slots.cast<WorkflowSlot?>().firstWhere(
             (s) => s?.role == 'dimensions',
             orElse: () => null,
@@ -247,22 +247,38 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
           title: _voice.isHindi ? 'प्रोडक्ट का नाप' : 'Product Dimensions',
         );
         dimSlot = withDimSlot.slots.last;
+        if (mounted) setState(() => _project = withDimSlot);
       }
-      final updated = await _service.processSlot(
-        projectId: proj.id,
-        slotId: dimSlot.id,
-        verifiedFacts: _dimensions,
-      );
-      if (mounted) {
-        setState(() {
-          _project = updated;
-          _busy = false;
-        });
+
+      if (sourceSlot != null) {
+        final targetDimSlot = dimSlot;
+        final updated = await _service.processSlot(
+          projectId: proj.id,
+          slotId: targetDimSlot.id,
+          verifiedFacts: _dimensions,
+        );
+        if (mounted) {
+          setState(() {
+            _project = updated;
+            _busy = false;
+          });
+        }
+        await _voice.speak(
+          'नाप की फोटो तैयार हो गई है।',
+          'Your dimensions photo is ready.',
+        );
+        final updatedDimSlot = updated.slots.firstWhere(
+          (s) => s.id == targetDimSlot.id,
+          orElse: () => targetDimSlot,
+        );
+        await _openSimpleEditor(updatedDimSlot);
+      } else {
+        if (mounted) setState(() => _busy = false);
+        await _voice.speak(
+          'नाप सुरक्षित हो गया है। अब प्रोडक्ट का नाप वाली जगह पर कैमरा दबाकर फोटो लें, बैकग्राउंड साफ होकर नाप अपने आप लग जाएगा।',
+          'Measurements saved! Now tap Camera on the Product Dimensions slot to capture a photo and apply measurements automatically.',
+        );
       }
-      await _voice.speak(
-        'नाप की फोटो तैयार हो गई है।',
-        'Your dimensions photo is ready.',
-      );
     } catch (e) {
       if (mounted) setState(() => _busy = false);
       _toast('$e');
@@ -285,7 +301,10 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
     final refreshed = await _service.getProject(proj.id);
     if (!mounted) return;
     setState(() => _project = refreshed);
-    if (res == 'retake') {
+    if (res is Map && res['facts'] is Map) {
+      _dimensions = Map<String, dynamic>.from(res['facts'] as Map);
+    }
+    if (res == 'retake' || (res is Map && res['status'] == 'retake')) {
       final target = refreshed.slots.firstWhere((s) => s.id == slot.id, orElse: () => slot);
       await _captureForSlot(target);
     }
