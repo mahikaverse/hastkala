@@ -1,10 +1,14 @@
+import os
 from pathlib import Path
 
 from pydantic_settings import BaseSettings
 
-# Always read backend/.env (this file), no matter which folder you launch uvicorn from.
+# Always read backend/.env (local) or backend/.env.production (when APP_ENV=production),
+# no matter which folder you launch uvicorn from.
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-ENV_FILE = BACKEND_DIR / ".env"
+_APP_ENV = os.getenv("APP_ENV", "").strip().lower()
+_PROD_ENV_FILE = BACKEND_DIR / ".env.production"
+ENV_FILE = _PROD_ENV_FILE if (_APP_ENV == "production" and _PROD_ENV_FILE.exists()) else (BACKEND_DIR / ".env")
 
 
 class Settings(BaseSettings):
