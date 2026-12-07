@@ -378,13 +378,21 @@ class ImageWorkflowService {
     return WorkflowProject.fromJson(Map<String, dynamic>.from(data['project'] as Map));
   }
 
-  Future<Map<String, dynamic>> completeWorkflow(String projectId, {bool saveAsDraft = false}) async {
+  Future<Map<String, dynamic>> completeWorkflow(
+    String projectId, {
+    bool saveAsDraft = false,
+    bool forceContinue = false,
+  }) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}/api/image-workflow/complete');
     final resp = await http
         .post(
           uri,
           headers: _headers,
-          body: jsonEncode({'project_id': projectId, 'save_as_draft': saveAsDraft}),
+          body: jsonEncode({
+            'project_id': projectId,
+            'save_as_draft': saveAsDraft,
+            'force_continue': forceContinue,
+          }),
         )
         .timeout(const Duration(seconds: 15));
     if (resp.statusCode == 409) {

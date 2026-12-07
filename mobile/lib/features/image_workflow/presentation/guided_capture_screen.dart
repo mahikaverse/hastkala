@@ -30,6 +30,9 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
   final _service = ImageWorkflowService();
   final _voice = WorkflowVoiceService();
 
+  bool get _isUiHindi =>
+      (LanguageProvider.maybeOf(context)?.langCode ?? 'en') == 'hi';
+
   CameraController? _controller;
   List<CameraDescription> _cameras = [];
   int _camIdx = 0;
@@ -285,7 +288,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
         else
           Center(
             child: Text(
-              _voice.isHindi
+              _isUiHindi
                   ? 'कैमरा शुरू हो रहा है...\nया नीचे गैलरी बटन दबाएं।'
                   : 'Camera starting...\nOr tap Gallery below.',
               textAlign: TextAlign.center,
@@ -418,7 +421,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                   children: [
                     const CircularProgressIndicator(color: AppColors.brown, strokeWidth: 2.5),
                     const SizedBox(width: 12),
-                    Text(_voice.isHindi ? 'फोटो की जांच हो रही है...' : 'Checking photo clarity & light...'),
+                    Text(_isUiHindi ? 'फोटो की जांच हो रही है...' : 'Checking photo clarity & light...'),
                   ],
                 )
               : Column(
@@ -437,8 +440,8 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                           Expanded(
                             child: Text(
                               qr.passed
-                                  ? (_voice.isHindi ? 'फोटो बिल्कुल साफ है!' : 'Photo looks great!')
-                                  : (_voice.isHindi ? 'कृपया दोबारा फोटो लें' : 'Please retake this photo'),
+                                  ? (_isUiHindi ? 'फोटो बिल्कुल साफ है!' : 'Photo looks great!')
+                                  : (_isUiHindi ? 'कृपया दोबारा फोटो लें' : 'Please retake this photo'),
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
@@ -465,7 +468,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
                             icon: const Icon(Icons.refresh_rounded),
-                            label: Text(_voice.isHindi ? 'दोबारा लें' : 'Retake'),
+                            label: Text(_isUiHindi ? 'दोबारा लें' : 'Retake'),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -480,7 +483,7 @@ class _GuidedCaptureScreenState extends State<GuidedCaptureScreen> {
                                 ? () => Navigator.pop(context, _inspectedSlot)
                                 : null,
                             icon: const Icon(Icons.check_rounded),
-                            label: Text(_voice.isHindi ? 'यह फोटो रखें' : 'Use Photo'),
+                            label: Text(_isUiHindi ? 'यह फोटो रखें' : 'Use Photo'),
                           ),
                         ),
                       ],

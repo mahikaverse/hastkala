@@ -503,7 +503,7 @@ class _VoiceGuideDialogState extends State<_VoiceGuideDialog> {
                       onPressed: () => _guide.replayCurrent(langCode: voiceLang),
                       icon: const Icon(Icons.replay_rounded, size: 18),
                       label: Text(
-                        GuidanceScripts.uiText('replay', voiceLang),
+                        GuidanceScripts.uiText('replay', displayLang),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w600),
@@ -533,8 +533,8 @@ class _VoiceGuideDialogState extends State<_VoiceGuideDialog> {
                       ),
                       label: Text(
                         _guide.isListening
-                            ? GuidanceScripts.uiText('listening', voiceLang)
-                            : GuidanceScripts.uiText('askByVoice', voiceLang),
+                            ? GuidanceScripts.uiText('listening', displayLang)
+                            : GuidanceScripts.uiText('askByVoice', displayLang),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w700),

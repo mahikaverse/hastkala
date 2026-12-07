@@ -8,6 +8,7 @@ import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/guidance/guidance.dart';
 import '../../../../core/localization/language_provider.dart';
 import '../../../../core/models/models.dart';
+import '../../../../core/services/auth_service.dart';
 import '../../../../core/services/data_service.dart';
 import '../../../../core/widgets/adaptive_product_image.dart';
 import '../../../../core/widgets/dual_language_selector_sheet.dart';
@@ -225,6 +226,23 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
 
   // ─── HEADER ────────────────────────────────────────────────────────────────
 
+  String _sellerDisplayName(ArtisanStore store, LanguageProvider lang) {
+    final auth = AuthService();
+    final name = auth.userName.trim();
+    if (name.isNotEmpty && name != 'Artisan') return name;
+    final email = (auth.userEmail ?? '').trim();
+    if (email.contains('@')) {
+      final raw = email.split('@').first.replaceAll(RegExp(r'[._-]+'), ' ').trim();
+      if (raw.isNotEmpty) {
+        return raw
+            .split(RegExp(r'\s+'))
+            .map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}')
+            .join(' ');
+      }
+    }
+    return store.name.isNotEmpty ? store.name : lang.t('artisan');
+  }
+
   Widget _buildHeader(ArtisanStore store, ArtisanProfile? profile) {
     final lang = LanguageProvider.of(context);
     return Container(
@@ -326,7 +344,7 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
                     children: [
                       Flexible(
                         child: Text(
-                          store.name.isNotEmpty ? store.name : lang.t('artisan'),
+                          _sellerDisplayName(store, lang),
                           style: AppTextStyles.headlineLarge.copyWith(color: AppColors.brown, fontSize: 22),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

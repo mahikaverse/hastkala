@@ -254,25 +254,48 @@ class _LoginScreenState extends State<LoginScreen> {
                               onPressed: _handleLogin,
                             ),
                             const SizedBox(height: AppDimensions.md),
-                            Center(
-                              child: TextButton.icon(
-                                onPressed: _isLoading
-                                    ? null
-                                    : () {
-                                        _emailController.text = AuthService.defaultBuyerEmail;
-                                        _passwordController.text = AuthService.defaultBuyerPassword;
-                                        setState(() => _errorMessage = null);
-                                      },
-                                icon: const Icon(Icons.shopping_bag_outlined, size: 16, color: AppColors.terracotta),
-                                label: const Text(
-                                  'Quick Fill Buyer (raju@gmail.com)',
-                                  style: TextStyle(
-                                    color: AppColors.terracotta,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 4,
+                              runSpacing: 0,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: _isLoading
+                                      ? null
+                                      : () {
+                                          _emailController.text = AuthService.defaultBuyerEmail;
+                                          _passwordController.text = AuthService.defaultBuyerPassword;
+                                          setState(() => _errorMessage = null);
+                                        },
+                                  icon: const Icon(Icons.shopping_bag_outlined, size: 16, color: AppColors.terracotta),
+                                  label: const Text(
+                                    'Quick Fill Buyer (raju@gmail.com)',
+                                    style: TextStyle(
+                                      color: AppColors.terracotta,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
-                              ),
+                                TextButton.icon(
+                                  onPressed: _isLoading
+                                      ? null
+                                      : () {
+                                          _emailController.text = 'anand@gmail.com';
+                                          _passwordController.text = '123456';
+                                          setState(() => _errorMessage = null);
+                                        },
+                                  icon: const Icon(Icons.storefront_outlined, size: 16, color: AppColors.brown),
+                                  label: const Text(
+                                    'Quick Fill Seller (anand@gmail.com)',
+                                    style: TextStyle(
+                                      color: AppColors.brown,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),

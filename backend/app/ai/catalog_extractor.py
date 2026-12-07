@@ -26,11 +26,15 @@ CONSOLIDATED_EXTRACTION_PROMPT = """Extract complete Indian product catalog JSON
 Speech: "{transcript}"
 Type: {product_type} | Category hint: {category}
 Rules: Translate Hindi/Hinglish to English. Prefer speech facts; use photo only for missing visual details; never invent prices/brands.
+Write `product_name` as a clear, SEO-friendly marketplace title (craft + material + item + color/style).
+Write `description` as a detailed, SEO-friendly 5–7 sentence product description (~80–120 words) covering craftsmanship, material quality, visual details/dimensions, ideal home/gifting uses, and care tips.
 JSON keys: {{"product_name":"","category":"","brand":null,"material":"","craft":"","color":"","size":"","weight":"","description":"","quantity":null,"production_capacity":null,"making_time":null,"making_process":null,"min_order_quantity":null,"restocking_time":null,"craft_story":null,"location":null,"artisan_intro":null,"supplier_details":null}}"""
 
 EXTRACTION_PROMPT_STEP1 = """Extract Indian product catalog Step 1 JSON in English from speech (and photo if attached).
 Speech: "{transcript}"
-Rules: Translate Hindi/Hinglish to English. Fill all keys from speech first, else photo, else realistic craft default. No filler words.
+Rules: Translate Hindi/Hinglish to English. Fill all keys from speech first, else photo, else realistic craft default.
+Write `product_name` as a clear, SEO-friendly marketplace title (craft + material + item + color/style).
+Write `description` as a detailed, SEO-friendly 5–7 sentence product description (~80–120 words) highlighting craftsmanship, material, finish/dimensions, ideal uses (home decor, festive gifting, everyday use), and gentle care instructions.
 JSON keys: {{"product_name":"","category":"","material":"","craft":"","color":"","size":"","weight":"","description":""}}"""
 
 EXTRACTION_PROMPT_STEP2 = """You are a factual data extractor for Indian artisans.
@@ -597,24 +601,24 @@ def _build_product_name(product: str, material: str, color: str) -> str:
 
 def _build_description(name: str, material: str, craft: str, color: str,
                        size: str, weight: str, category: str) -> str:
-    """2–3 plain, SEO-friendly sentences built ONLY from the known facts."""
-    s1 = f"{name} is a {craft.lower()} product"
-    if material and material.lower() != "mixed materials":
-        s1 += f" made from {material.lower()}"
-    s1 += "."
+    """Detailed, SEO-friendly 5-sentence product description built from known facts."""
+    mat_phrase = f" crafted from authentic {material.lower()}" if material and material.lower() != "mixed materials" else ""
+    s1 = f"{name} is a {craft.lower()} creation{mat_phrase}, thoughtfully made by skilled Indian artisans."
 
     bits = []
     if color and color.lower() not in ("natural", "multicolor", "mixed"):
-        bits.append(f"colour {color.lower()}")
+        bits.append(f"rich {color.lower()} finish")
     if _looks_like_measurement(size):
-        bits.append(f"size {size}")
+        bits.append(f"dimensions {size}")
     if _looks_like_measurement(weight):
-        bits.append(f"weight {weight}")
-    s2 = f"It is available in {', '.join(bits)}." if bits else ""
+        bits.append(f"approximate weight {weight}")
+    s2 = f"It features {', '.join(bits)}, making each piece distinct and durable." if bits else "Each piece carries fine artisanal detailing and a natural, durable finish."
 
-    s3 = f"A handmade {category.lower()} piece from Indian artisans — perfect for home decor and gifting."
+    s3 = f"Designed for the {category.lower()} collection, it blends traditional Indian heritage with everyday functionality."
+    s4 = "Ideal for home decor, festive styling, housewarming presents, and thoughtful corporate or wedding gifting."
+    s5 = "Care tip: wipe gently with a dry or soft cloth and store away from prolonged moisture to preserve its natural beauty."
 
-    return " ".join(s for s in (s1, s2, s3) if s)
+    return " ".join((s1, s2, s3, s4, s5))
 
 
 def _fill_step1_defaults(data: dict, transcript: str = "") -> dict:

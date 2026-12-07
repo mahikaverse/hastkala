@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/localization/language_provider.dart';
 import '../../../core/widgets/voice_mute_button.dart';
 import '../models/image_workflow_models.dart';
 import '../services/image_workflow_service.dart';
@@ -29,6 +30,9 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
   final _service = ImageWorkflowService();
   final _voice = WorkflowVoiceService();
   final _picker = ImagePicker();
+
+  bool get _isUiHindi =>
+      (LanguageProvider.maybeOf(context)?.langCode ?? 'en') == 'hi';
 
   late WorkflowProject _project;
   late Map<String, dynamic> _facts;
@@ -58,7 +62,7 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
     final action = await Navigator.push<String>(
       context,
       MaterialPageRoute(
-        builder: (_) => FullScreenImagePreview(slot: slot, isHi: _voice.isHindi),
+        builder: (_) => FullScreenImagePreview(slot: slot, isHi: _isUiHindi),
       ),
     );
     if (!mounted) return;
@@ -85,7 +89,7 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
-        _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
+        _toast(WorkflowErrorMapper.format(e, isHi: _isUiHindi));
       }
     }
   }
@@ -116,7 +120,7 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
   }
 
   Future<void> _replaceSlot(WorkflowSlot slot) async {
-    final isHi = _voice.isHindi;
+    final isHi = _isUiHindi;
     final choice = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -172,7 +176,7 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
   }
 
   Future<void> _renameAndChangeType(WorkflowSlot slot) async {
-    final isHi = _voice.isHindi;
+    final isHi = _isUiHindi;
     final nameCtrl = TextEditingController(text: slot.title);
     String selectedRole = slot.role;
 
@@ -275,7 +279,7 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
-        _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
+        _toast(WorkflowErrorMapper.format(e, isHi: _isUiHindi));
       }
     }
   }
@@ -294,14 +298,14 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
-        _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
+        _toast(WorkflowErrorMapper.format(e, isHi: _isUiHindi));
       }
     }
   }
 
   Future<void> _onConfirmAll() async {
     if (_busy) return;
-    final isHi = _voice.isHindi;
+    final isHi = _isUiHindi;
     setState(() => _busy = true);
 
     try {
@@ -311,10 +315,31 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
 
       final activeIssues = review.issues.where((i) => !_ignoredIssueIds.contains(i.id)).toList();
       if (activeIssues.isNotEmpty) {
-        await _voice.speak(review.summaryHi, review.summaryEn);
-        if (!mounted) return;
-        final proceed = await _showAiReviewSheet(review, activeIssues);
-        if (proceed != true || !mounted) return;
+        _voice.speak(review.summaryHi, review.summaryEn);
+        final sheetResult = await _showAiReviewSheet(review, activeIssues);
+        if (!mounted || sheetResult == null) return;
+        final action = sheetResult['action'] as String?;
+        if (action == 'edit') {
+          final slotId = (sheetResult['slot_id'] ?? '').toString();
+          final target = _project.slots.where((s) => s.id == slotId).firstOrNull ??
+              _project.slots.where((s) => s.role == slotId).firstOrNull ??
+              _filledSlots.firstOrNull;
+          if (target != null) {
+            await _openEditor(target);
+          }
+          return;
+        }
+        if (action == 'ignore') {
+          final issueId = (sheetResult['issue_id'] ?? '').toString();
+          if (issueId.isNotEmpty) {
+            setState(() => _ignoredIssueIds.add(issueId));
+          }
+          await _onConfirmAll();
+          return;
+        }
+        if (action != 'continue') return;
+        await _finalizeAndComplete(forceContinue: true);
+        return;
       }
 
       await _finalizeAndComplete();
@@ -325,9 +350,9 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
     }
   }
 
-  Future<bool?> _showAiReviewSheet(AIQualityReview review, List<AIQualityIssue> activeIssues) {
-    final isHi = _voice.isHindi;
-    return showModalBottomSheet<bool>(
+  Future<Map<String, dynamic>?> _showAiReviewSheet(AIQualityReview review, List<AIQualityIssue> activeIssues) {
+    final isHi = _isUiHindi;
+    return showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
@@ -432,25 +457,27 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
                                 if (iss.fixAction != null)
                                   FilledButton.tonal(
                                     onPressed: () async {
-                                      Navigator.pop(ctx, false);
+                                      Navigator.pop(ctx, {'action': 'fix'});
                                       await _applySuggestedFix(iss);
                                     },
                                     child: Text(isHi ? (iss.fixLabelHi ?? 'ठीक करें') : (iss.fixLabelEn ?? 'Fix Now')),
                                   ),
                                 OutlinedButton(
                                   onPressed: () {
-                                    Navigator.pop(ctx, false);
-                                    final target = _project.slots.where((s) => s.id == iss.slotId).firstOrNull;
-                                    if (target != null) _openEditor(target);
+                                    Navigator.pop(ctx, {
+                                      'action': 'edit',
+                                      'slot_id': iss.slotId,
+                                    });
                                   },
                                   child: Text(isHi ? 'खुद सुधारें' : 'Edit Manually'),
                                 ),
                                 if (iss.severity != 'critical')
                                   TextButton(
                                     onPressed: () {
-                                      setState(() => _ignoredIssueIds.add(iss.id));
-                                      Navigator.pop(ctx, false);
-                                      _onConfirmAll();
+                                      Navigator.pop(ctx, {
+                                        'action': 'ignore',
+                                        'issue_id': iss.id,
+                                      });
                                     },
                                     child: Text(isHi ? 'अनदेखा करें' : 'Ignore'),
                                   ),
@@ -472,11 +499,9 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
                       backgroundColor: AppColors.oliveGreen,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    onPressed: review.hasCritical ? null : () => Navigator.pop(ctx, true),
+                    onPressed: () => Navigator.pop(ctx, {'action': 'continue'}),
                     child: Text(
-                      review.hasCritical
-                          ? (isHi ? 'पहले जरूरी समस्या ठीक करें' : 'Fix Critical Issues First')
-                          : (isHi ? 'फिर भी आगे बढ़ें' : 'Continue Anyway'),
+                      isHi ? 'फिर भी आगे बढ़ें' : 'Continue Anyway',
                     ),
                   ),
                 ),
@@ -549,22 +574,34 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
+      _toast(WorkflowErrorMapper.format(e, isHi: _isUiHindi));
     }
   }
 
-  Future<void> _finalizeAndComplete() async {
+  Future<void> _finalizeAndComplete({bool forceContinue = false}) async {
     setState(() => _busy = true);
     try {
-      // Auto-approve any filled slot that wasn't explicitly rejected
-      for (final s in _filledSlots) {
-        if (s.status != 'approved') {
-          try {
-            _project = await _service.approveSlot(_project.id, s.id);
-          } catch (_) {}
+      // Auto-approve any filled slot that wasn't explicitly rejected (in parallel for speed)
+      final pendingSlots = _filledSlots.where((s) => s.status != 'approved').toList();
+      if (pendingSlots.isNotEmpty) {
+        final results = await Future.wait(
+          pendingSlots.map((s) async {
+            try {
+              return await _service.approveSlot(_project.id, s.id);
+            } catch (_) {
+              return null;
+            }
+          }),
+        );
+        for (final r in results) {
+          if (r != null) _project = r;
         }
       }
-      final res = await _service.completeWorkflow(_project.id, saveAsDraft: false);
+      final res = await _service.completeWorkflow(
+        _project.id,
+        saveAsDraft: false,
+        forceContinue: forceContinue,
+      );
       final proj = WorkflowProject.fromJson(Map<String, dynamic>.from(res['project'] as Map));
       final urls = proj.slots
           .where((s) => s.processedUrl != null || s.originalUrl != null)
@@ -587,13 +624,13 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
+      _toast(WorkflowErrorMapper.format(e, isHi: _isUiHindi));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isHi = _voice.isHindi;
+    final isHi = _isUiHindi;
     final filled = _filledSlots;
     final approvedCount = filled.where((s) => s.status == 'approved').length;
 

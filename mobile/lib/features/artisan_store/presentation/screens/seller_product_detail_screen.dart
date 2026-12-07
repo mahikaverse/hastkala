@@ -21,8 +21,16 @@ class SellerProductDetailScreen extends StatefulWidget {
 class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
   final DataService _data = DataService();
   final ImagePicker _picker = ImagePicker();
+  final PageController _imagePageController = PageController();
+  int _currentImageIndex = 0;
 
   MarketplaceProduct? get _product => _data.getProduct(widget.productId);
+
+  @override
+  void dispose() {
+    _imagePageController.dispose();
+    super.dispose();
+  }
 
   void _refresh() => setState(() {});
 
@@ -195,14 +203,38 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
                         scrollDirection: Axis.horizontal,
                         itemCount: product.imageUrls.length,
                         separatorBuilder: (_, _) => const SizedBox(width: 8),
-                        itemBuilder: (_, idx) => ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: SizedBox(
-                            width: 60,
-                            height: 60,
-                            child: AdaptiveProductImage(imageUrl: product.imageUrls[idx], fit: BoxFit.cover),
-                          ),
-                        ),
+                        itemBuilder: (_, idx) {
+                          final isSelected = idx == _currentImageIndex;
+                          return GestureDetector(
+                            onTap: () {
+                              setState(() => _currentImageIndex = idx);
+                              if (_imagePageController.hasClients) {
+                                _imagePageController.animateToPage(
+                                  idx,
+                                  duration: const Duration(milliseconds: 250),
+                                  curve: Curves.easeOut,
+                                );
+                              }
+                            },
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(11),
+                                border: Border.all(
+                                  color: isSelected ? AppColors.terracotta : Colors.transparent,
+                                  width: 2,
+                                ),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(9),
+                                child: SizedBox(
+                                  width: 58,
+                                  height: 58,
+                                  child: AdaptiveProductImage(imageUrl: product.imageUrls[idx], fit: BoxFit.cover),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ),
                     const SizedBox(height: AppDimensions.md),
@@ -238,45 +270,90 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
   }
 
   Widget _buildImageSection(MarketplaceProduct product) {
-    final hasImage = product.imageUrls.isNotEmpty && !product.imageUrls.first.startsWith('assets/');
-    return GestureDetector(
-      onTap: hasImage
-          ? () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => FullScreenImageViewer(
-                    imageUrl: product.imageUrls.first,
-                    onImageCropped: (croppedPath) async {
-                      final updated = await Navigator.pushNamed(
+    final images = product.imageUrls.where((u) => u.isNotEmpty && !u.startsWith('assets/')).toList();
+    final hasImage = images.isNotEmpty;
+    final safeIdx = hasImage ? _currentImageIndex.clamp(0, images.length - 1) : 0;
+
+    return Stack(
+      children: [
+        Container(
+          width: double.infinity,
+          height: 280,
+          color: AppColors.warmBeige.withValues(alpha: 0.3),
+          child: hasImage
+              ? PageView.builder(
+                  controller: _imagePageController,
+                  itemCount: images.length,
+                  onPageChanged: (idx) => setState(() => _currentImageIndex = idx),
+                  itemBuilder: (_, idx) => GestureDetector(
+                    onTap: () {
+                      Navigator.push(
                         context,
-                        '/edit-product',
-                        arguments: {
-                          'productId': widget.productId,
-                          'newImagePath': croppedPath,
-                        },
+                        MaterialPageRoute(
+                          builder: (_) => FullScreenImageViewer(
+                            imageUrl: images[idx],
+                            onImageCropped: (croppedPath) async {
+                              final updated = await Navigator.pushNamed(
+                                context,
+                                '/edit-product',
+                                arguments: {
+                                  'productId': widget.productId,
+                                  'newImagePath': croppedPath,
+                                },
+                              );
+                              if (updated == true && mounted) setState(() {});
+                            },
+                          ),
+                        ),
                       );
-                      if (updated == true && mounted) setState(() {});
                     },
+                    child: AdaptiveProductImage(imageUrl: images[idx], fit: BoxFit.cover),
                   ),
-                ),
-              );
-            }
-          : null,
-      child: Stack(
-        children: [
-          Container(
-            width: double.infinity,
-            height: 280,
-            color: AppColors.warmBeige.withValues(alpha: 0.3),
-            child: hasImage
-                ? AdaptiveProductImage(imageUrl: product.imageUrls.first, fit: BoxFit.cover)
-                : const Center(child: Icon(Icons.image_outlined, size: 64, color: AppColors.textSecondary)),
+                )
+              : const Center(child: Icon(Icons.image_outlined, size: 64, color: AppColors.textSecondary)),
+        ),
+        if (hasImage && images.length > 1)
+          Positioned(
+            bottom: 12,
+            left: 12,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                '${safeIdx + 1} / ${images.length}',
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ),
           ),
-          if (hasImage)
-            Positioned(
-              bottom: 12,
-              right: 12,
+        if (hasImage)
+          Positioned(
+            bottom: 12,
+            right: 12,
+            child: GestureDetector(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => FullScreenImageViewer(
+                      imageUrl: images[safeIdx],
+                      onImageCropped: (croppedPath) async {
+                        final updated = await Navigator.pushNamed(
+                          context,
+                          '/edit-product',
+                          arguments: {
+                            'productId': widget.productId,
+                            'newImagePath': croppedPath,
+                          },
+                        );
+                        if (updated == true && mounted) setState(() {});
+                      },
+                    ),
+                  ),
+                );
+              },
               child: Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
@@ -286,8 +363,8 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
                 child: const Icon(Icons.zoom_out_map_rounded, size: 18, color: Colors.white),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 

@@ -37,6 +37,9 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
   late WorkflowSlot _slot;
   late Map<String, dynamic> _facts;
 
+  bool get _isUiHindi =>
+      (LanguageProvider.maybeOf(context)?.langCode ?? 'en') == 'hi';
+
   bool _showBefore = false;
   bool _busy = false;
   String? _errorMsg;
@@ -217,7 +220,7 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _errorMsg = WorkflowErrorMapper.format(e, isHi: _voice.isHindi);
+        _errorMsg = WorkflowErrorMapper.format(e, isHi: _isUiHindi);
       });
     }
   }
@@ -265,7 +268,7 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _errorMsg = WorkflowErrorMapper.format(e, isHi: _voice.isHindi);
+        _errorMsg = WorkflowErrorMapper.format(e, isHi: _isUiHindi);
       });
     }
   }
@@ -280,7 +283,7 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
             : (_slot.processedUrl ?? _slot.originalUrl));
     final imgUrl = _service.resolveUrl(rawUrl);
     final cutoutImgUrl = _service.resolveUrl(_slot.cutoutUrl ?? _slot.processedUrl ?? _slot.originalUrl);
-    final isHi = _voice.isHindi;
+    final isHi = _isUiHindi;
 
     return Scaffold(
       backgroundColor: AppColors.background,

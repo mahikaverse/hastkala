@@ -510,7 +510,7 @@ const Map<String, String> hiTranslations = {
   'artisanSellerDesc': 'अपने हैंडमेड प्रोडक्ट बनाएं और बेचें।',
   'b2bBuyer': 'B2B खरीदार',
   'b2bBuyerDesc': 'कारीगरों से थोक में प्रोडक्ट खरीदें।',
-  'individualBuyer': 'व्यक्तिगत खरीदार',
+  'individualBuyer': 'B2B या व्यक्तिगत खरीदार',
   'individualBuyerDesc': 'हैंडमेड प्रोडक्ट खोजें और खरीदें।',
   'continueBtn': 'आगे बढ़ें',
   'homeScreen': 'होम स्क्रीन',

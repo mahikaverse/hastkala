@@ -510,7 +510,7 @@ const Map<String, String> enTranslations = {
   'artisanSellerDesc': 'Create and sell your handmade products.',
   'b2bBuyer': 'B2B Buyer',
   'b2bBuyerDesc': 'Source products in bulk from artisans.',
-  'individualBuyer': 'Individual Buyer',
+  'individualBuyer': 'B2B or Individual Buyer',
   'individualBuyerDesc': 'Discover and buy handmade products.',
   'continueBtn': 'Continue',
   'homeScreen': 'Home Screen',

@@ -42,6 +42,9 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
     {'name': 'Other Handmade Products', 'hi': 'अन्य उत्पाद', 'icon': Icons.category_outlined},
   ];
 
+  bool get _isUiHindi =>
+      (LanguageProvider.maybeOf(context)?.langCode ?? 'en') == 'hi';
+
   String _category = 'Home Decor';
   String _marketplace = 'amazon_india';
   List<WorkflowProject> _savedDrafts = [];
@@ -102,7 +105,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
+      _toast(WorkflowErrorMapper.format(e, isHi: _isUiHindi));
     }
   }
 
@@ -110,7 +113,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
     final action = await Navigator.push<String>(
       context,
       MaterialPageRoute(
-        builder: (_) => FullScreenImagePreview(slot: slot, isHi: _voice.isHindi),
+        builder: (_) => FullScreenImagePreview(slot: slot, isHi: _isUiHindi),
       ),
     );
     if (!mounted) return;
@@ -131,7 +134,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
       } catch (e) {
         if (mounted) {
           setState(() => _busy = false);
-          _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
+          _toast(WorkflowErrorMapper.format(e, isHi: _isUiHindi));
         }
       }
     }
@@ -156,7 +159,11 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
   Future<void> _pickMultipleFromGallery() async {
     final proj = _project;
     if (proj == null) return;
-    final picked = await _picker.pickMultiImage(imageQuality: 95);
+    final picked = await _picker.pickMultiImage(
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 85,
+    );
     if (picked.isEmpty) return;
 
     setState(() => _busy = true);
@@ -178,7 +185,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
+      _toast(WorkflowErrorMapper.format(e, isHi: _isUiHindi));
     }
   }
 
@@ -221,7 +228,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
           backgroundColor: Colors.white,
-          title: Text(_voice.isHindi ? 'प्रोडक्ट का नाप लिखें' : 'Product Dimensions'),
+          title: Text(_isUiHindi ? 'प्रोडक्ट का नाप लिखें' : 'Product Dimensions'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -235,10 +242,10 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                   onChanged: (v) => setS(() => unit = v ?? 'cm'),
                 ),
                 const SizedBox(height: 8),
-                TextField(controller: lCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _voice.isHindi ? 'लंबाई (Length)' : 'Length')),
-                TextField(controller: wCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _voice.isHindi ? 'चौड़ाई (Width)' : 'Width')),
-                TextField(controller: hCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _voice.isHindi ? 'ऊंचाई (Height)' : 'Height')),
-                TextField(controller: wtCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _voice.isHindi ? 'वजन (Gram)' : 'Weight (grams)')),
+                TextField(controller: lCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _isUiHindi ? 'लंबाई (Length)' : 'Length')),
+                TextField(controller: wCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _isUiHindi ? 'चौड़ाई (Width)' : 'Width')),
+                TextField(controller: hCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _isUiHindi ? 'ऊंचाई (Height)' : 'Height')),
+                TextField(controller: wtCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _isUiHindi ? 'वजन (Gram)' : 'Weight (grams)')),
               ],
             ),
           ),
@@ -247,7 +254,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111111)),
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(_voice.isHindi ? 'नाप की फोटो बनाएं' : 'Create Size Photo'),
+              child: Text(_isUiHindi ? 'नाप की फोटो बनाएं' : 'Create Size Photo'),
             ),
           ],
         ),
@@ -280,7 +287,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
         final withDimSlot = await _service.addSlot(
           projectId: proj.id,
           role: 'dimensions',
-          title: _voice.isHindi ? 'प्रोडक्ट का नाप' : 'Product Dimensions',
+          title: _isUiHindi ? 'प्रोडक्ट का नाप' : 'Product Dimensions',
         );
         dimSlot = withDimSlot.slots.last;
         if (mounted) setState(() => _project = withDimSlot);
@@ -355,13 +362,13 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
-        title: Text(_voice.isHindi ? 'फोटो हटाएं?' : 'Delete Photo?'),
+        title: Text(_isUiHindi ? 'फोटो हटाएं?' : 'Delete Photo?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_voice.isHindi ? 'नहीं' : 'No')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_isUiHindi ? 'नहीं' : 'No')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB3261E)),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(_voice.isHindi ? 'हां, हटाएं' : 'Delete'),
+            child: Text(_isUiHindi ? 'हां, हटाएं' : 'Delete'),
           ),
         ],
       ),
@@ -378,7 +385,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
     try {
       if (draft) {
         await _service.completeWorkflow(proj.id, saveAsDraft: true);
-        _toast(_voice.isHindi ? 'ड्राफ्ट सुरक्षित हो गया।' : 'Draft saved.');
+        _toast(_isUiHindi ? 'ड्राफ्ट सुरक्षित हो गया।' : 'Draft saved.');
         return;
       }
       if (exportZipOnly) {
@@ -428,7 +435,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
         'dimensions': reviewResult['dimensions'] ?? _dimensions,
       });
     } catch (e) {
-      _toast(WorkflowErrorMapper.format(e, isHi: _voice.isHindi));
+      _toast(WorkflowErrorMapper.format(e, isHi: _isUiHindi));
     }
   }
 
@@ -480,7 +487,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
         foregroundColor: AppColors.cream,
         elevation: 0,
         title: Text(
-          _voice.isHindi ? 'फ़ोटो स्टूडियो' : 'Photo Studio',
+          _isUiHindi ? 'फ़ोटो स्टूडियो' : 'Photo Studio',
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: AppColors.cream),
         ),
         actions: [
@@ -533,7 +540,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                 children: [
                   const CircularProgressIndicator(color: AppColors.brown),
                   const SizedBox(height: 12),
-                  Text(_voice.isHindi ? 'कृपया प्रतीक्षा करें...' : 'Enhancing photo...'),
+                  Text(_isUiHindi ? 'कृपया प्रतीक्षा करें...' : 'Enhancing photo...'),
                 ],
               ),
             )
@@ -547,7 +554,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
       padding: const EdgeInsets.all(18),
       children: [
         if (_savedDrafts.isNotEmpty) ...[
-          Text(_voice.isHindi ? 'अधूरा काम आगे बढ़ाएं' : 'Resume Saved Draft',
+          Text(_isUiHindi ? 'अधूरा काम आगे बढ़ाएं' : 'Resume Saved Draft',
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           const SizedBox(height: 8),
           SizedBox(
@@ -568,7 +575,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
           ),
           const SizedBox(height: 18),
         ],
-        Text(_voice.isHindi ? 'आप क्या बेच रहे हैं?' : 'What are you selling?',
+        Text(_isUiHindi ? 'आप क्या बेच रहे हैं?' : 'What are you selling?',
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
         const SizedBox(height: 10),
         GridView.builder(
@@ -601,7 +608,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        _voice.isHindi ? c['hi'] as String : name,
+                        _isUiHindi ? c['hi'] as String : name,
                         maxLines: 2,
                         style: TextStyle(
                           fontSize: 12.5,
@@ -620,7 +627,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
         DropdownButtonFormField<String>(
           initialValue: _marketplace,
           decoration: InputDecoration(
-            labelText: _voice.isHindi ? 'कहाँ बेचना है?' : 'Target Marketplace',
+            labelText: _isUiHindi ? 'कहाँ बेचना है?' : 'Target Marketplace',
             border: const OutlineInputBorder(),
           ),
           items: const [
@@ -641,7 +648,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
           onPressed: _startStudio,
           icon: const Icon(Icons.camera_alt_rounded),
           label: Text(
-            _voice.isHindi ? 'फ़ोटो लेना शुरू करें' : 'Start Photo Studio',
+            _isUiHindi ? 'फ़ोटो लेना शुरू करें' : 'Start Photo Studio',
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
         ),
@@ -651,11 +658,11 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
 
   Future<void> _showAddSlotTypeSheet(WorkflowProject proj) async {
     final options = [
-      ('main_image', _voice.isHindi ? 'मुख्य प्रोडक्ट फोटो' : 'Main Product Image', Icons.photo_camera_outlined),
-      ('package_contents', _voice.isHindi ? 'फ्री गिफ्ट / साथ में क्या है' : "What's Included / Free Gifts", Icons.card_giftcard_rounded),
-      ('dimensions', _voice.isHindi ? 'प्रोडक्ट नाप (Dimensions)' : 'Dimensions Graphic', Icons.straighten_rounded),
-      ('lifestyle', _voice.isHindi ? 'लाइफस्टाइल सीन' : 'Lifestyle Scene', Icons.weekend_outlined),
-      ('product_details', _voice.isHindi ? 'टेक्सचर / बारीक विवरण' : 'Texture / Detail', Icons.zoom_in_rounded),
+      ('main_image', _isUiHindi ? 'मुख्य प्रोडक्ट फोटो' : 'Main Product Image', Icons.photo_camera_outlined),
+      ('package_contents', _isUiHindi ? 'फ्री गिफ्ट / साथ में क्या है' : "What's Included / Free Gifts", Icons.card_giftcard_rounded),
+      ('dimensions', _isUiHindi ? 'प्रोडक्ट नाप (Dimensions)' : 'Dimensions Graphic', Icons.straighten_rounded),
+      ('lifestyle', _isUiHindi ? 'लाइफस्टाइल सीन' : 'Lifestyle Scene', Icons.weekend_outlined),
+      ('product_details', _isUiHindi ? 'टेक्सचर / बारीक विवरण' : 'Texture / Detail', Icons.zoom_in_rounded),
     ];
     final picked = await showModalBottomSheet<(String, String)>(
       context: context,
@@ -666,7 +673,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
             Padding(
               padding: const EdgeInsets.all(14),
               child: Text(
-                _voice.isHindi ? 'कौन सी फोटो जोड़नी है?' : 'Choose Image Type to Add',
+                _isUiHindi ? 'कौन सी फोटो जोड़नी है?' : 'Choose Image Type to Add',
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
               ),
             ),
@@ -708,7 +715,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                     _captureForSlot(next);
                   },
                   icon: const Icon(Icons.camera_alt_rounded, size: 22),
-                  label: Text(_voice.isHindi ? 'कैमरा खोलें' : 'Take Photo'),
+                  label: Text(_isUiHindi ? 'कैमरा खोलें' : 'Take Photo'),
                 ),
               ),
               const SizedBox(width: 10),
@@ -722,7 +729,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                   ),
                   onPressed: _pickMultipleFromGallery,
                   icon: const Icon(Icons.photo_library_rounded, size: 22),
-                  label: Text(_voice.isHindi ? 'गैलरी से चुनें' : 'Gallery (1+)'),
+                  label: Text(_isUiHindi ? 'गैलरी से चुनें' : 'Gallery (1+)'),
                 ),
               ),
             ],
@@ -733,19 +740,19 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
           child: Row(
             children: [
               Text(
-                _voice.isHindi ? '$capturedCount फोटो जोड़ी गई' : '$capturedCount photo(s) added',
+                _isUiHindi ? '$capturedCount फोटो जोड़ी गई' : '$capturedCount photo(s) added',
                 style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               ),
               const Spacer(),
               TextButton.icon(
                 onPressed: _openDimensionsDialog,
                 icon: const Icon(Icons.straighten_rounded, size: 18),
-                label: Text(_voice.isHindi ? 'नाप लिखें' : 'Dimensions'),
+                label: Text(_isUiHindi ? 'नाप लिखें' : 'Dimensions'),
               ),
               TextButton.icon(
                 onPressed: () => _showAddSlotTypeSheet(proj),
                 icon: const Icon(Icons.add_circle_outline, size: 18),
-                label: Text(_voice.isHindi ? 'और जोड़ें' : 'Add Slot'),
+                label: Text(_isUiHindi ? 'और जोड़ें' : 'Add Slot'),
               ),
             ],
           ),
@@ -798,10 +805,10 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                               if (s.status == 'approved') const SizedBox(width: 4),
                               Text(
                                 s.originalUrl == null
-                                    ? (_voice.isHindi ? 'फोटो बाकी है' : 'Tap camera to add')
+                                    ? (_isUiHindi ? 'फोटो बाकी है' : 'Tap camera to add')
                                     : (s.status == 'approved'
-                                        ? (_voice.isHindi ? 'तैयार है' : 'Approved')
-                                        : (_voice.isHindi ? 'प्रीव्यू / सुधारें' : 'Preview & Edit')),
+                                        ? (_isUiHindi ? 'तैयार है' : 'Approved')
+                                        : (_isUiHindi ? 'प्रीव्यू / सुधारें' : 'Preview & Edit')),
                                 style: const TextStyle(fontSize: 12, color: Color(0xFF555555)),
                               ),
                             ],
@@ -817,7 +824,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                                 ),
                                 onPressed: () => _openSlotPreview(s),
                                 icon: const Icon(Icons.visibility_outlined, size: 15),
-                                label: Text(_voice.isHindi ? 'बड़ा प्रीव्यू देखें' : 'Preview'),
+                                label: Text(_isUiHindi ? 'बड़ा प्रीव्यू देखें' : 'Preview'),
                               ),
                             ),
                           ],
@@ -853,7 +860,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
               children: [
                 OutlinedButton(
                   onPressed: () => _finishAndContinue(draft: true),
-                  child: Text(_voice.isHindi ? 'बचाएं' : 'Save Draft'),
+                  child: Text(_isUiHindi ? 'बचाएं' : 'Save Draft'),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -865,7 +872,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                     ),
                     onPressed: capturedCount == 0 ? null : () => _finishAndContinue(draft: false),
                     icon: const Icon(Icons.check_circle_outline),
-                    label: Text(_voice.isHindi ? 'आगे बढ़ें' : 'Approve & Continue'),
+                    label: Text(_isUiHindi ? 'आगे बढ़ें' : 'Approve & Continue'),
                   ),
                 ),
               ],

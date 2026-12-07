@@ -65,9 +65,7 @@ class ApiConfig {
     _envProdUrl = _normalize(_envProdUrl);
 
     if (_envMode == 'prod' && _envProdUrl.isNotEmpty) {
-      // Render free service 15 min idle pe so jaati hai — launch pe health check
-      // se ek baar wake ho jaati hai, warna pehli API request slow/fail hoti.
-      await _warmProduction();
+      unawaited(_warmProduction());
       _resolvedBaseUrl = _envProdUrl;
     } else if (_envMode == 'auto') {
       await _resolveAuto();

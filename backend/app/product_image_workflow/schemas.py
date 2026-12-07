@@ -168,6 +168,7 @@ class SlotActionRequest(BaseModel):
 class CompleteWorkflowRequest(BaseModel):
     project_id: str
     save_as_draft: bool = False
+    force_continue: bool = False
 
 
 class UpdateSlotMetaRequest(BaseModel):

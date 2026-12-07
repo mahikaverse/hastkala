@@ -897,7 +897,7 @@ def complete_workflow(req: CompleteWorkflowRequest, x_user_id: Optional[str] = H
         for s in proj.slots
         if s.status != SlotStatus.APPROVED and _slot_has_blocking_failure(s)
     ]
-    if unmet_required or hard_failed:
+    if not req.force_continue and (unmet_required or hard_failed):
         raise HTTPException(
             status_code=409,
             detail={
@@ -909,7 +909,11 @@ def complete_workflow(req: CompleteWorkflowRequest, x_user_id: Optional[str] = H
 
     proj.status = "completed"
     save_project(proj)
-    return {"success": True, "marketplace_ready": True, "project": proj.model_dump(mode="json")}
+    return {
+        "success": True,
+        "marketplace_ready": not (unmet_required or hard_failed),
+        "project": proj.model_dump(mode="json"),
+    }
 
 
 @router.get("/export/{project_id}")

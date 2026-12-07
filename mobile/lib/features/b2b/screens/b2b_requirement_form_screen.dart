@@ -432,6 +432,21 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
                         ),
                 ),
               ),
+              const SizedBox(height: 10),
+              Center(
+                child: TextButton.icon(
+                  onPressed: _isSubmitting ? null : _quickFillSample,
+                  icon: const Icon(Icons.auto_fix_high, size: 16, color: AppColors.terracotta),
+                  label: const Text(
+                    'Quick Fill Sample Request',
+                    style: TextStyle(
+                      color: AppColors.terracotta,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -461,6 +476,24 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
         borderSide: const BorderSide(color: AppColors.terracotta, width: 1.5),
       ),
     );
+  }
+
+  void _quickFillSample() {
+    setState(() {
+      _titleController.text = 'Handcrafted Terracotta Diya & Decor Set';
+      _descriptionController.text =
+          'Looking for eco-friendly handmade terracotta diyas and decorative wall plates with traditional hand-painted motifs for festive corporate gifting.';
+      if (!_categories.contains('Pottery & Ceramics')) {
+        _categories.insert(0, 'Pottery & Ceramics');
+      }
+      _selectedCategory = 'Pottery & Ceramics';
+      _quantityController.text = '100';
+      _budgetMinController.text = '15000';
+      _budgetMaxController.text = '25000';
+      _locationController.text = 'Mumbai, Maharashtra';
+      _deadline = DateTime.now().add(const Duration(days: 21));
+      _customizationController.text = 'Custom gift box packaging with brand logo tag';
+    });
   }
 
   void _previewAIMatches() {
