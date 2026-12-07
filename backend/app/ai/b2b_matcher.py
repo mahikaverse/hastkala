@@ -319,15 +319,31 @@ def match_requirement_with_groq(req: B2BRequirementMatchRequest) -> B2BMatchResp
         logger.error(f"Failed to initialize Groq client: {e}")
         return _local_fallback_match(req, artisans)
 
-    # Build artisan context for LLM
+    # Pre-filter to top 8 candidates so the LLM prompt stays compact and fast
+    candidates = artisans
+    if len(artisans) > 8:
+        req_text = " ".join(
+            filter(None, [req.title, req.category, req.craft_type, req.material, req.delivery_location, req.description])
+        ).lower()
+        req_tokens = set(re.findall(r"[a-z]{3,}", req_text))
+
+        def _quick_rank(a: Dict[str, Any]) -> tuple:
+            a_text = f"{a.get('craft_specialization', '')} {a.get('location', '')} {a.get('state', '')} {a.get('bio', '')}".lower()
+            a_tokens = set(re.findall(r"[a-z]{3,}", a_text))
+            overlap = len(req_tokens & a_tokens)
+            return (overlap, float(a.get("average_rating") or 0.0), int(a.get("years_of_experience") or 0))
+
+        candidates = sorted(artisans, key=_quick_rank, reverse=True)[:8]
+
+    # Build concise artisan context for LLM
     artisan_lines = []
-    for idx, a in enumerate(artisans, start=1):
+    for idx, a in enumerate(candidates, start=1):
+        bio_short = str(a.get("bio") or "").strip()[:160]
         line = (
-            f"Artisan #{idx} [ID: {a.get('id')}]: Name: {a.get('name')}, "
-            f"Craft: {a.get('craft_specialization')}, Location: {a.get('location')}, {a.get('state')}, "
-            f"Experience: {a.get('years_of_experience', 0)} years, Rating: {a.get('average_rating', 0.0)}★, "
-            f"Verified: {a.get('is_verified', False)}, "
-            f"Bio: {a.get('bio', '')}"
+            f"Artisan #{idx} [ID: {a.get('id')}]: {a.get('name')}, "
+            f"Craft: {a.get('craft_specialization')}, {a.get('location')}, {a.get('state')}, "
+            f"Exp: {a.get('years_of_experience', 0)}y, Rating: {a.get('average_rating', 0.0)}★, "
+            f"Verified: {a.get('is_verified', False)}, Bio: {bio_short}"
         )
         artisan_lines.append(line)
     artisan_context = "\n".join(artisan_lines)
@@ -403,42 +419,23 @@ OUTPUT FORMAT (JSON ONLY, NO MARKDOWN OUTSIDE JSON):
 Rank the matches array strictly from highest match_score to lowest. Ensure EVERY artisan has a DIFFERENT, unique match_score.
 """
 
-    active_model = settings.GROQ_MODEL
-    if not active_model or active_model.startswith("groq/"):
-        active_model = "qwen/qwen3.8-27b"
-
-    candidate_models = [active_model]
-    for m in ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "groq/compound"]:
-        if m not in candidate_models:
-            candidate_models.append(m)
+    # Use accessible fast Groq models (avoid 404 models & slow reasoning models)
+    candidate_models = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 
     for model_name in candidate_models:
         try:
             logger.info(f"Querying cloud LLM '{model_name}' for B2B artisan matching...")
-            try:
-                chat = client.chat.completions.create(
-                    model=model_name,
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    response_format={"type": "json_object"},
-                    max_tokens=3000,
-                    temperature=0.2,
-                    timeout=25.0,
-                )
-            except Exception as jerr:
-                logger.info(f"Retrying '{model_name}' without response_format constraint: {jerr}")
-                chat = client.chat.completions.create(
-                    model=model_name,
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    max_tokens=3000,
-                    temperature=0.2,
-                    timeout=25.0,
-                )
+            chat = client.chat.completions.create(
+                model=model_name,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                response_format={"type": "json_object"},
+                max_tokens=1400,
+                temperature=0.2,
+                timeout=8.0,
+            )
 
             raw_content = chat.choices[0].message.content or ""
             logger.info(f"HastKala AI engine '{model_name}' responded ({len(raw_content)} chars)")

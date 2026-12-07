@@ -621,6 +621,36 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
         'dimensions': _facts,
         'marketplace_ready': res['marketplace_ready'] == true,
       });
+    } on WorkflowIncompleteException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (forceContinue) {
+        _toast(e.message(_isUiHindi));
+        return;
+      }
+      final isHi = _isUiHindi;
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(isHi ? 'जरूरी फोटो अधूरी हैं' : 'Required Photos Incomplete'),
+          content: Text(e.message(isHi)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(isHi ? 'फोटो जोड़ें' : 'Add Photos'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(isHi ? 'फिर भी आगे बढ़ें' : 'Continue Anyway'),
+            ),
+          ],
+        ),
+      );
+      if (proceed == true && mounted) {
+        await _finalizeAndComplete(forceContinue: true);
+      } else if (proceed == false && mounted) {
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);

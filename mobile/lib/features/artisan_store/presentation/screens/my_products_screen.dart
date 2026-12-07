@@ -22,12 +22,20 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
   final GlobalKey _addBtnKey = GlobalKey();
   String _selectedFilter = 'All';
 
-  ArtisanStore? get _store =>
-      _data.stores.isNotEmpty ? _data.stores.first : null;
+  @override
+  void initState() {
+    super.initState();
+    _syncProducts();
+  }
+
+  Future<void> _syncProducts() async {
+    await _data.syncPublishedProducts();
+    if (mounted) setState(() {});
+  }
 
   List<MarketplaceProduct> get _myProducts {
-    if (_store == null) return [];
-    final all = _data.getProductsByStore(_store!.id);
+    final all = List<MarketplaceProduct>.from(_data.products)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     if (_selectedFilter == 'All') return all;
     if (_selectedFilter == 'Published') return all.where((p) => p.isPublished).toList();
     if (_selectedFilter == 'Draft') return all.where((p) => !p.isPublished).toList();

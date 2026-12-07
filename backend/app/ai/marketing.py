@@ -10,8 +10,12 @@ from app.core.config import settings
 logger = logging.getLogger("hastkala.ai.marketing")
 
 MARKETING_PROMPT_DIRECT = """Write a short, attractive WhatsApp marketing message (3-4 sentences max, natural emojis, include ₹{price}, end with CTA) in {target_lang} ONLY.
-Product: {product_name} | Material: {material} | Craft: {craft_type} | Category: {category} | Artisan: {artisan_name} ({location}) | Tags: {tags}
-Return ONLY the message text."""
+Use ONLY the product details below. Do NOT invent features, materials, stories, or claims not listed here.
+Product: {product_name}
+Description: {description}
+Material: {material} | Craft: {craft_type} | Category: {category}
+Artisan/Store: {artisan_name} ({location}) | Tags: {tags}
+Return ONLY the final message text."""
 
 
 def _has_devanagari(text: str) -> bool:
@@ -30,6 +34,7 @@ def _build_prompt(data: dict, language: str = "en") -> str:
     fields = {
         "target_lang": lang_map.get(language, "English"),
         "product_name": data.get("product_name") or "Craft Item",
+        "description": (data.get("description") or "").strip() or "Handcrafted item",
         "material": data.get("material") or "Handmade",
         "craft_type": data.get("craft_type") or "Artisan Craft",
         "category": data.get("category") or "Handicraft",
@@ -112,10 +117,16 @@ def _call_groq(system_msg: str, user_msg: str, temperature: float = 0.7, max_tok
     return None
 
 
+def _clean_llm_output(text: str) -> str:
+    cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
+    return cleaned
+
+
 def generate_marketing_message(data: dict, language: str = "en") -> Optional[str]:
     """Single-call direct generation in the requested language (cuts token usage ~50%)."""
     prompt = _build_prompt(data, language=language)
-    return _call_llm("", prompt, temperature=0.7, max_tokens=260)
+    raw = _call_llm("", prompt, temperature=0.7, max_tokens=260)
+    return _clean_llm_output(raw) if raw else None
 
 
 def _is_english_only(text: str) -> bool:

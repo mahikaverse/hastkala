@@ -363,8 +363,14 @@ class ImageWorkflowService {
         .post(uri, headers: _headers, body: jsonEncode({'project_id': projectId, 'slot_id': slotId}))
         .timeout(const Duration(seconds: 15));
     if (resp.statusCode != 200) {
-      final msg = (jsonDecode(resp.body) as Map)['detail']?.toString() ?? 'Cannot approve';
-      throw Exception(msg);
+      String msg = 'Cannot approve';
+      try {
+        final parsed = jsonDecode(resp.body);
+        if (parsed is Map && parsed['detail'] != null) {
+          msg = parsed['detail'].toString();
+        }
+      } catch (_) {}
+      throw FriendlyWorkflowException(messageEn: msg, messageHi: msg);
     }
     final data = jsonDecode(resp.body) as Map<String, dynamic>;
     return WorkflowProject.fromJson(Map<String, dynamic>.from(data['project'] as Map));
@@ -436,8 +442,23 @@ class ImageWorkflowService {
         )
         .timeout(const Duration(seconds: 15));
     if (resp.statusCode == 409) {
-      final detail = (jsonDecode(resp.body) as Map)['detail'] as Map;
-      throw Exception(detail['message']?.toString() ?? 'Complete required slots first.');
+      final decoded = jsonDecode(resp.body) as Map;
+      final detail = decoded['detail'];
+      if (detail is Map) {
+        final unmet = (detail['unmet_required'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const <String>[];
+        final failed = (detail['hard_failed'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const <String>[];
+        throw WorkflowIncompleteException(
+          unmetRequired: unmet,
+          hardFailed: failed,
+        );
+      }
+      throw WorkflowIncompleteException();
     }
     if (resp.statusCode != 200) throw Exception('Complete failed: ${resp.body}');
     return Map<String, dynamic>.from(jsonDecode(resp.body) as Map);

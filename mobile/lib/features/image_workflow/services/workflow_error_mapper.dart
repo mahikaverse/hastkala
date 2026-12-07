@@ -18,6 +18,45 @@ class FriendlyWorkflowException implements Exception {
   String toString() => messageEn;
 }
 
+class WorkflowIncompleteException extends FriendlyWorkflowException {
+  final List<String> unmetRequired;
+  final List<String> hardFailed;
+
+  WorkflowIncompleteException({
+    this.unmetRequired = const [],
+    this.hardFailed = const [],
+  }) : super(
+          messageEn: _buildEn(unmetRequired, hardFailed),
+          messageHi: _buildHi(unmetRequired, hardFailed),
+        );
+
+  static String _buildEn(List<String> unmet, List<String> failed) {
+    final parts = <String>[];
+    if (unmet.isNotEmpty) {
+      parts.add('Missing required photos: ${unmet.join(', ')}.');
+    }
+    if (failed.isNotEmpty) {
+      parts.add('Needs attention: ${failed.join(', ')}.');
+    }
+    return parts.isEmpty
+        ? 'Mandatory slots or compliance checks require attention before completing gallery.'
+        : parts.join(' ');
+  }
+
+  static String _buildHi(List<String> unmet, List<String> failed) {
+    final parts = <String>[];
+    if (unmet.isNotEmpty) {
+      parts.add('जरूरी फोटो बाकी हैं: ${unmet.join(', ')}।');
+    }
+    if (failed.isNotEmpty) {
+      parts.add('इन फोटो को ठीक करें: ${failed.join(', ')}।');
+    }
+    return parts.isEmpty
+        ? 'गैलरी पूरी करने से पहले जरूरी फोटो और जांच पूरी करें।'
+        : parts.join(' ');
+  }
+}
+
 class WorkflowErrorMapper {
   static String format(Object error, {bool isHi = false}) {
     if (error is FriendlyWorkflowException) {

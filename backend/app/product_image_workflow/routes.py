@@ -761,9 +761,11 @@ def _slot_has_blocking_failure(slot: WorkflowSlot) -> bool:
         c.get("name") == "Product Visibility" and c.get("is_hard_failure")
         for c in checks
     )
+    latest_op = slot.history[slot.history_index].operation if (slot.history and 0 <= slot.history_index < len(slot.history)) else None
     has_user_override = bool(
         slot.edit_params.get("background_mode")
         or slot.edit_params.get("coverage") is not None
+        or latest_op == "client_live_render"
         or slot.processed_url is None
     )
     return empty_fail or not has_user_override
@@ -854,11 +856,7 @@ def approve_slot_image(req: SlotActionRequest, x_user_id: Optional[str] = Header
     proj, slot = _find_slot(req.project_id, req.slot_id, user_id)
     if not (slot.processed_url or slot.original_url):
         raise HTTPException(status_code=400, detail="Capture an image before approving this slot.")
-    if _slot_has_blocking_failure(slot):
-        raise HTTPException(
-            status_code=409,
-            detail="Resolve hard marketplace compliance failures before approving.",
-        )
+    # Seller explicitly confirmed/approved this image in the studio UI.
     slot.status = SlotStatus.APPROVED
     slot.updated_at = utc_now()
     save_project(proj)

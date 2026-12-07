@@ -54,6 +54,7 @@ def _calculate_pricing_logic(
     craft: Optional[str] = None,
     material: Optional[str] = None,
     product_name: Optional[str] = None,
+    raw_material_cost: Optional[float] = None,
 ) -> dict:
     """Pure Python calculation logic to determine market range,
     recommended range, and suggested price from real market evidence.
@@ -65,18 +66,22 @@ def _calculate_pricing_logic(
     if len(valid_prices) >= 3:
         sorted_p = sorted(valid_prices)
         median_p = sorted_p[len(sorted_p) // 2]
-        filtered_prices = [p for p in valid_prices if 0.25 * median_p <= p <= 4.0 * median_p] or valid_prices
+        filtered_prices = [p for p in valid_prices if 0.35 * median_p <= p <= 3.0 * median_p] or valid_prices
+
+    baseline = _category_baseline_price(craft, material, product_name)
+    cost_floor = _round_to_rupee(raw_material_cost * 1.25) if raw_material_cost and raw_material_cost > 0 else 0
 
     if not filtered_prices:
-        baseline = _category_baseline_price(craft, material, product_name)
         is_realistic_expected = 0.4 * baseline <= artisan_expected <= 2.5 * baseline
         suggested = (
             _round_to_rupee(artisan_expected * 0.3 + baseline * 0.7)
             if is_realistic_expected
             else baseline
         )
+        if cost_floor > suggested:
+            suggested = cost_floor
         m_min = _round_to_rupee(baseline * 0.75)
-        m_max = _round_to_rupee(baseline * 1.45)
+        m_max = _round_to_rupee(max(baseline * 1.45, suggested * 1.15))
         rec_min = _round_to_rupee(suggested * 0.9)
         rec_max = _round_to_rupee(suggested * 1.15)
 
@@ -100,33 +105,52 @@ def _calculate_pricing_logic(
             "reason": reason,
         }
 
-    # Statistical computation strictly on genuine online comparables
+    # Statistical computation on genuine online comparables using median-anchored average
+    sorted_filtered = sorted(filtered_prices)
+    mid = len(sorted_filtered) // 2
+    median_price = (
+        sorted_filtered[mid]
+        if len(sorted_filtered) % 2 == 1
+        else (sorted_filtered[mid - 1] + sorted_filtered[mid]) / 2.0
+    )
+    mean_price = sum(filtered_prices) / len(filtered_prices)
+    market_anchor = 0.65 * median_price + 0.35 * mean_price
+
+    # Guard against wildly hallucinated LLM comparables vs both category baseline and artisan expectation
+    upper_ref = max(baseline, artisan_expected)
+    lower_ref = min(baseline, artisan_expected)
+    if market_anchor > 5.0 * upper_ref or market_anchor < 0.2 * lower_ref:
+        market_anchor = 0.5 * market_anchor + 0.5 * baseline
+
     m_min = min(filtered_prices)
     m_max = max(filtered_prices)
-    avg_price = sum(filtered_prices) / len(filtered_prices)
 
-    if 0.5 * avg_price <= artisan_expected <= 1.8 * avg_price:
-        suggested = _round_to_rupee(artisan_expected * 0.25 + avg_price * 0.75)
+    if 0.5 * market_anchor <= artisan_expected <= 1.8 * market_anchor:
+        suggested = _round_to_rupee(artisan_expected * 0.3 + market_anchor * 0.7)
         positioning_note = (
-            f"Online market listings average ₹{int(round(avg_price))}. "
+            f"Online market listings center around ₹{int(round(market_anchor))}. "
             f"₹{suggested} balances your expectation with real buyer demand."
         )
-    elif artisan_expected > 1.8 * avg_price:
-        suggested = _round_to_rupee(avg_price)
+    elif artisan_expected > 1.8 * market_anchor:
+        suggested = _round_to_rupee(market_anchor)
         positioning_note = (
-            f"Your entered price (₹{artisan_expected}) is much higher than the online market average (₹{int(round(avg_price))}). "
+            f"Your entered price (₹{artisan_expected}) is much higher than typical online listings (₹{int(round(market_anchor))}). "
             f"Pricing near ₹{suggested} is recommended for realistic sales."
         )
     else:
-        suggested = _round_to_rupee(avg_price)
+        suggested = _round_to_rupee(market_anchor)
         positioning_note = (
-            f"Similar online listings average ₹{int(round(avg_price))}, so you can price around ₹{suggested} instead of undercharging."
+            f"Similar online listings center around ₹{int(round(market_anchor))}, so you can price around ₹{suggested} instead of undercharging."
         )
 
-    market_min = m_min
-    market_max = m_max
-    recommended_min = max(m_min, _round_to_rupee(suggested * 0.9))
-    recommended_max = min(m_max, _round_to_rupee(suggested * 1.15))
+    if cost_floor > suggested:
+        suggested = cost_floor
+        positioning_note += f" Adjusted to stay above your raw material cost (₹{int(round(raw_material_cost))})."
+
+    market_min = min(m_min, suggested)
+    market_max = max(m_max, suggested)
+    recommended_min = max(market_min, _round_to_rupee(suggested * 0.9))
+    recommended_max = min(market_max, _round_to_rupee(suggested * 1.15))
     if recommended_min > suggested:
         recommended_min = _round_to_rupee(suggested * 0.9)
     if recommended_max < suggested:
@@ -167,19 +191,26 @@ def _query_groq_comparables(req: PriceSuggestionRequest) -> List[ComparableProdu
     query_parts = []
     if req.product_name:
         query_parts.append(req.product_name)
+    if req.category:
+        query_parts.append(f"category: {req.category}")
     if req.craft:
         query_parts.append(f"craft: {req.craft}")
     if req.material:
         query_parts.append(f"material: {req.material}")
     if req.size:
         query_parts.append(f"size: {req.size}")
+    if req.making_time:
+        query_parts.append(f"making time: {req.making_time}")
     if req.location:
         query_parts.append(f"origin: {req.location}")
+    if req.raw_material_cost and req.raw_material_cost > 0:
+        query_parts.append(f"raw material cost: INR {int(req.raw_material_cost)}")
 
     item_summary = ", ".join(query_parts) or "Handmade Indian handicraft product"
 
     prompt = (
-        f"3 realistic Indian retail prices (INR) for: {item_summary}. "
+        f"Give 5 realistic Indian online retail prices (INR, single unit, not bulk/wholesale) for: {item_summary}. "
+        "Match the exact product type, material, and size. "
         'JSON ONLY: {"items":[{"title":"","price":850,"source":"Amazon India"}]}'
     )
 
@@ -192,7 +223,8 @@ def _query_groq_comparables(req: PriceSuggestionRequest) -> List[ComparableProdu
                 chat = client.chat.completions.create(
                     model=model_name,
                     messages=[{"role": "user", "content": prompt}],
-                    max_tokens=220,
+                    temperature=0.2,
+                    max_tokens=300,
                     response_format={"type": "json_object"},
                     timeout=8.0,
                 )
@@ -200,7 +232,8 @@ def _query_groq_comparables(req: PriceSuggestionRequest) -> List[ComparableProdu
                 chat = client.chat.completions.create(
                     model=model_name,
                     messages=[{"role": "user", "content": prompt}],
-                    max_tokens=220,
+                    temperature=0.2,
+                    max_tokens=300,
                     timeout=8.0,
                 )
             record_groq_usage("price_assistant", model_name, getattr(chat, "usage", None))
@@ -264,6 +297,7 @@ def suggest_price(req: PriceSuggestionRequest) -> PriceSuggestionResponse:
         craft=req.craft,
         material=req.material,
         product_name=req.product_name,
+        raw_material_cost=req.raw_material_cost,
     )
 
     return PriceSuggestionResponse(

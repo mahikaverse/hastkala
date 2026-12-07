@@ -123,7 +123,7 @@ async def contextual_guide(req: GuideRequest):
                     body = res.json()
                     usage = body.get("usage")
                     if usage:
-                        record_groq_usage(usage)
+                        record_groq_usage("guide", settings.GROQ_MODEL, usage)
                     raw_text = (
                         body.get("choices", [{}])[0]
                         .get("message", {})

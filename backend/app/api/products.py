@@ -12,8 +12,12 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
+from app.core.supabase import get_supabase
 
 logger = logging.getLogger("hastkala.api.products")
+
+DEFAULT_STORE_UUID = "550e8400-e29b-41d4-a716-446655440002"
+DEFAULT_ARTISAN_UUID = "550e8400-e29b-41d4-a716-446655440001"
 
 router = APIRouter(prefix="/api/products", tags=["Products"])
 
@@ -83,6 +87,79 @@ def _save_products(products: List[Dict[str, Any]]) -> None:
             json.dump(products, f, indent=2, ensure_ascii=False)
     except Exception as e:
         logger.error(f"Failed to save products file: {e}")
+
+
+def _supabase_enabled() -> bool:
+    return bool(settings.SUPABASE_URL and settings.SUPABASE_SECRET_KEY)
+
+
+def _to_uuid(val: Optional[str], fallback: Optional[str] = None) -> str:
+    if val:
+        try:
+            return str(uuid.UUID(str(val)))
+        except Exception:
+            if fallback:
+                return fallback
+            return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"hastkala:{val}"))
+    return fallback or str(uuid.uuid4())
+
+
+def _normalize_supabase_product(row: Dict[str, Any]) -> Dict[str, Any]:
+    imgs = [u for u in (row.get("image_urls") or []) if u]
+    return {
+        "id": row.get("id"),
+        "store_id": row.get("store_id"),
+        "artisan_id": row.get("artisan_id"),
+        "name": row.get("name") or "",
+        "description": row.get("description") or "",
+        "price": float(row.get("price") or 0),
+        "original_price": float(row["discount_price"]) if row.get("discount_price") is not None else float(row.get("price") or 0),
+        "category": row.get("category") or "Handcrafted",
+        "craft": row.get("craft_type") or "",
+        "material": row.get("material") or "",
+        "weight": row.get("weight") or "",
+        "size": row.get("dimensions") or "",
+        "image_url": imgs[0] if imgs else "",
+        "image_urls": imgs,
+        "stock": int(row.get("stock_quantity") or 0),
+        "is_published": bool(row.get("is_published", True)),
+        "tags": list(row.get("tags") or []),
+        "created_at": row.get("created_at") or "",
+    }
+
+
+def _upsert_product_to_supabase(product_dict: Dict[str, Any]) -> None:
+    if not _supabase_enabled():
+        return
+    try:
+        sb = get_supabase()
+        sb_id = _to_uuid(product_dict.get("id"))
+        imgs = [u for u in (product_dict.get("image_urls") or []) if u]
+        if not imgs and product_dict.get("image_url"):
+            imgs = [product_dict["image_url"]]
+        row = {
+            "id": sb_id,
+            "store_id": _to_uuid(product_dict.get("store_id"), DEFAULT_STORE_UUID),
+            "artisan_id": _to_uuid(product_dict.get("artisan_id"), DEFAULT_ARTISAN_UUID),
+            "name": product_dict.get("name") or "Product",
+            "description": product_dict.get("description") or "",
+            "price": float(product_dict.get("price") or 0),
+            "discount_price": float(product_dict["original_price"]) if product_dict.get("original_price") else None,
+            "category": product_dict.get("category") or "Handcrafted",
+            "craft_type": product_dict.get("craft") or "",
+            "material": product_dict.get("material") or "",
+            "weight": product_dict.get("weight") or "",
+            "dimensions": product_dict.get("size") or "",
+            "image_urls": imgs,
+            "stock_quantity": int(product_dict.get("stock") or 10),
+            "is_published": bool(product_dict.get("is_published", True)),
+            "tags": list(product_dict.get("tags") or []),
+            "status": "approved",
+            "visibility": "public",
+        }
+        sb.table("products").upsert(row).execute()
+    except Exception as e:
+        logger.warning(f"Failed to upsert product to Supabase: {e}")
 
 
 def _upload_to_supabase_storage(filename: str, file_bytes: bytes, content_type: str = "image/jpeg") -> Optional[str]:
@@ -214,6 +291,7 @@ def create_product(payload: ProductCreatePayload):
         products.insert(0, product_dict)
 
     _save_products(products)
+    _upsert_product_to_supabase(product_dict)
     logger.info(f"Product '{payload.name}' (id: {product_id}) saved successfully! Image: {final_image_url}")
 
     return {
@@ -225,6 +303,22 @@ def create_product(payload: ProductCreatePayload):
 
 @router.get("")
 def list_products(store_id: Optional[str] = None):
+    if _supabase_enabled():
+        try:
+            sb = get_supabase()
+            q = sb.table("products").select("*").order("created_at", desc=True)
+            if store_id:
+                q = q.eq("store_id", _to_uuid(store_id, DEFAULT_STORE_UUID))
+            rows = q.execute().data or []
+            products = [_normalize_supabase_product(r) for r in rows]
+            return {
+                "success": True,
+                "count": len(products),
+                "products": products,
+            }
+        except Exception as e:
+            logger.warning(f"Supabase list_products failed, falling back to local JSON: {e}")
+
     products = _load_products()
     if store_id:
         products = [p for p in products if p.get("store_id") == store_id]
@@ -237,6 +331,16 @@ def list_products(store_id: Optional[str] = None):
 
 @router.get("/{product_id}")
 def get_product(product_id: str):
+    if _supabase_enabled():
+        try:
+            sb = get_supabase()
+            sb_id = _to_uuid(product_id)
+            rows = sb.table("products").select("*").eq("id", sb_id).limit(1).execute().data or []
+            if rows:
+                return {"success": True, "product": _normalize_supabase_product(rows[0])}
+        except Exception as e:
+            logger.warning(f"Supabase get_product failed, falling back to local JSON: {e}")
+
     products = _load_products()
     for p in products:
         if p.get("id") == product_id:

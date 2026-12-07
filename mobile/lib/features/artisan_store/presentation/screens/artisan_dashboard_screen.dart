@@ -64,6 +64,9 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _startSchemeTimer();
       _startExhibitionTimer();
+      _data.syncPublishedProducts().then((_) {
+        if (mounted) setState(() {});
+      });
       if (!mounted) return;
       final lang = LanguageProvider.of(context);
       InteractiveWelcomeSheet.showIfNeeded(
@@ -208,7 +211,8 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
     final profile = _profile;
     if (store == null) return Center(child: Text(LanguageProvider.of(context).t('noStoreFound')));
     final stats = _data.getStoreStats(store.id);
-    final products = _data.getProductsByStore(store.id);
+    final products = List<MarketplaceProduct>.from(_data.products)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 100),

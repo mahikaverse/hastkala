@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/guidance/guidance.dart';
+import '../../../core/helpers/artisan_image_helper.dart';
 import '../../../core/localization/language_provider.dart';
 import '../models/b2b_models.dart';
 import '../services/b2b_service.dart';
@@ -780,41 +781,15 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Profile image
-              Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.terracotta.withValues(alpha: 0.25),
-                    width: 2.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.terracotta.withValues(alpha: 0.12),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: CircleAvatar(
-                  radius: 42,
-                  backgroundColor: AppColors.terracotta.withValues(alpha: 0.1),
-                  backgroundImage: m.avatarUrl.isNotEmpty
-                      ? NetworkImage(m.avatarUrl)
-                      : null,
-                  child: m.avatarUrl.isEmpty
-                      ? Text(
-                          m.artisanName.isNotEmpty
-                              ? m.artisanName[0].toUpperCase()
-                              : 'A',
-                          style: const TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.terracotta,
-                          ),
-                        )
-                      : null,
+              ArtisanImageHelper.buildAvatar(
+                name: m.artisanName,
+                avatarUrl: m.avatarUrl,
+                craftType: m.craftSpecialization,
+                artisanId: m.artisanId,
+                radius: 42,
+                border: Border.all(
+                  color: AppColors.terracotta.withValues(alpha: 0.25),
+                  width: 2.2,
                 ),
               ),
 

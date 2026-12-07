@@ -37,7 +37,12 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
   String? _errorEn;
   String? _errorHi;
 
-  MarketplaceProduct? get _product => _data.getProduct(widget.productId);
+  MarketplaceProduct? get _product {
+    final exact = _data.getProduct(widget.productId);
+    if (exact != null) return exact;
+    if (_data.publishedProducts.isNotEmpty) return _data.publishedProducts.first;
+    return _data.products.isNotEmpty ? _data.products.first : null;
+  }
 
   // Computed: current language's state
   bool get _isGenerating => _selectedLanguage == 'en' ? _isGeneratingEn : _isGeneratingHi;
@@ -123,6 +128,7 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
       }
     });
 
+    final productStore = _data.getStore(product.storeId);
     final payload = {
       'product_name': product.name,
       'description': product.description.isNotEmpty ? product.description : null,
@@ -132,8 +138,8 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
       'category': product.category.isNotEmpty ? product.category : null,
       'tags': product.tags.isNotEmpty ? product.tags : null,
       'language': _selectedLanguage,
-      'artisan_name': _data.stores.isNotEmpty ? _data.stores.first.name : null,
-      'location': _data.stores.isNotEmpty ? _data.stores.first.location : null,
+      'artisan_name': productStore?.name ?? (_data.stores.isNotEmpty ? _data.stores.first.name : null),
+      'location': productStore?.location ?? (_data.stores.isNotEmpty ? _data.stores.first.location : null),
     };
 
     String? message;
@@ -217,7 +223,8 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
 
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body);
-        enMessage = data['choices']?[0]?['message']?['content']?.toString().trim();
+        final raw = data['choices']?[0]?['message']?['content']?.toString().trim();
+        enMessage = raw?.replaceAll(RegExp(r'<think>.*?</think>', dotAll: true), '').trim();
       }
     } catch (_) {}
 
@@ -268,7 +275,8 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
 
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body);
-        final translated = data['choices']?[0]?['message']?['content']?.toString().trim();
+        final raw = data['choices']?[0]?['message']?['content']?.toString().trim();
+        final translated = raw?.replaceAll(RegExp(r'<think>.*?</think>', dotAll: true), '').trim();
         if (translated != null && translated.isNotEmpty) return translated;
       }
     } catch (_) {}
@@ -277,7 +285,7 @@ class _ShareEverywhereScreenState extends State<ShareEverywhereScreen> {
 
   String _buildPromptEn(Map<String, dynamic> d) {
     final tags = (d['tags'] as List?)?.join(', ') ?? 'N/A';
-    return '''Write a short, attractive marketing message (3-5 sentences max) for this Indian handcrafted product. Use emojis naturally. Mention price with ₹. End with a call-to-action. Return ONLY the message text.
+    return '''Write a short, attractive marketing message (3-5 sentences max) for this product. Use ONLY the product details below — do NOT invent features, materials, or stories not listed here. Use emojis naturally. Mention price with ₹. End with a call-to-action. Return ONLY the message text.
 
 Product: ${d['product_name']}
 Description: ${d['description'] ?? 'N/A'}
