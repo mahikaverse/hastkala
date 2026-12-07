@@ -580,6 +580,8 @@ def process_slot_image(req: ProcessImageRequest, x_user_id: Optional[str] = Head
         if fallback_src and slot.role in ("dimensions", "package_contents", "usage_instructions", "product_benefits", "lifestyle"):
             slot.original_url = fallback_src.original_url
             slot.thumbnail_url = fallback_src.thumbnail_url
+            if fallback_src.cutout_url and not slot.cutout_url:
+                slot.cutout_url = fallback_src.cutout_url
         else:
             raise HTTPException(status_code=400, detail="Capture or upload an image for this slot first.")
 
@@ -626,6 +628,22 @@ def process_slot_image(req: ProcessImageRequest, x_user_id: Optional[str] = Head
         role_enum = ImageRole(slot.role)
     except Exception:
         role_enum = ImageRole.ALTERNATE_ANGLE
+
+    # Always ensure clean background-removed cutout PNG exists for cutout-based roles
+    if not slot.cutout_url and role_enum in (
+        ImageRole.MAIN_IMAGE,
+        ImageRole.DIMENSIONS,
+        ImageRole.PACKAGE_CONTENTS,
+        ImageRole.USAGE_INSTRUCTIONS,
+        ImageRole.PRODUCT_BENEFITS,
+    ):
+        try:
+            from app.product_studio.background_removal import extract_product_cutout
+
+            cutout_rgba, _ = extract_product_cutout(_load_pil(slot.original_url).convert("RGB"))
+            slot.cutout_url = save_workflow_image(proj.id, slot.id, "cutout", cutout_rgba, fmt="PNG")
+        except Exception as exc:
+            logger.warning(f"[IMAGE WORKFLOW] Cutout extraction skipped for {slot.id}: {exc}")
 
     facts = VerifiedProductFacts(
         product_name=proj.product_name or None,
@@ -751,6 +769,85 @@ def _slot_has_blocking_failure(slot: WorkflowSlot) -> bool:
     return empty_fail or not has_user_override
 
 
+@router.post("/save-rendered")
+async def save_rendered_slot_image(
+    project_id: str = Form(...),
+    slot_id: str = Form(...),
+    file: UploadFile = File(...),
+    verified_facts: Optional[str] = Form(None),
+    dimension_style: Optional[str] = Form(None),
+    gift_collage_state: Optional[str] = Form(None),
+    x_user_id: Optional[str] = Header(None),
+):
+    """Persist the exact live-preview composition rendered on the client canvas."""
+    user_id = _uid(x_user_id)
+    proj, slot = _find_slot(project_id, slot_id, user_id)
+
+    raw = await file.read()
+    if not raw or len(raw) > MAX_SIZE:
+        raise HTTPException(status_code=400, detail="Invalid or oversized rendered image.")
+    try:
+        out_img = Image.open(io.BytesIO(raw)).convert("RGB")
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not decode rendered image: {exc}")
+
+    if verified_facts:
+        try:
+            facts_dict = json.loads(verified_facts)
+            if isinstance(facts_dict, dict):
+                proj.verified_facts.update({k: v for k, v in facts_dict.items() if v is not None})
+        except Exception:
+            pass
+    if dimension_style:
+        try:
+            ds_dict = json.loads(dimension_style)
+            if isinstance(ds_dict, dict):
+                slot.edit_params["dimension_style"] = ds_dict
+        except Exception:
+            pass
+    if gift_collage_state:
+        try:
+            gc_dict = json.loads(gift_collage_state)
+            if isinstance(gc_dict, dict):
+                slot.edit_params["gift_collage_state"] = gc_dict
+                if isinstance(gc_dict.get("items"), list):
+                    slot.edit_params["included_items"] = gc_dict["items"]
+        except Exception:
+            pass
+
+    try:
+        role_enum = ImageRole(slot.role)
+    except Exception:
+        role_enum = ImageRole.ALTERNATE_ANGLE
+
+    hist_id = new_id("hist")
+    proc_url = save_workflow_image(proj.id, slot.id, f"proc_{hist_id}", out_img, fmt="JPEG", quality=95)
+    thumb_url = save_workflow_image(proj.id, slot.id, f"thumb_{hist_id}", make_thumbnail(out_img), fmt="JPEG", quality=88)
+
+    val = validate_studio_image(out_img, marketplace=proj.marketplace, role=role_enum, category=proj.category)
+    if slot.history and slot.history_index < len(slot.history) - 1:
+        slot.history = slot.history[: slot.history_index + 1]
+    slot.history.append(
+        WorkflowEditEntry(
+            id=hist_id,
+            slot_id=slot.id,
+            image_url=proc_url,
+            operation="client_live_render",
+            prompt=slot.custom_instructions,
+            created_at=utc_now(),
+        )
+    )
+    slot.history_index = len(slot.history) - 1
+    slot.processed_url = proc_url
+    slot.thumbnail_url = thumb_url
+    slot.validation_report = val.model_dump(mode="json")
+    slot.status = SlotStatus.EDITING
+    slot.updated_at = utc_now()
+    save_project(proj)
+
+    return {"success": True, "slot": slot.model_dump(mode="json"), "project": proj.model_dump(mode="json")}
+
+
 @router.post("/approve-image")
 def approve_slot_image(req: SlotActionRequest, x_user_id: Optional[str] = Header(None)):
     user_id = _uid(x_user_id)
@@ -794,6 +891,9 @@ def add_workflow_slot(req: AddSlotRequest, x_user_id: Optional[str] = Header(Non
     proj = get_project(req.project_id, user_id=user_id)
     if not proj:
         raise HTTPException(status_code=404, detail="Project not found.")
+    # Enforce one unique category entry per product (multi-image categories store items inside their slot).
+    if any(s.role == req.role for s in proj.slots):
+        return {"success": True, "already_exists": True, "project": proj.model_dump(mode="json")}
     spec = {
         "role": req.role,
         "title": req.title or req.role.replace("_", " ").title(),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/widgets/adaptive_product_image.dart';
 import '../models/product_studio_models.dart';
 import '../services/product_studio_service.dart';
 import 'product_studio_editor_screen.dart';
@@ -561,7 +562,11 @@ class _ProductStudioWorkspaceScreenState extends State<ProductStudioWorkspaceScr
                       color: const Color(0xFFF6F6F6),
                       child: imgUrl.isEmpty
                           ? const Icon(Icons.image_outlined)
-                          : Image.network(imgUrl, fit: BoxFit.contain),
+                          : AdaptiveProductImage(
+                              productId: card.id,
+                              imageUrl: imgUrl,
+                              fit: BoxFit.contain,
+                            ),
                     ),
                     Positioned(
                       top: 8,

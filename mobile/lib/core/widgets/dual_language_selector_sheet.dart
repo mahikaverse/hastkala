@@ -44,7 +44,7 @@ class _DualLanguageSelectorSheetState extends State<DualLanguageSelectorSheet>
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
-    final coreLanguages = lang.coreLanguages;
+    final supportedLanguages = LanguageProvider.supportedLanguages;
 
     return Container(
       decoration: const BoxDecoration(
@@ -183,7 +183,7 @@ class _DualLanguageSelectorSheetState extends State<DualLanguageSelectorSheet>
                     // Tab 1: App Display Language
                     _buildLanguageList(
                       context: context,
-                      languages: coreLanguages,
+                      languages: supportedLanguages,
                       selectedCode: lang.appLangCode,
                       description: lang.t('appDisplayLanguageDesc'),
                       onSelect: (code) {
@@ -195,7 +195,7 @@ class _DualLanguageSelectorSheetState extends State<DualLanguageSelectorSheet>
                     _buildAiVoiceLanguageTab(
                       context: context,
                       lang: lang,
-                      languages: coreLanguages,
+                      languages: supportedLanguages,
                     ),
                   ],
                 ),

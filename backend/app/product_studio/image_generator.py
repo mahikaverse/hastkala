@@ -149,6 +149,21 @@ def generate_image_for_role(
     # Map coverage (0.4..1.8 or 0.55..0.94) cleanly to harmonize scale
     harmonize_scale = max(0.45, min(2.2, scale_val / 0.85)) if params.get("coverage") is not None else 1.0
 
+    # Always remove background & center/zoom product for Dimensions measurement images
+    if role == ImageRole.DIMENSIONS:
+        cutout, _ = extract_product_cutout(_apply_crop_box(original_img, crop_box))
+        if abs(brightness - 1.0) > 1e-2 or abs(contrast - 1.0) > 1e-2 or abs(sharpness - 1.0) > 1e-2:
+            r, g, b, a = cutout.split()
+            toned = _apply_tone(Image.merge("RGB", (r, g, b)), brightness, contrast, sharpness)
+            cutout = Image.merge("RGBA", (*toned.split(), a))
+        result = render_dimensions_infographic(
+            cutout,
+            facts,
+            canvas_size=canvas_size,
+            style=params.get("dimension_style"),
+        )
+        return result, "dimensions_infographic"
+
     if bg_mode == "original":
         return _enhance_real_photo(
             original_img,

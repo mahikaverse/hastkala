@@ -96,6 +96,7 @@ class WorkflowSlot {
   final String status;
   final QualityReport? qualityReport;
   final Map<String, dynamic>? validationReport;
+  final Map<String, dynamic> editParams;
   final int historyIndex;
   final int historyLength;
 
@@ -116,6 +117,7 @@ class WorkflowSlot {
     required this.status,
     this.qualityReport,
     this.validationReport,
+    this.editParams = const {},
     required this.historyIndex,
     required this.historyLength,
   });
@@ -147,6 +149,9 @@ class WorkflowSlot {
       validationReport: json['validation_report'] is Map
           ? Map<String, dynamic>.from(json['validation_report'] as Map)
           : null,
+      editParams: json['edit_params'] is Map
+          ? Map<String, dynamic>.from(json['edit_params'] as Map)
+          : const {},
       historyIndex: (json['history_index'] as num?)?.toInt() ?? 0,
       historyLength: hist.length,
     );

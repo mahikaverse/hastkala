@@ -362,12 +362,26 @@ def match_requirement_with_groq(req: B2BRequirementMatchRequest) -> B2BMatchResp
         "Always identify yourself as 'HastKala AI'. Return ONLY valid JSON matching the schema."
     )
 
+    lang_names = {
+        "en": "English",
+        "hi": "Hindi (Devanagari script)",
+        "mr": "Marathi (Devanagari script)",
+        "gu": "Gujarati (Gujarati script)",
+        "te": "Telugu (Telugu script)",
+        "ta": "Tamil (Tamil script)",
+        "pa": "Punjabi (Gurmukhi script)",
+    }
+    target_lang = lang_names.get((getattr(req, "language", None) or "en").lower(), "English")
+
     user_prompt = f"""
 BUYER REQUIREMENT:
 {req_context}
 
 REGISTERED ARTISANS IN PLATFORM:
 {artisan_context}
+
+LANGUAGE REQUIREMENT:
+Write ALL human-readable text fields ("requirement_summary", "ai_analysis", "suggested_craft", "estimated_production_time", "match_reason", "feasibility", and "highlight_tags") in {target_lang}. Keep JSON keys in English and keep "artisan_id" and "artisan_name" exact.
 
 OUTPUT FORMAT (JSON ONLY, NO MARKDOWN OUTSIDE JSON):
 {{

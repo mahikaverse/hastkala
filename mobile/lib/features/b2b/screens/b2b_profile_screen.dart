@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/widgets/language_selector_button.dart';
 import '../../../core/services/auth_service.dart';
 import '../services/b2b_service.dart';
 import 'b2b_saved_artisans_screen.dart';
@@ -119,15 +120,24 @@ class _B2BProfileScreenState extends State<B2BProfileScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // ── Header ──
-              Center(
-                child: Text(
-                  lang.t('b2bProfile'),
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.brown,
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  Center(
+                    child: Text(
+                      lang.t('b2bProfile'),
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.brown,
+                      ),
+                    ),
                   ),
-                ),
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: LanguageSelectorButton(),
+                  ),
+                ],
               ),
               SizedBox(height: 24),
 

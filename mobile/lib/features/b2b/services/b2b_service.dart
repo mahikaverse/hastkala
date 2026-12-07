@@ -1,9 +1,9 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/b2b_models.dart';
-import '../../../core/helpers/craft_image_helper.dart';
 import '../../../core/models/marketplace_product.dart';
 import '../../../core/models/artisan_profile.dart';
 import '../../../core/services/api_config.dart';
@@ -13,6 +13,7 @@ class B2BService {
   SupabaseClient get _client => Supabase.instance.client;
   static const _acceptedPrefsKey = 'b2b_accepted_opportunities';
   static const _rejectedPrefsKey = 'b2b_rejected_opportunities';
+  static const _localRequirementsPrefsKey = 'b2b_local_requirements';
 
   static final Map<String, Map<String, String>> _acceptedCache = {};
   static final Set<String> _rejectedCache = {};
@@ -93,8 +94,37 @@ class B2BService {
 
   // ==================== REQUIREMENTS ====================
 
+  Future<List<B2BRequirement>> _loadLocalRequirements() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_localRequirementsPrefsKey);
+      if (raw == null || raw.isEmpty) return [];
+      final list = jsonDecode(raw) as List;
+      return list
+          .whereType<Map>()
+          .map((m) => B2BRequirement.fromMap(Map<String, dynamic>.from(m)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _saveLocalRequirement(B2BRequirement req) async {
+    try {
+      final list = await _loadLocalRequirements();
+      list.removeWhere((r) => r.id == req.id);
+      list.insert(0, req);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _localRequirementsPrefsKey,
+        jsonEncode(list.map((r) => r.toMap()).toList()),
+      );
+    } catch (_) {}
+  }
+
   Future<List<B2BRequirement>> getRequirements({String? buyerId, String? status}) async {
     await _ensureCacheLoaded();
+    final local = await _loadLocalRequirements();
     try {
       var query = _client.from('b2b_requirements').select();
       if (buyerId != null && buyerId.isNotEmpty) {
@@ -104,7 +134,7 @@ class B2BService {
         query = query.eq('status', status);
       }
       final data = await query.order('created_at', ascending: false).timeout(const Duration(seconds: 8));
-      return (data as List).map((e) {
+      final remote = (data as List).map((e) {
         final req = B2BRequirement.fromMap(e);
         final cached = _acceptedCache[req.id];
         if (cached != null && (req.acceptedByName == null || req.acceptedByName!.isEmpty)) {
@@ -116,17 +146,41 @@ class B2BService {
         }
         return req;
       }).toList();
+      final seen = <String>{for (final r in remote) r.id};
+      final merged = <B2BRequirement>[...remote];
+      for (final r in local) {
+        if (buyerId != null && buyerId.isNotEmpty && r.buyerId.isNotEmpty && r.buyerId != buyerId) {
+          continue;
+        }
+        if (status != null && status.isNotEmpty && r.status.name != status) {
+          continue;
+        }
+        if (seen.add(r.id)) merged.add(r);
+      }
+      return merged;
     } catch (e) {
-      return [];
+      return local;
     }
   }
 
   Future<B2BRequirement?> createRequirement(B2BRequirement requirement) async {
+    final authUid = _client.auth.currentUser?.id;
+    final effectiveBuyerId =
+        (authUid != null && authUid.isNotEmpty) ? authUid : requirement.buyerId;
+    final map = requirement.toMap()
+      ..remove('id')
+      ..remove('product_id')
+      ..remove('accepted_by_id')
+      ..remove('accepted_by_name')
+      ..remove('created_at')
+      ..remove('updated_at')
+      ..remove('enquiries_count');
+    if (effectiveBuyerId.isNotEmpty) {
+      map['buyer_id'] = effectiveBuyerId;
+    } else {
+      map.remove('buyer_id');
+    }
     try {
-      final map = requirement.toMap()..remove('id');
-      if (map['buyer_id'] == null || (map['buyer_id'] is String && (map['buyer_id'] as String).isEmpty)) {
-        map.remove('buyer_id');
-      }
       final data = await _client
           .from('b2b_requirements')
           .insert(map)
@@ -134,20 +188,54 @@ class B2BService {
           .single();
       return B2BRequirement.fromMap(data);
     } catch (e) {
-      return null;
+      debugPrint('[B2BService] createRequirement Supabase failed ($e); saving locally');
+      final localReq = B2BRequirement(
+        id: 'local_req_${DateTime.now().millisecondsSinceEpoch}',
+        buyerId: effectiveBuyerId,
+        productId: requirement.productId,
+        title: requirement.title,
+        description: requirement.description,
+        category: requirement.category,
+        material: requirement.material,
+        craftType: requirement.craftType,
+        quantity: requirement.quantity,
+        budgetMin: requirement.budgetMin,
+        budgetMax: requirement.budgetMax,
+        deliveryLocation: requirement.deliveryLocation,
+        deadline: requirement.deadline,
+        customization: requirement.customization,
+        status: requirement.status,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      await _saveLocalRequirement(localReq);
+      return localReq;
     }
   }
 
   Future<B2BRequirement?> updateRequirement(B2BRequirement requirement) async {
+    final map = requirement.toMap()
+      ..remove('id')
+      ..remove('product_id')
+      ..remove('accepted_by_id')
+      ..remove('accepted_by_name')
+      ..remove('created_at')
+      ..remove('updated_at')
+      ..remove('enquiries_count');
+    if (requirement.id.startsWith('local_req_')) {
+      await _saveLocalRequirement(requirement);
+      return requirement;
+    }
     try {
       final data = await _client
           .from('b2b_requirements')
-          .update(requirement.toMap()..remove('created_at'))
+          .update(map)
           .eq('id', requirement.id)
           .select()
           .single();
       return B2BRequirement.fromMap(data);
     } catch (e) {
+      debugPrint('[B2BService] updateRequirement failed: $e');
       return null;
     }
   }
@@ -365,6 +453,20 @@ class B2BService {
   // ==================== HELPERS: snake_case → camelCase ====================
 
   static Map<String, dynamic> _productToCamel(Map<String, dynamic> row) {
+    final rawImageUrls = row['image_urls'];
+    final rawImageUrl = row['image_url']?.toString().trim() ?? '';
+    final normalizedUrls = <String>[];
+    if (rawImageUrls is List) {
+      for (final item in rawImageUrls) {
+        final s = item?.toString().trim() ?? '';
+        if (s.isNotEmpty && !normalizedUrls.contains(s)) {
+          normalizedUrls.add(s);
+        }
+      }
+    }
+    if (rawImageUrl.isNotEmpty && !normalizedUrls.contains(rawImageUrl)) {
+      normalizedUrls.insert(0, rawImageUrl);
+    }
     return {
       'id': row['id'] ?? '',
       'storeId': row['store_id'] ?? '',
@@ -375,7 +477,7 @@ class B2BService {
       'discountPrice': row['discount_price'],
       'category': row['category'] ?? '',
       'subcategory': row['subcategory'] ?? '',
-      'imageUrls': row['image_urls'] ?? [],
+      'imageUrls': normalizedUrls,
       'variants': row['variants'] ?? [],
       'stockQuantity': row['stock_quantity'] ?? 0,
       'isPublished': row['is_published'] ?? true,
@@ -541,21 +643,12 @@ class B2BService {
           .where((p) => p.isPublished)
           .toList();
       final seenIds = <String>{for (final p in localPublished) p.id};
-      final seenNames = <String>{
-        for (final p in localPublished) p.name.trim().toLowerCase(),
-      };
-      final seenImages = <String>{
-        for (final p in localPublished) _effectiveImageKey(p),
-      };
       final merged = <MarketplaceProduct>[...localPublished];
       for (final p in remoteList) {
-        final normName = p.name.trim().toLowerCase();
-        final imgKey = _effectiveImageKey(p);
         if (!seenIds.add(p.id)) continue;
-        if (normName.isNotEmpty && !seenNames.add(normName)) continue;
-        if (imgKey.isNotEmpty && !seenImages.add(imgKey)) continue;
         merged.add(p);
       }
+      merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       _exploreCache[key] = merged;
       return merged;
     } catch (e) {
@@ -565,19 +658,6 @@ class B2BService {
       }
       return _exploreCache[key] ?? [];
     }
-  }
-
-  String _effectiveImageKey(MarketplaceProduct p) {
-    final first = p.imageUrls.isNotEmpty ? p.imageUrls.first.trim() : '';
-    if (first.startsWith('http://') || first.startsWith('https://')) {
-      return first.split('?').first.toLowerCase();
-    }
-    return CraftImageHelper.getImageForProduct(
-      productId: p.id,
-      craftType: p.craftType,
-      category: p.category,
-      name: p.name,
-    ).toLowerCase();
   }
 
   Future<MarketplaceProduct?> getProduct(String productId) async {
@@ -790,6 +870,7 @@ class B2BService {
     String? customization,
     String? description,
     String? requirementId,
+    String languageCode = 'en',
   }) async {
     final payload = {
       'title': title,
@@ -804,6 +885,7 @@ class B2BService {
       if (customization != null && customization.isNotEmpty) 'customization': customization,
       if (description != null && description.isNotEmpty) 'description': description,
       if (requirementId != null && requirementId.isNotEmpty) 'requirement_id': requirementId,
+      'language': languageCode,
     };
 
     for (final host in ApiConfig.candidateUrls) {
@@ -838,6 +920,7 @@ class B2BService {
       deliveryLocation: deliveryLocation,
       customization: customization,
       description: description,
+      languageCode: languageCode,
     );
     if (groqResult != null) return groqResult;
 
@@ -850,6 +933,7 @@ class B2BService {
       quantity: quantity,
       deliveryLocation: deliveryLocation,
       description: description,
+      languageCode: languageCode,
     );
   }
 
@@ -875,6 +959,7 @@ class B2BService {
     String? deliveryLocation,
     String? customization,
     String? description,
+    String languageCode = 'en',
   }) async {
     final apiKey = ApiConfig.groqApiKey;
     if (apiKey.isEmpty) return null;
@@ -897,6 +982,17 @@ class B2BService {
       };
     }).toList();
 
+    const langNames = {
+      'en': 'English',
+      'hi': 'Hindi (Devanagari script)',
+      'mr': 'Marathi (Devanagari script)',
+      'gu': 'Gujarati (Gujarati script)',
+      'te': 'Telugu (Telugu script)',
+      'ta': 'Tamil (Tamil script)',
+      'pa': 'Punjabi (Gurmukhi script)',
+    };
+    final targetLang = langNames[languageCode.toLowerCase()] ?? 'English';
+
     final prompt = 'You are Hastkala AI Artisan Matcher. Match the best artisans for this buyer requirement:\n'
         'Title: $title\n'
         'Category: ${category ?? 'Any'}\n'
@@ -908,8 +1004,9 @@ class B2BService {
         'Customization: ${customization ?? 'None'}\n'
         'Description: ${description ?? ''}\n\n'
         'Registered Artisans:\n${jsonEncode(candidates)}\n\n'
+        'IMPORTANT: Write ALL human-readable text values ("suggested_craft", "estimated_production_time", "ai_analysis", "feasibility", "match_reason", and "highlight_tags") in $targetLang. Keep JSON keys in English.\n'
         'Return ONLY valid JSON ranking the top matching artisans (up to 6, highest match_score first, realistic scores 45-98 based on actual craft/material/catalog fit):\n'
-        '{"suggested_craft":"...", "estimated_production_time":"2-3 weeks", "ai_analysis":"2 sentence summary of why these artisans fit", "matches":[{"artisan_id":"id","match_score":94,"feasibility":"Very High","match_reason":"specific 1-2 sentence reason referencing their craft/catalog","highlight_tags":["Tag1","Tag2"]}]}';
+        '{"suggested_craft":"...", "estimated_production_time":"...", "ai_analysis":"2 sentence summary of why these artisans fit", "matches":[{"artisan_id":"id","match_score":94,"feasibility":"...","match_reason":"specific 1-2 sentence reason referencing their craft/catalog","highlight_tags":["Tag1","Tag2"]}]}';
 
     const models = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
     for (final model in models) {
@@ -995,6 +1092,7 @@ class B2BService {
     int? quantity,
     String? deliveryLocation,
     String? description,
+    String languageCode = 'en',
   }) async {
     var artisans = await _gatherArtisanPool();
     if (artisans.isEmpty) {
@@ -1222,7 +1320,13 @@ class B2BService {
       final a = item['artisan'] as ArtisanProfile;
       final reasons = item['reasons'] as List<String>;
       final tags = item['tags'] as List<String>;
-      final feasibility = targetScore >= 85 ? 'Very High' : (targetScore >= 70 ? 'High' : 'Moderate');
+      final isHindi = languageCode == 'hi';
+      final feasibility = isHindi
+          ? (targetScore >= 85 ? 'बहुत उच्च' : (targetScore >= 70 ? 'उच्च' : 'मध्यम'))
+          : (targetScore >= 85 ? 'Very High' : (targetScore >= 70 ? 'High' : 'Moderate'));
+      final reasonText = isHindi
+          ? '${a.craftSpecialization} में अनुभवी कारीगर (${a.yearsOfExperience} वर्ष का अनुभव, स्थान: ${a.location})।'
+          : reasons.join(' ');
 
       matches.add(
         B2BMatchedArtisan(
@@ -1237,19 +1341,24 @@ class B2BService {
           totalReviews: a.totalReviews,
           isVerified: a.isVerified,
           matchScore: targetScore,
-          matchReason: reasons.join(' '),
+          matchReason: reasonText,
           feasibility: feasibility,
           highlightTags: tags.take(3).toList(),
         ),
       );
     }
 
+    final isHindi = languageCode == 'hi';
     return B2BMatchResult(
       success: true,
-      requirementSummary: "Requirement for '$title' (${quantity != null && quantity > 0 ? '$quantity pcs' : 'flexible units'})",
-      aiAnalysis: "HastKala AI analyzed your requirement for '$title'. Evaluated and ranked ${matches.length} registered Indian artisans on craft compatibility, workshop capacity, and geographic proximity.",
-      suggestedCraft: category ?? craftType ?? 'Handcrafted Art',
-      estimatedProductionTime: '2-4 weeks',
+      requirementSummary: isHindi
+          ? "'$title' के लिए आवश्यकता (${quantity != null && quantity > 0 ? '$quantity पीस' : 'लचीली मात्रा'})"
+          : "Requirement for '$title' (${quantity != null && quantity > 0 ? '$quantity pcs' : 'flexible units'})",
+      aiAnalysis: isHindi
+          ? "HastKala AI ने '$title' के लिए आपकी आवश्यकता का विश्लेषण किया। शिल्प विशेषज्ञता, कार्यशाला क्षमता और स्थान के आधार पर ${matches.length} पंजीकृत भारतीय कारीगरों का मूल्यांकन किया गया।"
+          : "HastKala AI analyzed your requirement for '$title'. Evaluated and ranked ${matches.length} registered Indian artisans on craft compatibility, workshop capacity, and geographic proximity.",
+      suggestedCraft: category ?? craftType ?? (isHindi ? 'हस्तशिल्प कला' : 'Handcrafted Art'),
+      estimatedProductionTime: isHindi ? '2-4 सप्ताह' : '2-4 weeks',
       matches: matches,
       totalMatches: matches.length,
       modelUsed: 'HastKala AI Engine',

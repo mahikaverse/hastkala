@@ -1,4 +1,10 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -42,13 +48,14 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
 
   bool _showBefore = false;
   bool _busy = false;
+  bool _capturingFinal = false;
   String? _errorMsg;
   int _renderTick = 0;
 
   // Main & Lifestyle & Detail controls
   String? _bgMode;
   Map<String, double>? _cropBox;
-  int _rotation = 0;
+  double _rotationDeg = 0.0;
   double _brightness = 1.0;
   double _contrast = 1.0;
   double _sharpness = 1.0;
@@ -56,6 +63,15 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
   double _offsetX = 0.0;
   double _offsetY = 0.0;
   final _instrCtrl = TextEditingController();
+  final GlobalKey _canvasBoundaryKey = GlobalKey();
+
+  // Undo / Redo snapshot stack for local live edits
+  final List<_EditorSnapshot> _undoStack = [];
+  final List<_EditorSnapshot> _redoStack = [];
+
+  // Gesture base values for smooth 1-finger drag + 2-finger pinch & rotate
+  double _gestureBaseCoverage = 0.85;
+  double _gestureBaseRotationDeg = 0.0;
 
   // Free-hand drag & place studio background state
   ProductBackground? _selectedStudioBg;
@@ -69,18 +85,28 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
   late final TextEditingController _widCtrl;
   late final TextEditingController _heiCtrl;
   late final DimensionStyleState _dimStyle;
+  double? _cutoutAspectRatio;
+  String? _resolvedAspectUrl;
 
   // Free Gifts / What's Included state
   final List<WorkflowIncludedItem> _includedItems = [];
-  String _includedLayout = 'main_with_accessories';
+  final List<GiftDetailBlock> _giftDetailBlocks = [];
+  String _collageHeading = "WHAT'S INCLUDED";
+  double _collageSpacing = 12.0;
+  String _includedLayout = 'all_arranged';
   int _selectedAccessoryIdx = 0;
   String _includedBgHex = '#FFFFFF';
+  double _giftGestureBaseScale = 1.0;
+  double _giftGestureBaseRot = 0.0;
 
   @override
   void initState() {
     super.initState();
     _slot = widget.slot;
     _facts = Map<String, dynamic>.from(widget.verifiedFacts);
+    if (_slot.role == 'main_image') {
+      _bgMode = 'pure_white';
+    }
 
     _lenCtrl = TextEditingController(text: _facts['length_cm']?.toString() ?? '');
     _widCtrl = TextEditingController(text: _facts['width_cm']?.toString() ?? '');
@@ -91,8 +117,138 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
       height: _heiCtrl.text,
       unit: _facts['dimension_unit']?.toString() ?? 'cm',
     );
+    final savedDimStyle = _slot.editParams['dimension_style'];
+    if (savedDimStyle is Map) {
+      _restoreDimStyle(Map<String, dynamic>.from(savedDimStyle));
+    }
+    if (_slot.role == 'package_contents') {
+      _restoreGiftCollageState();
+    }
+    if ((_slot.role == 'dimensions' || _slot.role == 'main_image') &&
+        (_slot.cutoutUrl == null || _slot.cutoutUrl!.isEmpty) &&
+        (_slot.originalUrl != null && _slot.originalUrl!.isNotEmpty)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ensureCleanCutout();
+      });
+    }
 
     _speakSectionGuidance();
+  }
+
+  Color _parseColorHex(String? hex, Color fallback) {
+    if (hex == null || hex.isEmpty) return fallback;
+    final clean = hex.replaceFirst('#', '').trim();
+    if (clean.length == 6) {
+      final val = int.tryParse('FF$clean', radix: 16);
+      if (val != null) return Color(val);
+    }
+    return fallback;
+  }
+
+  void _restoreDimStyle(Map<String, dynamic> st) {
+    _dimStyle.arrowPosition = st['arrow_position']?.toString() ?? _dimStyle.arrowPosition;
+    _dimStyle.arrowLength = (st['arrow_length'] as num?)?.toDouble() ?? _dimStyle.arrowLength;
+    final rawThick = (st['arrow_thickness'] as num?)?.toDouble();
+    if (rawThick != null) _dimStyle.arrowThickness = (rawThick / 1.4).clamp(2.0, 8.0);
+    _dimStyle.arrowColor = _parseColorHex(st['arrow_color']?.toString(), _dimStyle.arrowColor);
+    _dimStyle.labelPosition = st['label_position']?.toString() ?? _dimStyle.labelPosition;
+    final rawFont = (st['font_size'] as num?)?.toDouble();
+    if (rawFont != null) _dimStyle.fontSize = (rawFont / 1.6).clamp(14.0, 38.0);
+    _dimStyle.fontWeight =
+        st['font_weight']?.toString() == 'normal' ? FontWeight.w500 : FontWeight.w700;
+    _dimStyle.fontColor = _parseColorHex(st['font_color']?.toString(), _dimStyle.fontColor);
+    if (st['show_label_bg'] is bool) _dimStyle.showLabelBg = st['show_label_bg'] as bool;
+    _dimStyle.labelBgColor = _parseColorHex(st['label_bg_color']?.toString(), _dimStyle.labelBgColor);
+  }
+
+  void _resolveCutoutAspectRatio(String url) {
+    if (url.isEmpty || _resolvedAspectUrl == url) return;
+    _resolvedAspectUrl = url;
+    final provider = NetworkImage(_cacheBustUrl(url));
+    final stream = provider.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (ImageInfo info, bool _) {
+        final w = info.image.width.toDouble();
+        final h = info.image.height.toDouble();
+        if (w > 0 && h > 0 && mounted) {
+          setState(() => _cutoutAspectRatio = w / h);
+        }
+        stream.removeListener(listener);
+      },
+      onError: (_, _) => stream.removeListener(listener),
+    );
+    stream.addListener(listener);
+  }
+
+  void _restoreGiftCollageState() {
+    final saved = _slot.editParams['gift_collage_state'];
+    if (saved is Map) {
+      final gc = Map<String, dynamic>.from(saved);
+      _collageHeading = gc['heading']?.toString() ?? _collageHeading;
+      _collageSpacing = (gc['spacing'] as num?)?.toDouble() ?? _collageSpacing;
+      _includedBgHex = gc['bg_hex']?.toString() ?? _includedBgHex;
+      final itemsRaw = gc['items'];
+      if (itemsRaw is List) {
+        _includedItems
+          ..clear()
+          ..addAll(itemsRaw.whereType<Map>().map((e) => WorkflowIncludedItem.fromJson(Map<String, dynamic>.from(e))));
+      }
+      final blocksRaw = gc['detail_blocks'];
+      if (blocksRaw is List) {
+        _giftDetailBlocks
+          ..clear()
+          ..addAll(blocksRaw.whereType<Map>().map((e) => GiftDetailBlock.fromJson(Map<String, dynamic>.from(e))));
+      }
+    } else if (_slot.editParams['included_items'] is List) {
+      final raw = _slot.editParams['included_items'] as List;
+      _includedItems
+        ..clear()
+        ..addAll(raw.whereType<Map>().map((e) => WorkflowIncludedItem.fromJson(Map<String, dynamic>.from(e))));
+    }
+    if (_includedItems.isEmpty) {
+      _includedItems.add(WorkflowIncludedItem(id: 'gift_${DateTime.now().millisecondsSinceEpoch}'));
+    }
+    if (_giftDetailBlocks.isEmpty) {
+      _giftDetailBlocks.add(GiftDetailBlock(
+        id: 'blk_${DateTime.now().millisecondsSinceEpoch}',
+        heading: "WHAT'S INCLUDED",
+      ));
+    }
+  }
+
+  Map<String, dynamic> _buildGiftCollagePayload() => {
+        'heading': _collageHeading.trim().isEmpty ? "WHAT'S INCLUDED" : _collageHeading.trim(),
+        'spacing': _collageSpacing,
+        'bg_hex': _includedBgHex,
+        'items': _includedItems.map((e) => e.toBackendJson()).toList(),
+        'detail_blocks': _giftDetailBlocks.map((b) => b.toJson()).toList(),
+      };
+
+  void _setGiftCount(int count) {
+    final target = count.clamp(1, 12);
+    setState(() {
+      while (_includedItems.length < target) {
+        _includedItems.add(WorkflowIncludedItem(
+          id: 'gift_${DateTime.now().microsecondsSinceEpoch}_${_includedItems.length}',
+        ));
+      }
+      while (_includedItems.length > target) {
+        _includedItems.removeLast();
+      }
+      if (_selectedAccessoryIdx >= _includedItems.length) {
+        _selectedAccessoryIdx = (_includedItems.length - 1).clamp(0, 999);
+      }
+    });
+  }
+
+  Future<void> _ensureCleanCutout() async {
+    setState(() => _busy = true);
+    try {
+      await _applyEdits(action: 'process');
+    } catch (_) {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _speakSectionGuidance() {
@@ -160,6 +316,122 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
     _facts['dimension_unit'] = _dimStyle.unit;
   }
 
+  _EditorSnapshot _currentSnapshot() => _EditorSnapshot(
+        bgMode: _bgMode,
+        cropBox: _cropBox == null ? null : Map<String, double>.from(_cropBox!),
+        rotationDeg: _rotationDeg,
+        brightness: _brightness,
+        contrast: _contrast,
+        sharpness: _sharpness,
+        coverage: _coverage,
+        offsetX: _offsetX,
+        offsetY: _offsetY,
+        dragOffset: _dragOffset,
+      );
+
+  void _applySnapshot(_EditorSnapshot snap) {
+    _bgMode = snap.bgMode;
+    _cropBox = snap.cropBox == null ? null : Map<String, double>.from(snap.cropBox!);
+    _rotationDeg = snap.rotationDeg;
+    _brightness = snap.brightness;
+    _contrast = snap.contrast;
+    _sharpness = snap.sharpness;
+    _coverage = snap.coverage;
+    _offsetX = snap.offsetX;
+    _offsetY = snap.offsetY;
+    _dragOffset = snap.dragOffset;
+  }
+
+  void _pushUndoSnapshot() {
+    _undoStack.add(_currentSnapshot());
+    if (_undoStack.length > 40) _undoStack.removeAt(0);
+    _redoStack.clear();
+  }
+
+  void _localUndo() {
+    if (_undoStack.isEmpty) {
+      if (_slot.historyIndex > 0) _applyEdits(action: 'undo');
+      return;
+    }
+    setState(() {
+      _redoStack.add(_currentSnapshot());
+      _applySnapshot(_undoStack.removeLast());
+    });
+  }
+
+  void _localRedo() {
+    if (_redoStack.isEmpty) {
+      if (_slot.historyIndex < _slot.historyLength - 1) _applyEdits(action: 'redo');
+      return;
+    }
+    setState(() {
+      _undoStack.add(_currentSnapshot());
+      _applySnapshot(_redoStack.removeLast());
+    });
+  }
+
+  void _resetMainTransformations() {
+    _pushUndoSnapshot();
+    setState(() {
+      _bgMode = _slot.role == 'main_image' ? 'pure_white' : null;
+      _cropBox = null;
+      _rotationDeg = 0.0;
+      _brightness = 1.0;
+      _contrast = 1.0;
+      _sharpness = 1.0;
+      _coverage = 0.85;
+      _offsetX = 0.0;
+      _offsetY = 0.0;
+      _dragOffset = Offset.zero;
+    });
+  }
+
+  ColorFilter _brightnessContrastFilter(double brightness, double contrast) {
+    final b = (brightness - 1.0) * 128.0;
+    final c = contrast;
+    final t = 128.0 * (1.0 - c) + b;
+    return ColorFilter.matrix(<double>[
+      c, 0, 0, 0, t,
+      0, c, 0, 0, t,
+      0, 0, c, 0, t,
+      0, 0, 0, 1, 0,
+    ]);
+  }
+
+  BoxDecoration _backgroundDecoration(String? mode) {
+    switch (mode) {
+      case 'soft_grey':
+        return const BoxDecoration(color: Color(0xFFF2F3F5));
+      case 'warm_off_white':
+        return const BoxDecoration(color: Color(0xFFFAF7F2));
+      case 'beige':
+        return const BoxDecoration(color: Color(0xFFEDE5D8));
+      case 'light_studio':
+        return const BoxDecoration(color: Color(0xFFF4F6F9));
+      case 'neutral_gradient':
+        return const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFECE9F2), Color(0xFFDCD8E6)],
+          ),
+        );
+      case 'clean_studio':
+        return const BoxDecoration(color: Color(0xFFEBE4DB));
+      case 'pure_white':
+      default:
+        return const BoxDecoration(color: Colors.white);
+    }
+  }
+
+  Future<Uint8List?> _captureLiveCanvasPng() async {
+    final boundary = _canvasBoundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null) return null;
+    final image = await boundary.toImage(pixelRatio: 3.0);
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    return byteData?.buffer.asUint8List();
+  }
+
   Future<void> _applyEdits({String action = 'process'}) async {
     _syncFactsFromControllers();
     setState(() {
@@ -174,7 +446,7 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
         backgroundMode: action == 'process' ? _bgMode : null,
         customInstructions: action == 'process' ? _instrCtrl.text.trim() : null,
         cropBox: action == 'process' ? _cropBox : null,
-        rotationDeg: action == 'process' ? _rotation : null,
+        rotationDeg: action == 'process' ? _rotationDeg.round() : null,
         brightness: action == 'process' ? _brightness : null,
         contrast: action == 'process' ? _contrast : null,
         sharpness: action == 'process' ? _sharpness : null,
@@ -208,12 +480,14 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
           _dragOffset = Offset.zero;
           _dragScale = 1.0;
           _cropBox = null;
-          _rotation = 0;
+          _rotationDeg = 0.0;
           _brightness = 1.0;
           _contrast = 1.0;
           _sharpness = 1.0;
           _offsetX = 0.0;
           _offsetY = 0.0;
+          _undoStack.clear();
+          _redoStack.clear();
         }
       });
     } catch (e) {
@@ -255,11 +529,35 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
   }
 
   Future<void> _confirmAndApprove() async {
+    _syncFactsFromControllers();
     setState(() {
       _busy = true;
       _errorMsg = null;
     });
     try {
+      // Export the exact live-preview composition for Main Image, Dimensions, Free Gifts Collage, and Interactive Lifestyle Studio
+      final shouldCaptureLive = !_showBefore &&
+          ((_interactiveStudioMode && _selectedStudioBg != null) ||
+              ((_slot.role == 'main_image' ||
+                      _slot.role == 'dimensions' ||
+                      _slot.role == 'package_contents') &&
+                  !_interactiveStudioMode));
+      if (shouldCaptureLive) {
+        setState(() => _capturingFinal = true);
+        await WidgetsBinding.instance.endOfFrame;
+        final pngBytes = await _captureLiveCanvasPng();
+        if (mounted) setState(() => _capturingFinal = false);
+        if (pngBytes != null && pngBytes.isNotEmpty) {
+          await _service.saveRenderedSlotImage(
+            projectId: widget.project.id,
+            slotId: _slot.id,
+            pngBytes: pngBytes,
+            verifiedFacts: _facts.isNotEmpty ? _facts : null,
+            dimensionStyle: _slot.role == 'dimensions' ? _dimStyle.toBackendStyle() : null,
+            giftCollageState: _slot.role == 'package_contents' ? _buildGiftCollagePayload() : null,
+          );
+        }
+      }
       await _service.approveSlot(widget.project.id, _slot.id);
       await _voice.speakApproved();
       if (!mounted) return;
@@ -276,12 +574,23 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final bool isDimensions = _slot.role == 'dimensions';
+    final bool isMainLive = _slot.role == 'main_image';
+    // Strict layer separation:
+    // - Dimensions ALWAYS uses the clean background-removed cutoutUrl (NEVER processedUrl, which contains baked arrows/labels).
+    // - Main image live editor uses cutoutUrl (or originalUrl when bgMode == 'original'), NEVER processedUrl.
     final rawUrl = _showBefore
         ? _slot.originalUrl
         : (isDimensions
-            ? (_slot.cutoutUrl ?? _slot.originalUrl)
-            : (_slot.processedUrl ?? _slot.originalUrl));
+            ? _slot.cutoutUrl
+            : (isMainLive
+                ? (_bgMode == 'original'
+                    ? _slot.originalUrl
+                    : (_slot.cutoutUrl ?? _slot.originalUrl))
+                : (_slot.processedUrl ?? _slot.originalUrl)));
     final imgUrl = _service.resolveUrl(rawUrl);
+    if (isDimensions && imgUrl.isNotEmpty) {
+      _resolveCutoutAspectRatio(imgUrl);
+    }
     final cutoutImgUrl = _service.resolveUrl(_slot.cutoutUrl ?? _slot.processedUrl ?? _slot.originalUrl);
     final isHi = _isUiHindi;
 
@@ -329,19 +638,29 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
           const VoiceMuteButton(color: AppColors.cream),
           IconButton(
             tooltip: 'Undo',
-            onPressed: _busy || _slot.historyIndex <= 0 ? null : () => _applyEdits(action: 'undo'),
+            onPressed: _busy || (_undoStack.isEmpty && _slot.historyIndex <= 0)
+                ? null
+                : _localUndo,
             icon: const Icon(Icons.undo_rounded),
           ),
           IconButton(
             tooltip: 'Redo',
-            onPressed: _busy || _slot.historyIndex >= _slot.historyLength - 1
+            onPressed: _busy || (_redoStack.isEmpty && _slot.historyIndex >= _slot.historyLength - 1)
                 ? null
-                : () => _applyEdits(action: 'redo'),
+                : _localRedo,
             icon: const Icon(Icons.redo_rounded),
           ),
           IconButton(
-            tooltip: isHi ? 'असली फोटो वापस लाएं' : 'Restore Original',
-            onPressed: _busy ? null : () => _applyEdits(action: 'restore_original'),
+            tooltip: isHi ? 'रीसेट करें' : 'Reset',
+            onPressed: _busy
+                ? null
+                : () {
+                    if (isMainLive) {
+                      _resetMainTransformations();
+                    } else {
+                      _applyEdits(action: 'restore_original');
+                    }
+                  },
             icon: const Icon(Icons.restart_alt_rounded),
           ),
         ],
@@ -364,48 +683,56 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              CustomPaint(
-                                size: _lastCanvasSize,
-                                painter: ProductBackgroundPainter(background: _selectedStudioBg!),
-                              ),
-                              if (!_selectedStudioBg!.isTransparent && !_selectedStudioBg!.isOriginal)
-                                CustomPaint(
-                                  size: _lastCanvasSize,
-                                  painter: ProductContactShadowPainter(
-                                    intensity: _selectedStudioBg!.shadowIntensity,
-                                    scale: _dragScale,
-                                    offset: _dragOffset,
-                                  ),
-                                ),
-                              GestureDetector(
-                                onScaleUpdate: (details) {
-                                  setState(() {
-                                    _dragOffset += details.focalPointDelta;
-                                    if (details.scale != 1.0) {
-                                      _dragScale = (_dragScale * details.scale).clamp(0.4, 2.5);
-                                    }
-                                    _offsetX = (_dragOffset.dx / _lastCanvasSize.width).clamp(-0.4, 0.4);
-                                    _offsetY = (_dragOffset.dy / _lastCanvasSize.height).clamp(-0.4, 0.4);
-                                    _coverage = (0.85 * _dragScale).clamp(0.45, 1.8);
-                                  });
-                                },
-                                child: Center(
-                                  child: Transform.translate(
-                                    offset: _dragOffset,
-                                    child: Transform.scale(
-                                      scale: _dragScale,
-                                      child: FractionallySizedBox(
-                                        widthFactor: 0.78,
-                                        heightFactor: 0.78,
-                                        child: cutoutImgUrl.isEmpty
-                                            ? const Icon(Icons.image_outlined, size: 64)
-                                            : Image.network(
-                                                _cacheBustUrl(cutoutImgUrl),
-                                                fit: BoxFit.contain,
-                                              ),
+                              RepaintBoundary(
+                                key: _canvasBoundaryKey,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    CustomPaint(
+                                      size: _lastCanvasSize,
+                                      painter: ProductBackgroundPainter(background: _selectedStudioBg!),
+                                    ),
+                                    if (!_selectedStudioBg!.isTransparent && !_selectedStudioBg!.isOriginal)
+                                      CustomPaint(
+                                        size: _lastCanvasSize,
+                                        painter: ProductContactShadowPainter(
+                                          intensity: _selectedStudioBg!.shadowIntensity,
+                                          scale: _dragScale,
+                                          offset: _dragOffset,
+                                        ),
+                                      ),
+                                    GestureDetector(
+                                      onScaleUpdate: (details) {
+                                        setState(() {
+                                          _dragOffset += details.focalPointDelta;
+                                          if (details.scale != 1.0) {
+                                            _dragScale = (_dragScale * details.scale).clamp(0.4, 2.5);
+                                          }
+                                          _offsetX = (_dragOffset.dx / _lastCanvasSize.width).clamp(-0.4, 0.4);
+                                          _offsetY = (_dragOffset.dy / _lastCanvasSize.height).clamp(-0.4, 0.4);
+                                          _coverage = (0.85 * _dragScale).clamp(0.45, 1.8);
+                                        });
+                                      },
+                                      child: Center(
+                                        child: Transform.translate(
+                                          offset: _dragOffset,
+                                          child: Transform.scale(
+                                            scale: _dragScale,
+                                            child: FractionallySizedBox(
+                                              widthFactor: 0.78,
+                                              heightFactor: 0.78,
+                                              child: cutoutImgUrl.isEmpty
+                                                  ? const Icon(Icons.image_outlined, size: 64)
+                                                  : Image.network(
+                                                      _cacheBustUrl(cutoutImgUrl),
+                                                      fit: BoxFit.contain,
+                                                    ),
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
+                                  ],
                                 ),
                               ),
                               Positioned(
@@ -428,50 +755,177 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
                         );
                       },
                     )
+                  else if (isMainLive && !_showBefore)
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final side = math.min(constraints.maxWidth, constraints.maxHeight);
+                        _lastCanvasSize = Size(side, side);
+                        final cropScale = _cropBox == null
+                            ? 1.0
+                            : (1.0 / (_cropBox!['w'] ?? 1.0).clamp(0.4, 1.0));
+                        final effectiveScale = (_coverage / 0.85) * cropScale;
+                        return Center(
+                          child: RepaintBoundary(
+                            key: _canvasBoundaryKey,
+                            child: Container(
+                              width: side,
+                              height: side,
+                              decoration: _backgroundDecoration(_bgMode),
+                              child: ClipRect(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onScaleStart: (_) {
+                                    _pushUndoSnapshot();
+                                    _gestureBaseCoverage = _coverage;
+                                    _gestureBaseRotationDeg = _rotationDeg;
+                                  },
+                                  onScaleUpdate: (details) {
+                                    setState(() {
+                                      final maxDx = side * 0.52;
+                                      final maxDy = side * 0.52;
+                                      _dragOffset = Offset(
+                                        (_dragOffset.dx + details.focalPointDelta.dx).clamp(-maxDx, maxDx),
+                                        (_dragOffset.dy + details.focalPointDelta.dy).clamp(-maxDy, maxDy),
+                                      );
+                                      _offsetX = (_dragOffset.dx / side).clamp(-0.5, 0.5);
+                                      _offsetY = (_dragOffset.dy / side).clamp(-0.5, 0.5);
+                                      if (details.scale != 1.0) {
+                                        _coverage = (_gestureBaseCoverage * details.scale).clamp(0.35, 1.80);
+                                      }
+                                      if (details.rotation != 0.0) {
+                                        final deg = _gestureBaseRotationDeg + (details.rotation * 180 / math.pi);
+                                        _rotationDeg = deg.clamp(-180.0, 180.0);
+                                      }
+                                    });
+                                  },
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Center(
+                                        child: Transform.translate(
+                                          offset: _dragOffset,
+                                          child: Transform.rotate(
+                                            angle: _rotationDeg * math.pi / 180.0,
+                                            alignment: Alignment.center,
+                                            child: Transform.scale(
+                                              scale: effectiveScale,
+                                              alignment: Alignment.center,
+                                              child: ColorFiltered(
+                                                colorFilter: _brightnessContrastFilter(_brightness, _contrast),
+                                                child: Padding(
+                                                  padding: const EdgeInsets.all(18),
+                                                  child: imgUrl.isEmpty
+                                                      ? const Icon(Icons.image_outlined, size: 64)
+                                                      : Image.network(
+                                                          _cacheBustUrl(imgUrl),
+                                                          key: ValueKey('main_live_${imgUrl}_$_renderTick'),
+                                                          fit: BoxFit.contain,
+                                                          loadingBuilder: (_, child, progress) {
+                                                            if (progress == null) return child;
+                                                            return const Center(
+                                                              child: CircularProgressIndicator(color: AppColors.brown),
+                                                            );
+                                                          },
+                                                          errorBuilder: (_, err, __) => const Icon(
+                                                            Icons.broken_image_outlined,
+                                                            size: 48,
+                                                            color: Colors.redAccent,
+                                                          ),
+                                                        ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        bottom: 8,
+                                        right: 10,
+                                        child: IgnorePointer(
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: Colors.black.withValues(alpha: 0.58),
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              '${_rotationDeg.round()}° · ${(_coverage * 100).round()}%',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    )
+                  else if (_slot.role == 'package_contents' && !_showBefore)
+                    _buildGiftCollagePreview(isHi)
                   else
                     Center(
                       child: InteractiveViewer(
                         minScale: 0.8,
                         maxScale: 4.5,
-                        child: AspectRatio(
-                          aspectRatio: 1,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Padding(
-                                padding: EdgeInsets.all(isDimensions ? 38 : 14),
-                                child: imgUrl.isEmpty
-                                    ? const Icon(Icons.image_outlined, size: 64)
-                                    : Image.network(
-                                        _cacheBustUrl(imgUrl),
-                                        key: ValueKey('${imgUrl}_$_renderTick'),
-                                        fit: BoxFit.contain,
-                                        loadingBuilder: (_, child, progress) {
-                                          if (progress == null) return child;
-                                          return const Center(
-                                            child: CircularProgressIndicator(color: AppColors.brown),
-                                          );
-                                        },
-                                        errorBuilder: (_, err, __) => Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(Icons.broken_image_outlined, size: 48, color: Colors.redAccent),
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              isHi ? 'फोटो लोड नहीं हुई' : 'Could not load image preview',
-                                              style: const TextStyle(fontSize: 12, color: Colors.redAccent),
+                        child: RepaintBoundary(
+                          key: isDimensions && !_showBefore ? _canvasBoundaryKey : null,
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: Container(
+                              color: Colors.white,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Padding(
+                                    padding: isDimensions
+                                        ? const EdgeInsets.fromLTRB(34, 56, 88, 56)
+                                        : const EdgeInsets.all(14),
+                                    child: imgUrl.isEmpty
+                                        ? const Icon(Icons.image_outlined, size: 64)
+                                        : Image.network(
+                                            _cacheBustUrl(imgUrl),
+                                            key: ValueKey('${imgUrl}_$_renderTick'),
+                                            fit: BoxFit.contain,
+                                            loadingBuilder: (_, child, progress) {
+                                              if (progress == null) return child;
+                                              return const Center(
+                                                child: CircularProgressIndicator(color: AppColors.brown),
+                                              );
+                                            },
+                                            errorBuilder: (_, err, __) => Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(Icons.broken_image_outlined, size: 48, color: Colors.redAccent),
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  isHi ? 'फोटो लोड नहीं हुई' : 'Could not load image preview',
+                                                  style: const TextStyle(fontSize: 12, color: Colors.redAccent),
+                                                ),
+                                              ],
                                             ),
-                                          ],
+                                          ),
+                                  ),
+                                  if (isDimensions && !_showBefore)
+                                    IgnorePointer(
+                                      child: CustomPaint(
+                                        painter: DimensionsOverlayPainter(
+                                          state: _dimStyle,
+                                          productAspectRatio: _cutoutAspectRatio,
+                                          productInsets: const EdgeInsets.fromLTRB(34, 56, 88, 56),
                                         ),
                                       ),
+                                    ),
+                                ],
                               ),
-                              if (isDimensions && !_showBefore)
-                                IgnorePointer(
-                                  child: CustomPaint(
-                                    painter: DimensionsOverlayPainter(state: _dimStyle),
-                                  ),
-                                ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -609,6 +1063,141 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
     );
   }
 
+  Widget _buildGiftCollagePreview(bool isHi) {
+    final bgColor = _parseColorHex(_includedBgHex, Colors.white);
+    final heading = _collageHeading.trim().isEmpty ? "WHAT'S INCLUDED" : _collageHeading.trim().toUpperCase();
+    final cols = _includedItems.length <= 1
+        ? 1
+        : (_includedItems.length <= 4 ? 2 : 3);
+    final rows = (_includedItems.length / cols).ceil().clamp(1, 6);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final side = math.min(constraints.maxWidth, constraints.maxHeight);
+        return Center(
+          child: RepaintBoundary(
+            key: _canvasBoundaryKey,
+            child: Container(
+              width: side,
+              height: side,
+              color: bgColor,
+              padding: EdgeInsets.all(_collageSpacing.clamp(6.0, 24.0)),
+              child: Column(
+                children: [
+                  Text(
+                    heading,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2,
+                      color: Color(0xFF1A1A1A),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(height: 1.5, width: side * 0.45, color: const Color(0xFFE0E0E0)),
+                  SizedBox(height: _collageSpacing * 0.6),
+                  Expanded(
+                    child: GridView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: cols,
+                        crossAxisSpacing: _collageSpacing,
+                        mainAxisSpacing: _collageSpacing,
+                        childAspectRatio: (side / cols) / ((side - 54) / rows),
+                      ),
+                      itemCount: _includedItems.length,
+                      itemBuilder: (context, idx) {
+                        final item = _includedItems[idx];
+                        final isSel = idx == _selectedAccessoryIdx;
+                        final resolved = _service.resolveUrl(item.remoteUrl);
+                        return GestureDetector(
+                          onTap: () => setState(() => _selectedAccessoryIdx = idx),
+                          onScaleStart: (_) {
+                            setState(() => _selectedAccessoryIdx = idx);
+                            _giftGestureBaseScale = item.scale;
+                            _giftGestureBaseRot = item.rotationDeg;
+                          },
+                          onScaleUpdate: (details) {
+                            setState(() {
+                              item.offsetX = (item.offsetX + details.focalPointDelta.dx / side).clamp(-0.4, 0.4);
+                              item.offsetY = (item.offsetY + details.focalPointDelta.dy / side).clamp(-0.4, 0.4);
+                              if (details.scale != 1.0) {
+                                item.scale = (_giftGestureBaseScale * details.scale).clamp(0.4, 2.0);
+                              }
+                              if (details.rotation != 0.0) {
+                                item.rotationDeg =
+                                    (_giftGestureBaseRot + details.rotation * 180 / math.pi).clamp(-180.0, 180.0);
+                              }
+                            });
+                          },
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: (isSel && !_capturingFinal)
+                                  ? Border.all(color: AppColors.brown.withValues(alpha: 0.45), width: 1.2)
+                                  : null,
+                            ),
+                            child: Center(
+                              child: Transform.translate(
+                                offset: Offset(item.offsetX * side, item.offsetY * side),
+                                child: Transform.rotate(
+                                  angle: item.rotationDeg * math.pi / 180.0,
+                                  child: Transform.scale(
+                                    scale: item.scale,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        boxShadow: [
+                                          if (resolved.isNotEmpty || item.localPath != null)
+                                            BoxShadow(
+                                              color: Colors.black.withValues(alpha: 0.08),
+                                              blurRadius: 10,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                        ],
+                                      ),
+                                      child: item.isUploading
+                                          ? const CircularProgressIndicator(strokeWidth: 2)
+                                          : resolved.isNotEmpty
+                                              ? Image.network(resolved, fit: BoxFit.contain)
+                                              : item.localPath != null
+                                                  ? Image.file(File(item.localPath!), fit: BoxFit.contain)
+                                                  : Column(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        const Icon(Icons.card_giftcard_rounded,
+                                                            size: 28, color: Color(0xFF9CA3AF)),
+                                                        const SizedBox(height: 2),
+                                                        Text(
+                                                          'Gift ${idx + 1}',
+                                                          style: const TextStyle(
+                                                            fontSize: 10.5,
+                                                            color: Color(0xFF6B7280),
+                                                            fontWeight: FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   String _cacheBustUrl(String url) {
     final sep = url.contains('?') ? '&' : '?';
     return '$url${sep}v=${_slot.historyIndex}_${_slot.historyLength}_$_renderTick';
@@ -621,22 +1210,20 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
       case 'package_contents':
         return FreeGiftsEditorPanel(
           items: _includedItems,
+          detailBlocks: _giftDetailBlocks,
+          collageHeading: _collageHeading,
+          collageSpacing: _collageSpacing,
           layout: _includedLayout,
           selectedIndex: _selectedAccessoryIdx,
           bgHex: _includedBgHex,
           isHi: isHi,
           busy: _busy,
+          onGiftCountChanged: _setGiftCount,
+          onHeadingChanged: (v) => setState(() => _collageHeading = v),
+          onSpacingChanged: (v) => setState(() => _collageSpacing = v),
           onLayoutChanged: (v) => setState(() => _includedLayout = v),
           onSelectedIndexChanged: (i) => setState(() => _selectedAccessoryIdx = i),
           onBgHexChanged: (c) => setState(() => _includedBgHex = c),
-          onAddItem: () {
-            setState(() {
-              _includedItems.add(WorkflowIncludedItem(
-                id: 'it_${DateTime.now().millisecondsSinceEpoch}',
-              ));
-              _selectedAccessoryIdx = _includedItems.length - 1;
-            });
-          },
           onPickImage: _pickAccessoryPhoto,
           onRemoveItem: (i) => setState(() {
             _includedItems.removeAt(i);
@@ -644,9 +1231,13 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
               _selectedAccessoryIdx = (_includedItems.length - 1).clamp(0, 999);
             }
           }),
-          onReorder: (oldIdx, newIdx) => setState(() {
-            final moved = _includedItems.removeAt(oldIdx);
-            _includedItems.insert(newIdx, moved);
+          onAddDetailBlock: () => setState(() {
+            _giftDetailBlocks.add(GiftDetailBlock(
+              id: 'blk_${DateTime.now().microsecondsSinceEpoch}',
+            ));
+          }),
+          onRemoveDetailBlock: (idx) => setState(() {
+            if (_giftDetailBlocks.length > 1) _giftDetailBlocks.removeAt(idx);
           }),
           onChanged: () => setState(() {}),
           onGenerateInfographic: () => _applyEdits(action: 'process'),
@@ -722,36 +1313,134 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        Text(
-          isHi ? 'पोजीशन और क्रॉप' : 'Position, Crop & Rotate',
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.charcoal),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                isHi ? 'पोजीशन, क्रॉप और घुमाव' : 'Position, Crop & Rotation',
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.charcoal),
+              ),
+            ),
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                foregroundColor: AppColors.brown,
+              ),
+              onPressed: _resetMainTransformations,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: Text(isHi ? 'रीसेट' : 'Reset', style: const TextStyle(fontSize: 12)),
+            ),
+          ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Wrap(
           spacing: 8,
           runSpacing: 6,
           children: [
-            _cropChip(isHi ? 'पूरा' : 'Full', null),
-            _cropChip('Center 85%', {'x': 0.075, 'y': 0.075, 'w': 0.85, 'h': 0.85}),
-            _cropChip('Center 70%', {'x': 0.15, 'y': 0.15, 'w': 0.70, 'h': 0.70}),
-            ActionChip(
-              avatar: const Icon(Icons.rotate_right_rounded, size: 17),
-              label: Text('${isHi ? 'घुमाएं' : 'Rotate'} $_rotation°'),
-              onPressed: _busy
+            _cropChip(isHi ? 'पूरा' : 'Full', null, liveOnly: true),
+            _cropChip('Center 85%', {'x': 0.075, 'y': 0.075, 'w': 0.85, 'h': 0.85}, liveOnly: true),
+            _cropChip('Center 70%', {'x': 0.15, 'y': 0.15, 'w': 0.70, 'h': 0.70}, liveOnly: true),
+          ],
+        ),
+        const SizedBox(height: 10),
+        // Precise rotation controls (-1° / +1°, fine slider -180°..180°, angle badge, reset)
+        Row(
+          children: [
+            Text(
+              isHi ? 'रोटेशन:' : 'Rotation:',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.brown.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '${_rotationDeg.round()}°',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.brown),
+              ),
+            ),
+            const Spacer(),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(44, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: () {
+                _pushUndoSnapshot();
+                setState(() => _rotationDeg = (_rotationDeg - 1.0).clamp(-180.0, 180.0));
+              },
+              child: const Text('-1°', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(width: 6),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(44, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: () {
+                _pushUndoSnapshot();
+                setState(() => _rotationDeg = (_rotationDeg + 1.0).clamp(-180.0, 180.0));
+              },
+              child: const Text('+1°', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(width: 6),
+            TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(36, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: _rotationDeg == 0
                   ? null
                   : () {
-                      setState(() => _rotation = (_rotation + 90) % 360);
-                      _applyEdits(action: 'process');
+                      _pushUndoSnapshot();
+                      setState(() => _rotationDeg = 0.0);
                     },
+              child: const Text('0°', style: TextStyle(fontSize: 12)),
             ),
           ],
         ),
-        _slider(isHi ? 'प्रोडक्ट साइज़' : 'Product Scale', _coverage, 0.55, 0.94,
-            (v) => setState(() => _coverage = v)),
-        _slider(isHi ? 'रोशनी (Brightness)' : 'Lighting', _brightness, 0.8, 1.3,
-            (v) => setState(() => _brightness = v)),
-        _slider(isHi ? 'कंट्रास्ट (Contrast)' : 'Contrast', _contrast, 0.8, 1.3,
-            (v) => setState(() => _contrast = v)),
+        Slider(
+          value: _rotationDeg.clamp(-180.0, 180.0),
+          min: -180.0,
+          max: 180.0,
+          divisions: 360,
+          activeColor: AppColors.brown,
+          onChangeStart: (_) => _pushUndoSnapshot(),
+          onChanged: (v) => setState(() => _rotationDeg = v),
+        ),
+        _slider(
+          isHi ? 'प्रोडक्ट साइज़' : 'Product Size',
+          _coverage,
+          0.35,
+          1.80,
+          (v) => setState(() => _coverage = v),
+          applyOnEnd: false,
+          onChangeStart: (_) => _pushUndoSnapshot(),
+        ),
+        _slider(
+          isHi ? 'रोशनी (Brightness)' : 'Brightness',
+          _brightness,
+          0.5,
+          1.5,
+          (v) => setState(() => _brightness = v),
+          applyOnEnd: false,
+          onChangeStart: (_) => _pushUndoSnapshot(),
+        ),
+        _slider(
+          isHi ? 'कंट्रास्ट (Contrast)' : 'Contrast',
+          _contrast,
+          0.5,
+          1.6,
+          (v) => setState(() => _contrast = v),
+          applyOnEnd: false,
+          onChangeStart: (_) => _pushUndoSnapshot(),
+        ),
       ],
     );
   }
@@ -1124,8 +1813,13 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
       onSelected: _busy
           ? null
           : (_) {
-              setState(() => _bgMode = mode);
-              _applyEdits(action: 'process');
+              if (_slot.role == 'main_image') {
+                _pushUndoSnapshot();
+                setState(() => _bgMode = mode);
+              } else {
+                setState(() => _bgMode = mode);
+                _applyEdits(action: 'process');
+              }
             },
     );
   }
@@ -1136,8 +1830,13 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
       onTap: _busy
           ? null
           : () {
-              setState(() => _bgMode = mode);
-              _applyEdits(action: 'process');
+              if (_slot.role == 'main_image') {
+                _pushUndoSnapshot();
+                setState(() => _bgMode = mode);
+              } else {
+                setState(() => _bgMode = mode);
+                _applyEdits(action: 'process');
+              }
             },
       child: Column(
         children: [
@@ -1173,7 +1872,7 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
     );
   }
 
-  Widget _cropChip(String label, Map<String, double>? box) {
+  Widget _cropChip(String label, Map<String, double>? box, {bool liveOnly = false}) {
     final sel = (_cropBox == null && box == null) ||
         (_cropBox != null && box != null && _cropBox!['w'] == box['w']);
     return ChoiceChip(
@@ -1185,8 +1884,13 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
       onSelected: _busy
           ? null
           : (_) {
-              setState(() => _cropBox = box);
-              _applyEdits(action: 'process');
+              if (liveOnly) {
+                _pushUndoSnapshot();
+                setState(() => _cropBox = box);
+              } else {
+                setState(() => _cropBox = box);
+                _applyEdits(action: 'process');
+              }
             },
     );
   }
@@ -1237,6 +1941,7 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
     double max,
     ValueChanged<double> onChanged, {
     bool applyOnEnd = true,
+    ValueChanged<double>? onChangeStart,
   }) {
     return Row(
       children: [
@@ -1247,6 +1952,7 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
             min: min,
             max: max,
             activeColor: AppColors.brown,
+            onChangeStart: onChangeStart,
             onChanged: onChanged,
             onChangeEnd: applyOnEnd ? (_) => _applyEdits(action: 'process') : null,
           ),
@@ -1254,4 +1960,30 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
       ],
     );
   }
+}
+
+class _EditorSnapshot {
+  final String? bgMode;
+  final Map<String, double>? cropBox;
+  final double rotationDeg;
+  final double brightness;
+  final double contrast;
+  final double sharpness;
+  final double coverage;
+  final double offsetX;
+  final double offsetY;
+  final Offset dragOffset;
+
+  const _EditorSnapshot({
+    required this.bgMode,
+    required this.cropBox,
+    required this.rotationDeg,
+    required this.brightness,
+    required this.contrast,
+    required this.sharpness,
+    required this.coverage,
+    required this.offsetX,
+    required this.offsetY,
+    required this.dragOffset,
+  });
 }

@@ -16,6 +16,7 @@ import '../../../core/models/product_background.dart';
 import '../../../core/services/api_config.dart';
 import '../../../core/services/image_composition_service.dart';
 import '../../../core/services/tts_service.dart';
+import '../../../core/widgets/adaptive_product_image.dart';
 import '../../../core/widgets/voice_mute_button.dart';
 
 class AIImageStudioScreen extends StatefulWidget {
@@ -571,18 +572,10 @@ class _AIImageStudioScreenState extends State<AIImageStudioScreen>
       );
     }
     if (_activeImagePath != null) {
-      final path = _activeImagePath!;
-      if (path.startsWith('data:')) {
-        return Image.memory(
-          base64Decode(path.split(',').last),
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _buildPlaceholder(),
-        );
-      }
-      return Image.file(
-        File(path),
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildPlaceholder(),
+      return AdaptiveProductImage(
+        imageUrl: _activeImagePath!,
+        fit: BoxFit.contain,
+        placeholder: _buildPlaceholder(),
       );
     }
     return _buildPlaceholder();

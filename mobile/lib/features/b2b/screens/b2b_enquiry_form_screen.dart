@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/theme/app_colors.dart';
-import '../../../core/helpers/craft_image_helper.dart';
+import '../widgets/b2b_product_image.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/marketplace_product.dart';
 import '../models/b2b_models.dart';
@@ -108,42 +108,23 @@ class _B2BEnquiryFormScreenState extends State<B2BEnquiryFormScreen> {
                 ),
                 child: Row(
                   children: [
-                    if (widget.product?.imageUrls.isNotEmpty == true)
+                    if (widget.product != null)
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          widget.product!.imageUrls.first,
+                        child: B2BProductImage(
+                          productId: widget.product!.id,
+                          imageUrl: B2BProductImage.getPrimaryImage(widget.product!),
                           width: 50,
                           height: 50,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.asset(
-                              CraftImageHelper.getImageForProduct(
-                                productId: widget.product!.id,
-                                craftType: widget.product!.craftType,
-                                category: widget.product!.category,
-                                name: widget.product!.name,
-                              ),
-                              width: 50,
-                              height: 50,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
+                          placeholderIconSize: 22,
                         ),
                       )
                     else
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: Image.asset(
-                          widget.product != null
-                              ? CraftImageHelper.getImageForProduct(
-                                  productId: widget.product!.id,
-                                  craftType: widget.product!.craftType,
-                                  category: widget.product!.category,
-                                  name: widget.product!.name,
-                                )
-                              : 'assets/default-bg.png',
+                          'assets/default-bg.png',
                           width: 50,
                           height: 50,
                           fit: BoxFit.cover,

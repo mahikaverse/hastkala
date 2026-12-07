@@ -33,9 +33,18 @@ class ProductStudioService {
 
   String resolveUrl(String? path) {
     if (path == null || path.isEmpty) return '';
-    if (path.startsWith('http://') || path.startsWith('https://')) return path;
+    final trimmed = path.trim();
+    if (trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:image') ||
+        trimmed.startsWith('assets/')) {
+      return trimmed;
+    }
+    try {
+      if (File(trimmed).existsSync()) return trimmed;
+    } catch (_) {}
     final base = ApiConfig.baseUrl;
-    return path.startsWith('/') ? '$base$path' : '$base/$path';
+    return trimmed.startsWith('/') ? '$base$trimmed' : '$base/$trimmed';
   }
 
   Future<StudioProject> uploadImages({

@@ -11,7 +11,7 @@ import '../../../core/models/models.dart';
 import '../../../core/models/product_model.dart';
 import '../../../core/services/data_service.dart';
 import '../../../core/widgets/adaptive_product_image.dart';
-import '../../../core/widgets/full_screen_image_viewer.dart';
+import '../../../core/widgets/product_image_gallery.dart';
 import '../../b2b/screens/b2b_artisan_profile_screen.dart';
 import '../../b2b/services/b2b_service.dart';
 
@@ -20,16 +20,129 @@ class ProductDetailsScreen extends StatefulWidget {
     super.key,
     required this.product,
     this.marketplaceProduct,
+    this.products,
+    this.marketplaceProducts,
+    this.initialIndex = 0,
   });
 
   final Product product;
   final MarketplaceProduct? marketplaceProduct;
+  final List<Product>? products;
+  final List<MarketplaceProduct>? marketplaceProducts;
+  final int initialIndex;
 
   @override
   State<ProductDetailsScreen> createState() => _ProductDetailsScreenState();
 }
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
+  late final List<({Product product, MarketplaceProduct? mp})> _entries;
+  late PageController _productPageController;
+  late int _currentProductIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _entries = _buildEntries();
+    _currentProductIndex = widget.initialIndex.clamp(0, _entries.isEmpty ? 0 : _entries.length - 1);
+    _productPageController = PageController(initialPage: _currentProductIndex);
+  }
+
+  List<({Product product, MarketplaceProduct? mp})> _buildEntries() {
+    if (widget.marketplaceProducts != null && widget.marketplaceProducts!.isNotEmpty) {
+      return widget.marketplaceProducts!
+          .map((mp) => (product: Product.fromMarketplaceProduct(mp), mp: mp))
+          .toList();
+    }
+    if (widget.products != null && widget.products!.isNotEmpty) {
+      return widget.products!
+          .map((p) => (product: p, mp: p.id == widget.product.id ? widget.marketplaceProduct : null))
+          .toList();
+    }
+    final published = DataService().publishedProducts;
+    if (published.isNotEmpty) {
+      final list = published
+          .map((mp) => (product: Product.fromMarketplaceProduct(mp), mp: mp as MarketplaceProduct?))
+          .toList();
+      final idx = list.indexWhere((e) =>
+          (widget.marketplaceProduct != null && e.mp?.id == widget.marketplaceProduct!.id) ||
+          e.product.id == widget.product.id);
+      if (idx != -1) {
+        return list;
+      }
+      return [(product: widget.product, mp: widget.marketplaceProduct), ...list];
+    }
+    return [(product: widget.product, mp: widget.marketplaceProduct)];
+  }
+
+  @override
+  void dispose() {
+    _productPageController.dispose();
+    super.dispose();
+  }
+
+  void _goToProduct(int index) {
+    if (index < 0 || index >= _entries.length) return;
+    _productPageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_entries.length <= 1) {
+      final entry = _entries.first;
+      return _SingleProductDetailsView(
+        product: entry.product,
+        marketplaceProduct: entry.mp,
+      );
+    }
+
+    return PageView.builder(
+      controller: _productPageController,
+      itemCount: _entries.length,
+      onPageChanged: (index) => setState(() => _currentProductIndex = index),
+      itemBuilder: (context, index) {
+        final entry = _entries[index];
+        return _SingleProductDetailsView(
+          key: ValueKey('product_detail_page_${entry.mp?.id ?? entry.product.id}_$index'),
+          product: entry.product,
+          marketplaceProduct: entry.mp,
+          currentProductIndex: index,
+          totalProducts: _entries.length,
+          onPreviousProduct: index > 0 ? () => _goToProduct(index - 1) : null,
+          onNextProduct: index < _entries.length - 1 ? () => _goToProduct(index + 1) : null,
+        );
+      },
+    );
+  }
+}
+
+class _SingleProductDetailsView extends StatefulWidget {
+  const _SingleProductDetailsView({
+    super.key,
+    required this.product,
+    this.marketplaceProduct,
+    this.currentProductIndex = 0,
+    this.totalProducts = 1,
+    this.onPreviousProduct,
+    this.onNextProduct,
+  });
+
+  final Product product;
+  final MarketplaceProduct? marketplaceProduct;
+  final int currentProductIndex;
+  final int totalProducts;
+  final VoidCallback? onPreviousProduct;
+  final VoidCallback? onNextProduct;
+
+  @override
+  State<_SingleProductDetailsView> createState() => _SingleProductDetailsViewState();
+}
+
+class _SingleProductDetailsViewState extends State<_SingleProductDetailsView> {
   int _selectedImageIndex = 0;
   bool _isWished = false;
   bool _descriptionExpanded = false;
@@ -43,7 +156,24 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    _galleryImages = [widget.product.imageUrl];
+    final raw = <String>[];
+    if (widget.marketplaceProduct != null) {
+      raw.addAll(widget.marketplaceProduct!.imageUrls);
+    } else {
+      for (final mp in DataService().products) {
+        if (mp.id.hashCode.abs() == widget.product.id) {
+          raw.addAll(mp.imageUrls);
+          break;
+        }
+      }
+    }
+    if (widget.product.imageUrl.trim().isNotEmpty) {
+      raw.add(widget.product.imageUrl);
+    }
+    final normalized = ProductImageGallery.normalizeImages(raw);
+    _galleryImages = normalized.isNotEmpty
+        ? normalized
+        : (widget.product.imageUrl.trim().isNotEmpty ? [widget.product.imageUrl.trim()] : []);
   }
 
   @override
@@ -78,9 +208,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(child: _buildHeroImage()),
+                SliverToBoxAdapter(child: _buildEcommerceBuyBox()),
                 if (_galleryImages.length > 1)
                   SliverToBoxAdapter(child: _buildImageGallery()),
-                SliverToBoxAdapter(child: _buildEcommerceBuyBox()),
                 SliverToBoxAdapter(child: _buildDeliveryInfo()),
                 SliverToBoxAdapter(child: _buildProductHighlights()),
                 SliverToBoxAdapter(child: _buildCraftDetails()),
@@ -104,36 +234,62 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   // ─── 1. TOP IMAGE EXPERIENCE ───────────────────────────────────────────────
 
   Widget _buildHeroImage() {
-    return SizedBox(
+    final prodKey = widget.marketplaceProduct?.id ?? _product.id.toString();
+    return Container(
       height: MediaQuery.of(context).size.height * 0.42,
+      color: Colors.white,
       child: Stack(
         children: [
-          PageView.builder(
-            controller: _pageController,
-            itemCount: _galleryImages.length,
-            onPageChanged: (i) => setState(() => _selectedImageIndex = i),
-            itemBuilder: (context, index) {
-              return GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => FullScreenImageViewer(imageUrl: _galleryImages[index]),
-                    ),
-                  );
-                },
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppDimensions.radiusXL)),
-                  child: AdaptiveProductImage(
-                    imageUrl: _galleryImages[index],
-                    category: _product.category,
-                    width: double.infinity,
-                    height: double.infinity,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              );
+          NotificationListener<OverscrollNotification>(
+            onNotification: (notification) {
+              if (_galleryImages.length > 1 && notification.metrics.axis == Axis.horizontal) {
+                if (notification.overscroll > 14 && widget.onNextProduct != null) {
+                  widget.onNextProduct!.call();
+                  return true;
+                } else if (notification.overscroll < -14 && widget.onPreviousProduct != null) {
+                  widget.onPreviousProduct!.call();
+                  return true;
+                }
+              }
+              return false;
             },
+            child: PageView.builder(
+              key: ValueKey('hero_pageview_$prodKey'),
+              controller: _pageController,
+              physics: _galleryImages.length > 1
+                  ? const ClampingScrollPhysics()
+                  : const NeverScrollableScrollPhysics(),
+              itemCount: _galleryImages.length,
+              onPageChanged: (i) => setState(() => _selectedImageIndex = i),
+              itemBuilder: (context, index) {
+                return GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => FullScreenImageGallery(
+                          productId: prodKey,
+                          images: _galleryImages,
+                          initialIndex: index,
+                        ),
+                      ),
+                    );
+                  },
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppDimensions.radiusXL)),
+                    child: AdaptiveProductImage(
+                      key: ValueKey('hero_img_${prodKey}_${index}_${_galleryImages[index]}'),
+                      productId: prodKey,
+                      imageUrl: _galleryImages[index],
+                      category: _product.category,
+                      width: double.infinity,
+                      height: double.infinity,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
           if (_discountPercent > 0)
             Positioned(
@@ -167,7 +323,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                   if (_galleryImages.length > 1) ...[
                     const SizedBox(width: 6),
                     Text(
-                      '${_selectedImageIndex + 1}/${_galleryImages.length}',
+                      '${_selectedImageIndex + 1} / ${_galleryImages.length}',
                       style: AppTextStyles.labelSmall.copyWith(color: AppColors.cream),
                     ),
                   ],
@@ -192,6 +348,52 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               semanticLabel: 'Go back',
             ),
             const Spacer(),
+            if (widget.totalProducts > 1) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.surface.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 8)],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GestureDetector(
+                      onTap: widget.onPreviousProduct,
+                      child: Icon(
+                        Icons.chevron_left_rounded,
+                        size: 20,
+                        color: widget.onPreviousProduct != null
+                            ? AppColors.charcoal
+                            : AppColors.charcoal.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        '${widget.currentProductIndex + 1} / ${widget.totalProducts}',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.charcoal,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: widget.onNextProduct,
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: widget.onNextProduct != null
+                            ? AppColors.charcoal
+                            : AppColors.charcoal.withValues(alpha: 0.25),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+            ],
             _circleButton(
               icon: _isWished ? Icons.favorite : Icons.favorite_border,
               onTap: _toggleWishlist,
@@ -240,46 +442,76 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   Widget _buildImageGallery() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppDimensions.xl, AppDimensions.md, AppDimensions.xl, 0),
-      child: SizedBox(
-        height: 64,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: _galleryImages.length,
-          separatorBuilder: (_, _) => const SizedBox(width: AppDimensions.sm),
-          itemBuilder: (context, index) {
-            final isSelected = _selectedImageIndex == index;
-            return GestureDetector(
-              onTap: () => setState(() => _selectedImageIndex = index),
-              child: AnimatedContainer(
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(_galleryImages.length, (index) {
+              final isSelected = _selectedImageIndex == index;
+              return AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                width: 64,
-                height: 64,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: isSelected ? 18 : 7,
+                height: 7,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
-                  border: Border.all(
-                    color: isSelected ? AppColors.terracotta : AppColors.borderLight,
-                    width: isSelected ? 2 : 1,
-                  ),
+                  color: isSelected ? AppColors.terracotta : AppColors.borderLight,
+                  borderRadius: BorderRadius.circular(4),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusSM - 1),
-                  child: Image.network(
-                    _galleryImages[index],
-                    fit: BoxFit.cover,
-                    cacheWidth: 150,
-                    cacheHeight: 150,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        color: AppColors.warmBeige,
-                        child: Icon(Icons.image_outlined, size: 24, color: AppColors.textSecondary.withValues(alpha: 0.4)),
+              );
+            }),
+          ),
+          const SizedBox(height: AppDimensions.md),
+          SizedBox(
+            height: 64,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _galleryImages.length,
+              separatorBuilder: (_, _) => const SizedBox(width: AppDimensions.sm),
+              itemBuilder: (context, index) {
+                final isSelected = _selectedImageIndex == index;
+                return GestureDetector(
+                  onTap: () {
+                    setState(() => _selectedImageIndex = index);
+                    if (_pageController.hasClients) {
+                      _pageController.animateToPage(
+                        index,
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOut,
                       );
-                    },
+                    }
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+                      border: Border.all(
+                        color: isSelected ? AppColors.terracotta : AppColors.borderLight,
+                        width: isSelected ? 2 : 1,
+                      ),
+                    ),
+                    child: Container(
+                      color: Colors.white,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppDimensions.radiusSM - 1),
+                        child: AdaptiveProductImage(
+                          key: ValueKey('thumb_img_${widget.marketplaceProduct?.id ?? _product.id}_${index}_${_galleryImages[index]}'),
+                          productId: widget.marketplaceProduct?.id ?? _product.id.toString(),
+                          imageUrl: _galleryImages[index],
+                          category: _product.category,
+                          width: 64,
+                          height: 64,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            );
-          },
-        ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

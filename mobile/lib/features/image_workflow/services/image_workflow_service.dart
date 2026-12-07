@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
@@ -315,6 +316,45 @@ class ImageWorkflowService {
     if (streamed.statusCode != 200) throw Exception('Accessory upload failed: $body');
     final data = jsonDecode(body) as Map<String, dynamic>;
     return data['image_url']?.toString() ?? '';
+  }
+
+  Future<WorkflowProject> saveRenderedSlotImage({
+    required String projectId,
+    required String slotId,
+    required Uint8List pngBytes,
+    Map<String, dynamic>? verifiedFacts,
+    Map<String, dynamic>? dimensionStyle,
+    Map<String, dynamic>? giftCollageState,
+  }) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}/api/image-workflow/save-rendered');
+    final req = http.MultipartRequest('POST', uri);
+    req.headers['x-user-id'] = _uid;
+    req.fields['project_id'] = projectId;
+    req.fields['slot_id'] = slotId;
+    if (verifiedFacts != null && verifiedFacts.isNotEmpty) {
+      req.fields['verified_facts'] = jsonEncode(verifiedFacts);
+    }
+    if (dimensionStyle != null && dimensionStyle.isNotEmpty) {
+      req.fields['dimension_style'] = jsonEncode(dimensionStyle);
+    }
+    if (giftCollageState != null && giftCollageState.isNotEmpty) {
+      req.fields['gift_collage_state'] = jsonEncode(giftCollageState);
+    }
+    req.files.add(
+      http.MultipartFile.fromBytes(
+        'file',
+        pngBytes,
+        filename: 'rendered_${slotId}.png',
+        contentType: MediaType('image', 'png'),
+      ),
+    );
+    final streamed = await req.send().timeout(const Duration(seconds: 25));
+    final resp = await http.Response.fromStream(streamed);
+    if (resp.statusCode != 200) {
+      throw Exception('Could not save rendered image (${resp.statusCode})');
+    }
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    return WorkflowProject.fromJson(Map<String, dynamic>.from(data['project'] as Map));
   }
 
   Future<WorkflowProject> approveSlot(String projectId, String slotId) async {

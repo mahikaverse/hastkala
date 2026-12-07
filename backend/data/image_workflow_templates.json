@@ -1,0 +1,996 @@
+{
+  "tpl_0bb8347631": {
+    "id": "tpl_0bb8347631",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T08:36:44.326737+00:00"
+  },
+  "tpl_dc1c9c4dd6": {
+    "id": "tpl_dc1c9c4dd6",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T08:59:13.164224+00:00"
+  },
+  "tpl_58e492cff5": {
+    "id": "tpl_58e492cff5",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T09:12:52.539556+00:00"
+  },
+  "tpl_4f6d59a975": {
+    "id": "tpl_4f6d59a975",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T09:13:25.742959+00:00"
+  },
+  "tpl_c39091c50b": {
+    "id": "tpl_c39091c50b",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T09:28:20.330841+00:00"
+  },
+  "tpl_ea6921ed23": {
+    "id": "tpl_ea6921ed23",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T09:55:20.036551+00:00"
+  },
+  "tpl_8516598af4": {
+    "id": "tpl_8516598af4",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T09:58:57.614184+00:00"
+  },
+  "tpl_0da737db0b": {
+    "id": "tpl_0da737db0b",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T10:04:54.676726+00:00"
+  },
+  "tpl_8010a4dc5b": {
+    "id": "tpl_8010a4dc5b",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T10:13:24.901755+00:00"
+  },
+  "tpl_db9d22e7bf": {
+    "id": "tpl_db9d22e7bf",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T10:19:15.758278+00:00"
+  },
+  "tpl_2c255f0c25": {
+    "id": "tpl_2c255f0c25",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T10:24:10.097772+00:00"
+  },
+  "tpl_49fe5cc342": {
+    "id": "tpl_49fe5cc342",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T10:46:11.965168+00:00"
+  },
+  "tpl_2e8cd50ceb": {
+    "id": "tpl_2e8cd50ceb",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T10:46:50.872620+00:00"
+  },
+  "tpl_79586f2d7e": {
+    "id": "tpl_79586f2d7e",
+    "user_id": "wf_user_1",
+    "name": "My Jewellery \u2013 Amazon India",
+    "category": "Jewellery",
+    "marketplace": "amazon_india",
+    "is_system": false,
+    "slots": [
+      {
+        "role": "main_image",
+        "title": "Main Product View",
+        "required": true,
+        "guidance": {
+          "angle": "Top-down or 30-degree front angle",
+          "positioning": "Center piece neatly on matte light surface",
+          "distance": "10\u201314 inches away",
+          "lighting": "Diffused soft daylight (use tissue/curtain to soften)",
+          "background": "Matte white/cream card (avoid glossy paper)",
+          "must_be_visible": "Complete necklace/bangles/earrings symmetrically",
+          "avoid": "Harsh mirror glare and camera reflection",
+          "reference_example": "Clean symmetrical top-down jewellery hero shot"
+        }
+      },
+      {
+        "role": "lifestyle",
+        "title": "Worn / Scale View",
+        "required": true,
+        "guidance": {
+          "angle": "Natural front/side angle",
+          "positioning": "Display on bust stand, hand, or wrist",
+          "distance": "1\u20132 feet away",
+          "lighting": "Soft natural light",
+          "background": "Neutral skin/linen tone",
+          "must_be_visible": "True size relative to wrist/neck/ear",
+          "avoid": "Blurry foreground or harsh flash",
+          "reference_example": "Bracelet/earring shown on clean display stand for scale"
+        }
+      },
+      {
+        "role": "alternate_angle",
+        "title": "Clasp / Back View",
+        "required": false,
+        "guidance": {
+          "angle": "Close-up back view",
+          "positioning": "Flip piece gently to show back & lock",
+          "distance": "8\u201312 inches away",
+          "lighting": "Bright even daylight",
+          "background": "Matte neutral cloth",
+          "must_be_visible": "Clasp, hook, meenakari back, or thread tie",
+          "avoid": "Out-of-focus lock mechanism",
+          "reference_example": "Clear view of clasp and underside finish"
+        }
+      },
+      {
+        "role": "product_details",
+        "title": "Craftsmanship Detail",
+        "required": true,
+        "guidance": {
+          "angle": "Macro close-up",
+          "positioning": "Rest hands/phone on stable support",
+          "distance": "5\u20138 inches away",
+          "lighting": "Diffused window light",
+          "background": "Filled frame",
+          "must_be_visible": "Stone setting, filigree, beadwork, or enamel",
+          "avoid": "Finger shadows over stones",
+          "reference_example": "Sharp macro highlighting metalwork and stone setting"
+        }
+      }
+    ],
+    "created_at": "2026-12-06T10:47:27.982155+00:00"
+  }
+}

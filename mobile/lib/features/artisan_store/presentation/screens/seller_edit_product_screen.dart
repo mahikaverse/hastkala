@@ -303,7 +303,10 @@ class _SellerEditProductScreenState extends State<SellerEditProductScreen> {
 
       List<String> newImageUrls = List.from(p.imageUrls);
       if (_pendingImagePath != null) {
-        newImageUrls = [_pendingImagePath!];
+        newImageUrls = [
+          _pendingImagePath!,
+          if (p.imageUrls.length > 1) ...p.imageUrls.skip(1),
+        ];
       }
 
       final discountPrice = double.tryParse(_discountPriceCtrl.text.trim());

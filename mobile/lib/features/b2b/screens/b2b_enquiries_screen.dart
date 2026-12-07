@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/widgets/language_selector_button.dart';
 import '../models/b2b_models.dart';
 import '../services/b2b_service.dart';
 
@@ -50,13 +51,23 @@ class _B2BEnquiriesScreenState extends State<B2BEnquiriesScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Text(
-                lang.t('b2bMyEnquiries'),
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.brown,
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      lang.t('b2bMyEnquiries'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.brown,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const LanguageSelectorButton(),
+                ],
               ),
             ),
 

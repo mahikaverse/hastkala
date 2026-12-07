@@ -251,8 +251,10 @@ class _B2BArtisanProfileScreenState extends State<B2BArtisanProfileScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) =>
-                              B2BRequirementFormScreen(product: selected),
+                          builder: (_) => B2BRequirementFormScreen(
+                            product: selected,
+                            fromArtisanProfile: true,
+                          ),
                         ),
                       );
                     },
@@ -711,6 +713,8 @@ class _B2BArtisanProfileScreenState extends State<B2BArtisanProfileScreen> {
                         builder: (_) => ProductDetailsScreen(
                           product: Product.fromMarketplaceProduct(product),
                           marketplaceProduct: product,
+                          marketplaceProducts: _products,
+                          initialIndex: index,
                         ),
                       ),
                     );

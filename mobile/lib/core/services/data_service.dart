@@ -30,8 +30,11 @@ class DataService {
   List<ArtisanProfile> get artisanProfiles => List.unmodifiable(_artisanProfiles);
   List<ArtisanStore> get stores => List.unmodifiable(_stores);
   List<MarketplaceProduct> get products => List.unmodifiable(_products);
-  List<MarketplaceProduct> get publishedProducts =>
-      List.unmodifiable(_products.where((p) => p.isPublished));
+  List<MarketplaceProduct> get publishedProducts {
+    final list = _products.where((p) => p.isPublished).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return List.unmodifiable(list);
+  }
   List<StoreCollection> get collections => List.unmodifiable(_collections);
   List<MarketplaceOrder> get orders => List.unmodifiable(_orders);
   List<Review> get reviews => List.unmodifiable(_reviews);
@@ -293,13 +296,23 @@ class DataService {
           if (id.isEmpty) continue;
           final existingIdx = _products.indexWhere((p) => p.id == id);
           final rawImg = item['image_url']?.toString().trim() ?? '';
+          final rawImages = item['image_urls'];
+          final parsedImages = <String>[];
+          if (rawImages is List) {
+            for (final entry in rawImages) {
+              final s = entry?.toString().trim() ?? '';
+              if (s.isNotEmpty && !parsedImages.contains(s)) {
+                parsedImages.add(s);
+              }
+            }
+          }
+          if (rawImg.isNotEmpty && !parsedImages.contains(rawImg)) {
+            parsedImages.insert(0, rawImg);
+          }
           final name = item['name']?.toString() ?? 'Product';
           final price = (item['price'] as num?)?.toDouble() ?? 500.0;
           final cat = item['category']?.toString() ?? 'Handicrafts';
           final desc = item['description']?.toString() ?? '';
-          final img = (rawImg.isEmpty || rawImg.startsWith('assets/'))
-              ? unsplashFallbackUrl(seed: '${id}_$name', category: cat)
-              : rawImg;
           final storeId = item['store_id']?.toString() ?? (_stores.isNotEmpty ? _stores.first.id : 'st_1');
           final tags = (item['tags'] as List?)?.map((t) => t.toString()).toList() ?? ['Handmade'];
 
@@ -311,7 +324,7 @@ class DataService {
             description: desc,
             price: price,
             category: cat,
-            imageUrls: [if (img.isNotEmpty) img],
+            imageUrls: parsedImages,
             stockQuantity: (item['stock'] as num?)?.toInt() ?? 10,
             isPublished: true,
             isFeatured: true,
@@ -321,13 +334,15 @@ class DataService {
           );
 
           if (existingIdx == -1) {
-            _products.insert(0, mp);
-            _registerInMockLists(mp);
+            _products.add(mp);
             changed = true;
           } else {
             _products[existingIdx] = mp;
-            _registerInMockLists(mp);
           }
+        }
+        _products.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        for (final mp in _products.reversed) {
+          _registerInMockLists(mp);
         }
         if (changed) {
           if (_stores.isNotEmpty) _updateStoreProductCount(_stores.first.id);
@@ -499,10 +514,18 @@ class DataService {
         if (remoteUrls.isNotEmpty) {
           final idx = _products.indexWhere((p) => p.id == prodId);
           if (idx != -1) {
-            final merged = <String>[
-              ...remoteUrls,
-              ..._products[idx].imageUrls.where((u) => !remoteUrls.contains(u)),
-            ];
+            final existingImages = _products[idx].imageUrls;
+            final extraExisting = base64Img != null && existingImages.isNotEmpty
+                ? existingImages.skip(1)
+                : existingImages;
+            final merged = <String>[];
+            final seen = <String>{};
+            for (final u in [...remoteUrls, ...extraExisting]) {
+              final resolved = ApiConfig.resolveImageUrl(u).trim();
+              if (resolved.isNotEmpty && seen.add(resolved)) {
+                merged.add(u);
+              }
+            }
             final updated = _products[idx].copyWith(imageUrls: merged);
             _products[idx] = updated;
             _registerInMockLists(updated);

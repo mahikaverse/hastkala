@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
-import '../constants/demo_images.dart';
 import '../services/api_config.dart';
 
 class AdaptiveProductImage extends StatelessWidget {
+  final String? productId;
   final String? imageUrl;
   final BoxFit fit;
   final double? width;
@@ -17,6 +17,7 @@ class AdaptiveProductImage extends StatelessWidget {
 
   const AdaptiveProductImage({
     super.key,
+    this.productId,
     required this.imageUrl,
     this.fit = BoxFit.cover,
     this.width,
@@ -28,6 +29,7 @@ class AdaptiveProductImage extends StatelessWidget {
   Widget _network(String url) {
     return Image.network(
       url,
+      key: ValueKey('adaptive_img_${productId ?? ''}_$url'),
       fit: fit,
       width: width,
       height: height,
@@ -36,23 +38,19 @@ class AdaptiveProductImage extends StatelessWidget {
   }
 
   Widget _fallbackOrPlaceholder() {
-    // Always try a category-matched verified Unsplash photo first;
-    // only show placeholder/grey box if offline / network fails.
-    return Image.network(
-      unsplashFallbackUrl(seed: '${imageUrl ?? ''}_${category ?? 'hastkala'}', category: category),
-      fit: fit,
+    if (placeholder != null) return placeholder!;
+    return Container(
+      key: ValueKey('adaptive_placeholder_${productId ?? ''}'),
       width: width,
       height: height,
-      errorBuilder: (_, __, ___) =>
-          placeholder ??
-          Container(
-            width: width,
-            height: height,
-            color: AppColors.warmBeige,
-            child: const Center(
-              child: Icon(Icons.image_outlined, color: AppColors.textSecondary, size: 28),
-            ),
-          ),
+      color: AppColors.frenchPorcelain,
+      child: Center(
+        child: Icon(
+          Icons.image_outlined,
+          color: AppColors.brown.withValues(alpha: 0.3),
+          size: 28,
+        ),
+      ),
     );
   }
 
@@ -73,6 +71,7 @@ class AdaptiveProductImage extends StatelessWidget {
         final b64 = resolved.contains(',') ? resolved.split(',').last : resolved;
         return Image.memory(
           base64Decode(b64),
+          key: ValueKey('adaptive_img_${productId ?? ''}_$resolved'),
           fit: fit,
           width: width,
           height: height,
@@ -92,6 +91,7 @@ class AdaptiveProductImage extends StatelessWidget {
       if (file.existsSync()) {
         return Image.file(
           file,
+          key: ValueKey('adaptive_img_${productId ?? ''}_$resolved'),
           fit: fit,
           width: width,
           height: height,
@@ -101,12 +101,17 @@ class AdaptiveProductImage extends StatelessWidget {
     } catch (_) {}
 
     // 4. Asset image fallback
-    return Image.asset(
-      resolved,
-      fit: fit,
-      width: width,
-      height: height,
-      errorBuilder: (_, __, ___) => _fallbackOrPlaceholder(),
-    );
+    if (resolved.startsWith('assets/')) {
+      return Image.asset(
+        resolved,
+        key: ValueKey('adaptive_img_${productId ?? ''}_$resolved'),
+        fit: fit,
+        width: width,
+        height: height,
+        errorBuilder: (_, __, ___) => _fallbackOrPlaceholder(),
+      );
+    }
+
+    return _fallbackOrPlaceholder();
   }
 }

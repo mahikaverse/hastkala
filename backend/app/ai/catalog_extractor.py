@@ -19,22 +19,30 @@ _client: Optional[httpx.Client] = None
 
 EXTRACTION_PROMPT_ALL = """Extract factual Indian product details from transcript (Hindi/Hinglish/English -> English JSON).
 Transcript: "{transcript}"
-Rules: Extract ONLY stated facts; use null if omitted; no filler words ("premium","traditional","handcrafted") unless spoken.
+Rules: Extract ONLY stated facts; use null if omitted; no filler words ("premium","traditional","handcrafted") unless spoken. For "description", write a natural, well-structured 3-4 sentence paragraph in English (no bullet points or markdown) summarizing the product, material, craft, appearance, and use.
 JSON keys: {{"product_name":null,"category":null,"material":null,"craft":null,"color":null,"size":null,"weight":null,"quantity":null,"production_capacity":null,"making_time":null,"making_process":null,"location":null,"price":null,"description":null,"craft_story":null,"artisan_intro":null}}"""
 
 CONSOLIDATED_EXTRACTION_PROMPT = """Extract complete Indian product catalog JSON (English) from speech/image.
 Speech: "{transcript}"
 Type: {product_type} | Category hint: {category}
+<<<<<<< HEAD
 Rules: Translate Hindi/Hinglish to English. Prefer speech facts; use photo only for missing visual details; never invent prices/brands.
 Write `product_name` as a clear, SEO-friendly marketplace title (craft + material + item + color/style).
 Write `description` as a detailed, SEO-friendly 5–7 sentence product description (~80–120 words) covering craftsmanship, material quality, visual details/dimensions, ideal home/gifting uses, and care tips.
+=======
+Rules: Translate Hindi/Hinglish to English. Prefer speech facts; use photo only for missing visual details; never invent prices/brands. For "description", write a natural, well-structured 3-4 sentence paragraph in English (no bullet points or markdown) describing the product, material, appearance, and ideal use.
+>>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
 JSON keys: {{"product_name":"","category":"","brand":null,"material":"","craft":"","color":"","size":"","weight":"","description":"","quantity":null,"production_capacity":null,"making_time":null,"making_process":null,"min_order_quantity":null,"restocking_time":null,"craft_story":null,"location":null,"artisan_intro":null,"supplier_details":null}}"""
 
 EXTRACTION_PROMPT_STEP1 = """Extract Indian product catalog Step 1 JSON in English from speech (and photo if attached).
 Speech: "{transcript}"
+<<<<<<< HEAD
 Rules: Translate Hindi/Hinglish to English. Fill all keys from speech first, else photo, else realistic craft default.
 Write `product_name` as a clear, SEO-friendly marketplace title (craft + material + item + color/style).
 Write `description` as a detailed, SEO-friendly 5–7 sentence product description (~80–120 words) highlighting craftsmanship, material, finish/dimensions, ideal uses (home decor, festive gifting, everyday use), and gentle care instructions.
+=======
+Rules: Translate Hindi/Hinglish to English. Fill all keys from speech first, else photo, else realistic craft default. For "description", write a natural, cohesive 3-4 sentence paragraph in English (no bullet points, no headings, no markdown) describing the product, its material, craft/making, visual details, and ideal use.
+>>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
 JSON keys: {{"product_name":"","category":"","material":"","craft":"","color":"","size":"","weight":"","description":""}}"""
 
 EXTRACTION_PROMPT_STEP2 = """You are a factual data extractor for Indian artisans.
@@ -599,8 +607,34 @@ def _build_product_name(product: str, material: str, color: str) -> str:
     return " ".join(p.strip() for p in parts if p and p.strip())
 
 
+def _normalize_paragraph_description(raw: Optional[str]) -> Optional[str]:
+    """Convert bulleted or multi-line description text into a clean single paragraph."""
+    cleaned = _clean_null(raw)
+    if not cleaned:
+        return None
+    lines = []
+    for line in cleaned.splitlines():
+        line = re.sub(r'^\s*(?:[-*•]+|\d+[.)])\s*', '', line).strip()
+        if line:
+            if line[-1] not in '.!?':
+                line += '.'
+            lines.append(line)
+    paragraph = re.sub(r'\s+', ' ', ' '.join(lines)).strip()
+    return paragraph or None
+
+
+def _is_good_paragraph(desc: Optional[str]) -> bool:
+    """True when description looks like a real multi-sentence paragraph rather than a short fragment."""
+    if not desc:
+        return False
+    words = desc.split()
+    sentence_ends = len(re.findall(r'[.!?](?:\s|$)', desc))
+    return len(desc) >= 60 and len(words) >= 10 and sentence_ends >= 2
+
+
 def _build_description(name: str, material: str, craft: str, color: str,
                        size: str, weight: str, category: str) -> str:
+<<<<<<< HEAD
     """Detailed, SEO-friendly 5-sentence product description built from known facts."""
     mat_phrase = f" crafted from authentic {material.lower()}" if material and material.lower() != "mixed materials" else ""
     s1 = f"{name} is a {craft.lower()} creation{mat_phrase}, thoughtfully made by skilled Indian artisans."
@@ -608,9 +642,62 @@ def _build_description(name: str, material: str, craft: str, color: str,
     bits = []
     if color and color.lower() not in ("natural", "multicolor", "mixed"):
         bits.append(f"rich {color.lower()} finish")
+=======
+    """Natural 3-sentence paragraph built from the known product facts."""
+    craft_phrase = craft.lower() if craft else "handmade"
+    s1 = f"{name} is a thoughtfully {craft_phrase} piece"
+    if material and material.lower() != "mixed materials":
+        s1 += f" made from {material.lower()}"
+    s1 += ", showcasing careful Indian artisan workmanship."
+
+    bits = []
+    if color and color.lower() not in ("natural", "multicolor", "mixed"):
+        bits.append(f"a {color.lower()} finish")
+    if _looks_like_measurement(size):
+        bits.append(f"dimensions of {size}")
+    if _looks_like_measurement(weight):
+        bits.append(f"an approximate weight of {weight}")
+    if bits:
+        s2 = f"It features {', '.join(bits)}, making it easy to place and style in everyday spaces."
+    else:
+        s2 = "Each piece carries subtle, authentic variations from the handcrafting process."
+
+    cat_phrase = category.lower() if category and category.lower() != "other crafts" else "artisan craft"
+    s3 = f"Ideal for home decor, personal use, or thoughtful gifting, this {cat_phrase} item brings lasting utility and traditional charm."
+
+    return " ".join((s1, s2, s3))
+
+
+def _build_readymade_description(
+    name: Optional[str],
+    brand: Optional[str],
+    material: Optional[str],
+    color: Optional[str],
+    size: Optional[str],
+    weight: Optional[str],
+    category: Optional[str],
+) -> Optional[str]:
+    """Factual 2-3 sentence paragraph for ready-made products without inventing handmade claims."""
+    if not any([name, brand, material, category]):
+        return None
+    title = name or (f"{category} product" if category else "This product")
+    s1 = f"{title}"
+    if brand:
+        s1 += f" from {brand}"
+    if material:
+        s1 += f" is made with {material.lower()}"
+    elif category:
+        s1 += f" belongs to the {category.lower()} category"
+    s1 += "."
+
+    bits = []
+    if color:
+        bits.append(f"{color.lower()} colour")
+>>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
     if _looks_like_measurement(size):
         bits.append(f"dimensions {size}")
     if _looks_like_measurement(weight):
+<<<<<<< HEAD
         bits.append(f"approximate weight {weight}")
     s2 = f"It features {', '.join(bits)}, making each piece distinct and durable." if bits else "Each piece carries fine artisanal detailing and a natural, durable finish."
 
@@ -619,6 +706,12 @@ def _build_description(name: str, material: str, craft: str, color: str,
     s5 = "Care tip: wipe gently with a dry or soft cloth and store away from prolonged moisture to preserve its natural beauty."
 
     return " ".join((s1, s2, s3, s4, s5))
+=======
+        bits.append(f"weight {weight}")
+    s2 = f"It comes with {', '.join(bits)}." if bits else "It is designed for convenient everyday use and reliable retail supply."
+
+    return f"{s1} {s2}"
+>>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
 
 
 def _fill_step1_defaults(data: dict, transcript: str = "") -> dict:
@@ -635,7 +728,7 @@ def _fill_step1_defaults(data: dict, transcript: str = "") -> dict:
     color = _clean_null(data.get("color"))
     size = _clean_null(data.get("size"))
     weight = _clean_null(data.get("weight"))
-    description = _clean_null(data.get("description"))
+    description = _normalize_paragraph_description(data.get("description"))
 
     if not material and detected.get("category"):
         material = _CATEGORY_MATERIAL.get(detected["category"])
@@ -654,7 +747,7 @@ def _fill_step1_defaults(data: dict, transcript: str = "") -> dict:
             mat = "" if material == "Mixed Materials" else f"{material} "
             name = f"Handmade {mat}Craft"
 
-    if not description:
+    if not _is_good_paragraph(description):
         description = _build_description(name, material, craft, color, size, weight, category)
 
     return {
@@ -681,6 +774,7 @@ STRICT RULES:
 - Do NOT invent brand names, supplier details, specifications, or claims not mentioned.
 - If a field is NOT mentioned and NOT visible in the photo, set it to null.
 - Do NOT add "Handmade" or "Handcrafted" unless the seller literally said so.
+- For "description", write a clean, factual 2-3 sentence paragraph in English (no bullet points or markdown) summarizing only what the seller said or what is clearly visible in the photo.
 
 Output valid JSON ONLY with these exact keys:
 {{
@@ -717,6 +811,7 @@ Extract ONLY the product or brand description and seller location that the selle
 Speech: "{transcript}"
 
 IMPORTANT: Output values MUST be in English. Do NOT invent handmade origin stories or heritage claims.
+For "description", write a clean, well-written 2-3 sentence factual paragraph (no bullet points or markdown).
 If something was NOT mentioned, set it to null.
 
 Output valid JSON ONLY with these exact keys:
@@ -814,6 +909,19 @@ def extract_step1_product_details(
                         result[k] = val
         if category and not result.get("category"):
             result["category"] = category
+        result["description"] = _normalize_paragraph_description(result.get("description"))
+        if not _is_good_paragraph(result.get("description")):
+            built = _build_readymade_description(
+                result.get("product_name"),
+                result.get("brand"),
+                result.get("material"),
+                result.get("color"),
+                result.get("size"),
+                result.get("weight"),
+                result.get("category"),
+            )
+            if built:
+                result["description"] = built
         return result
 
     if llm_data:
@@ -979,6 +1087,7 @@ def extract_step3_story_details(
                 val = _clean_null(llm_data.get(k))
                 if val is not None:
                     out[k] = val
+        out["description"] = _normalize_paragraph_description(out.get("description"))
         return out
 
     prompt = EXTRACTION_PROMPT_STEP3.format(transcript=transcript)

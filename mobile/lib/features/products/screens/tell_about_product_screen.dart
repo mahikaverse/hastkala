@@ -257,7 +257,7 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
         uri,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'transcript': text}),
-      ).timeout(const Duration(milliseconds: 2500));
+      ).timeout(const Duration(seconds: 5));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -291,6 +291,7 @@ class _TellAboutProductScreenState extends State<TellAboutProductScreen>
     widget.draft.color = finalExtracted['color'] as String? ?? widget.draft.color;
     widget.draft.size = finalExtracted['size'] as String? ?? widget.draft.size;
     widget.draft.weight = finalExtracted['weight'] as String? ?? widget.draft.weight;
+    widget.draft.description = finalExtracted['description'] as String? ?? widget.draft.description;
     if (finalExtracted['quantity'] != null) {
       widget.draft.quantity = int.tryParse(finalExtracted['quantity'].toString());
     }

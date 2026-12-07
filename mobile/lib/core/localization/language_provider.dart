@@ -178,24 +178,25 @@ class LanguageProvider extends ChangeNotifier {
   }
 
   /// Changes the App Display Language. Updates the UI immediately and persists.
-  /// When [aiVoiceSameAsApp] is true, AI Voice Language automatically follows.
-  /// When [aiVoiceSameAsApp] is false, AI Voice Language remains independent.
+  /// Also synchronizes AI Voice Language to match the selected App Language.
   Future<void> setAppLanguage(String code) async {
     if (!supportedCodes.contains(code)) return;
-    if (_langCode == code) return;
+    if (_langCode == code && _aiVoiceSameAsApp && _aiVoiceLangCode == code) return;
     _langCode = code;
+    _aiVoiceSameAsApp = true;
+    _aiVoiceLangCode = code;
 
-    if (_aiVoiceSameAsApp) {
-      try {
-        await TtsService().stop();
-        await TtsService().setVoiceLanguage(code);
-      } catch (_) {}
-    }
+    try {
+      await TtsService().stop();
+      await TtsService().setVoiceLanguage(code);
+    } catch (_) {}
 
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_appDisplayPrefKey, code);
     await prefs.setString(_legacyPrefKey, code);
+    await prefs.setBool(_aiVoiceSameAsAppPrefKey, true);
+    await prefs.setString(_aiVoicePrefKey, code);
   }
 
   /// Backward-compatible alias for setAppLanguage

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/widgets/adaptive_product_image.dart';
 import '../models/product_studio_models.dart';
 import '../services/product_studio_service.dart';
 
@@ -43,7 +44,7 @@ class _ProductStudioEditorScreenState extends State<ProductStudioEditorScreen> {
     _card = widget.initialCard;
     _instructionsCtrl = TextEditingController(text: _card.customInstructions);
     _backgroundMode = _card.editParams['background_mode']?.toString() ??
-        (_card.role == 'main_image'
+        (_card.role == 'main_image' || _card.role == 'dimensions'
             ? 'pure_white'
             : (_card.role == 'lifestyle' ? 'lifestyle_ai' : 'original'));
     _brightness = (_card.editParams['brightness'] as num?)?.toDouble() ?? 1.04;
@@ -261,10 +262,12 @@ class _ProductStudioEditorScreenState extends State<ProductStudioEditorScreen> {
                 padding: const EdgeInsets.all(16),
                 child: previewUrl.isEmpty
                     ? const Icon(Icons.image_outlined, size: 64, color: Colors.grey)
-                    : Image.network(
-                        '$previewUrl?v=${_card.historyIndex}_${_card.history.length}',
+                    : AdaptiveProductImage(
+                        productId: _card.id,
+                        imageUrl: previewUrl.startsWith('http')
+                            ? '$previewUrl?v=${_card.historyIndex}_${_card.history.length}'
+                            : previewUrl,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, size: 56),
                       ),
               ),
             ),

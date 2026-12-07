@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
-import '../../../core/helpers/craft_image_helper.dart';
+import '../widgets/b2b_product_image.dart';
 import '../../../core/helpers/artisan_image_helper.dart';
 import '../../../core/models/marketplace_product.dart';
 import '../../../core/models/product_model.dart';
@@ -15,6 +15,7 @@ import 'b2b_requirement_form_screen.dart';
 import 'b2b_artisan_profile_screen.dart';
 import 'b2b_regional_artisans_screen.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/widgets/language_selector_button.dart';
 
 class B2BHomeScreen extends StatefulWidget {
   const B2BHomeScreen({super.key});
@@ -129,6 +130,8 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                         ],
                       ),
                     ),
+                    const LanguageSelectorButton(),
+                    const SizedBox(width: 8),
                     // Bell icon with red dot
                     Stack(
                       clipBehavior: Clip.none,
@@ -493,7 +496,7 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
                           itemCount: _featuredProducts.length.clamp(0, 15),
                           separatorBuilder: (_, __) => const SizedBox(width: 12),
                           itemBuilder: (context, index) {
-                              return _buildProductCard(_featuredProducts[index], lang);
+                              return _buildProductCard(_featuredProducts[index], lang, index);
                           },
                         )
                       : ListView(
@@ -850,18 +853,13 @@ Icons.palette_outlined,
                   ),
                   child: ClipRRect(
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-                    child: Image.asset(
-                      CraftImageHelper.getImageForProduct(
-                        productId: name,
-                        name: name,
-                        category: location,
-                      ),
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: const Color(0xFFF7EFE2),
-                        child: const Center(
-                          child: Icon(Icons.palette_outlined, size: 36, color: AppColors.terracotta),
+                    child: Container(
+                      color: AppColors.frenchPorcelain,
+                      child: Center(
+                        child: Icon(
+                          Icons.image_outlined,
+                          size: 32,
+                          color: AppColors.brown.withValues(alpha: 0.3),
                         ),
                       ),
                     ),
@@ -961,18 +959,11 @@ Icons.palette_outlined,
     );
   }
 
-  Widget _buildProductCard(MarketplaceProduct product, LanguageProvider lang) {
-    final firstImage = product.imageUrls.isNotEmpty ? product.imageUrls.first.trim() : '';
-    final hasNetworkImage = firstImage.isNotEmpty &&
-        (firstImage.startsWith('http://') || firstImage.startsWith('https://'));
-    final fallbackAsset = CraftImageHelper.getImageForProduct(
-      productId: product.id,
-      craftType: product.craftType,
-      category: product.category,
-      name: product.name,
-    );
+  Widget _buildProductCard(MarketplaceProduct product, LanguageProvider lang, int index) {
+    final primaryImage = B2BProductImage.getPrimaryImage(product);
 
     return GestureDetector(
+      key: ValueKey('home_product_card_${product.id}'),
       onTap: () {
         Navigator.push(
           context,
@@ -980,6 +971,8 @@ Icons.palette_outlined,
             builder: (_) => ProductDetailsScreen(
               product: Product.fromMarketplaceProduct(product),
               marketplaceProduct: product,
+              marketplaceProducts: _featuredProducts,
+              initialIndex: index,
             ),
           ),
         );
@@ -1014,50 +1007,14 @@ Icons.palette_outlined,
                   ),
                   child: ClipRRect(
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-                    child: hasNetworkImage
-                        ? Image.network(
-                            firstImage,
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            loadingBuilder: (context, child, loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return Container(
-                                color: const Color(0xFFF7EFE2),
-                                child: Center(
-                                  child: SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.terracotta.withValues(alpha: 0.4),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                            errorBuilder: (_, __, ___) => Image.asset(
-                              fallbackAsset,
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                              errorBuilder: (_, __, ___) => Container(
-                                color: const Color(0xFFF7EFE2),
-                                child: const Center(
-                                  child: Icon(Icons.palette_outlined, size: 36, color: AppColors.terracotta),
-                                ),
-                              ),
-                            ),
-                          )
-                        : Image.asset(
-                            fallbackAsset,
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            errorBuilder: (_, __, ___) => Container(
-                              color: const Color(0xFFF7EFE2),
-                              child: const Center(
-                                child: Icon(Icons.palette_outlined, size: 36, color: AppColors.terracotta),
-                              ),
-                            ),
-                          ),
+                    child: B2BProductImage(
+                      productId: product.id,
+                      imageUrl: primaryImage,
+                      width: double.infinity,
+                      height: 110,
+                      fit: BoxFit.cover,
+                      showShimmer: true,
+                    ),
                   ),
                 ),
                 Positioned(

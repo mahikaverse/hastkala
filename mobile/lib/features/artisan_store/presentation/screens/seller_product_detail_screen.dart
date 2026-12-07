@@ -9,6 +9,8 @@ import '../../../../core/models/models.dart';
 import '../../../../core/services/data_service.dart';
 import '../../../../core/widgets/adaptive_product_image.dart';
 import '../../../../core/widgets/full_screen_image_viewer.dart';
+import '../../../../core/widgets/product_image_gallery.dart';
+import '../../../b2b/widgets/b2b_product_image.dart';
 
 class SellerProductDetailScreen extends StatefulWidget {
   final String productId;
@@ -177,12 +179,37 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildImageSection(product),
+            ProductImageGallery(
+              productId: product.id,
+              imageUrls: B2BProductImage.resolveProductImages(product),
+              margin: const EdgeInsets.fromLTRB(AppDimensions.lg, AppDimensions.md, AppDimensions.lg, 0),
+              infoBelowPreview: Padding(
+                padding: const EdgeInsets.fromLTRB(AppDimensions.lg, AppDimensions.md, AppDimensions.lg, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildStatusBadge(product),
+                    const SizedBox(height: AppDimensions.sm),
+                    Text(product.name, style: AppTextStyles.headlineSmall.copyWith(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    Text('₹${product.effectivePrice.toInt()}', style: AppTextStyles.headlineSmall.copyWith(
+                      color: AppColors.brown, fontWeight: FontWeight.bold,
+                    )),
+                    if (product.hasDiscount) ...[
+                      const SizedBox(height: 2),
+                      Text('Was ₹${product.price.toInt()} (${product.discountPercent.toStringAsFixed(0)}% off)',
+                        style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary)),
+                    ],
+                  ],
+                ),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.all(AppDimensions.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+<<<<<<< HEAD
                   _buildStatusBadge(product),
                   const SizedBox(height: AppDimensions.sm),
                   Text(product.name, style: AppTextStyles.headlineSmall.copyWith(fontWeight: FontWeight.bold)),
@@ -239,6 +266,8 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
                     ),
                     const SizedBox(height: AppDimensions.md),
                   ],
+=======
+>>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
                   _buildAllDetailSections(product),
                   if (product.tags.isNotEmpty) ...[
                     const SizedBox(height: AppDimensions.lg),

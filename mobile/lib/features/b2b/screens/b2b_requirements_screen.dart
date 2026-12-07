@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/widgets/language_selector_button.dart';
 import '../models/b2b_models.dart';
 import '../services/b2b_service.dart';
 import 'b2b_requirement_form_screen.dart';
@@ -85,6 +86,8 @@ class _B2BRequirementsScreenState extends State<B2BRequirementsScreen> {
                     ),
                   ),
                   const Spacer(),
+                  const LanguageSelectorButton(),
+                  const SizedBox(width: 4),
                   IconButton(
                     icon: const Icon(Icons.add_circle, color: AppColors.terracotta, size: 28),
                     tooltip: lang.t('b2bPostRequirement'),
@@ -348,6 +351,8 @@ class _B2BRequirementsScreenState extends State<B2BRequirementsScreen> {
                     ),
                   ),
                   const Spacer(),
+                  const LanguageSelectorButton(),
+                  const SizedBox(width: 4),
                   IconButton(
                     icon: Icon(Icons.edit_outlined, size: 18, color: AppColors.brown.withValues(alpha: 0.5)),
                     onPressed: () async {

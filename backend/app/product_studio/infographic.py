@@ -92,37 +92,57 @@ def render_dimensions_infographic(
     unit = facts.dimension_unit or "cm"
     canvas = Image.new("RGB", (canvas_size, canvas_size), (255, 255, 255))
     draw = ImageDraw.Draw(canvas)
-    title_font = _load_font(34, bold=True)
+    title_font = _load_font(42, bold=True)
     label_font = _load_font(font_size, bold=font_bold)
-    sub_font = _load_font(22, bold=False)
+    sub_font = _load_font(25, bold=False)
 
     # Header
-    name = (facts.product_name or "Product Dimensions").strip()
-    draw.text((64, 48), name, fill=(20, 20, 20), font=title_font)
-    draw.text((64, 92), "Verified Product Measurements", fill=(105, 105, 105), font=sub_font)
-    draw.line([(64, 132), (canvas_size - 64, 132)], fill=(228, 228, 228), width=2)
+    prod_name = (facts.product_name or "").strip()
+    subtitle = f"{prod_name} · Verified Measurements" if prod_name else "Verified Product Measurements"
+    draw.text((64, 42), "Product Dimensions", fill=(20, 20, 20), font=title_font)
+    draw.text((64, 96), subtitle, fill=(95, 95, 95), font=sub_font)
+    draw.line([(64, 138), (canvas_size - 64, 138)], fill=(228, 228, 228), width=2)
 
-    # Place centered cutout inside measurement area
+    # Dynamic No-Overlap Safe Zone reserves space for L (top), W (bottom), and H (right)
+    safe_margin = max(24, int(round(canvas_size * 0.025)))
+    h_text = f"H: {facts.height_cm:g} {unit}" if facts.height_cm is not None else ""
+    h_label_w = draw.textlength(h_text, font=label_font) + 28 if h_text else 0
+    right_reserve = max(84, int(round(h_label_w)) + safe_margin + 28) if facts.height_cm is not None else 64
+    left_reserve = 64
+    top_reserve = 154 + (font_size + safe_margin + 26 if facts.length_cm is not None else 12)
+    bottom_reserve = 152 + (font_size + safe_margin + 26 if facts.width_cm is not None else 12)
+
     cropped = _tight_alpha_crop(product_cutout.convert("RGBA"))
-    box_w = int(canvas_size * 0.54)
-    box_h = int(canvas_size * 0.50)
+    box_w = max(120, canvas_size - left_reserve - right_reserve)
+    box_h = max(120, canvas_size - top_reserve - bottom_reserve)
     scale = min(box_w / max(1, cropped.width), box_h / max(1, cropped.height))
     dw = max(1, int(round(cropped.width * scale)))
     dh = max(1, int(round(cropped.height * scale)))
     resized = cropped.resize((dw, dh), Image.LANCZOS)
 
-    px = (canvas_size - dw) // 2 - 20
-    py = 180 + (box_h - dh) // 2
+    # Center horizontally when space permits, otherwise shift left just enough for H label safe zone
+    px = max(left_reserve, min((canvas_size - dw) // 2, canvas_size - right_reserve - dw))
+    py = top_reserve + (box_h - dh) // 2
     canvas.paste(resized, (px, py), resized.split()[3])
 
-    gap = -24 if arrow_pos == "inside" else (18 if arrow_pos == "compact" else 38)
+    is_inside = arrow_pos == "inside"
+    gap = -24 if is_inside else (max(safe_margin, 20) if arrow_pos == "compact" else max(safe_margin + 12, 38))
     head = max(10, arrow_thickness * 3)
 
-    def _draw_label(txt: str, cx: float, cy: float) -> None:
+    def _draw_label(txt: str, cx: float, cy: float, side: str = "none") -> None:
         tw = draw.textlength(txt, font=label_font)
         th = font_size + 6
         ly = cy - th - 12 if label_pos == "above" else cy - th // 2
         lx = cx - tw / 2
+        if not is_inside:
+            if side == "right":
+                lx = max(lx, px + dw + safe_margin)
+            elif side == "top":
+                ly = min(ly, py - safe_margin - th - 4)
+            elif side == "bottom":
+                ly = max(ly, py + dh + safe_margin)
+        lx = max(16.0, min(lx, canvas_size - tw - 16.0))
+        ly = max(144.0, min(ly, canvas_size - 150.0 - th))
         if show_label_bg:
             draw.rounded_rectangle(
                 [(lx - 10, ly - 4), (lx + tw + 10, ly + th + 4)],
@@ -135,30 +155,30 @@ def render_dimensions_infographic(
 
     # Width arrow below product
     if facts.width_cm is not None:
-        ay = min(canvas_size - 175, py + dh + gap)
+        ay = min(canvas_size - 165, py + dh + gap) if not is_inside else py + dh + gap
         span = int(dw * arrow_len_factor)
         x1 = px + (dw - span) // 2
         x2 = x1 + span
         _draw_double_arrow(draw, (x1, ay), (x2, ay), color=arrow_color, width=arrow_thickness, head=head)
-        _draw_label(f"W: {facts.width_cm:g} {unit}", (x1 + x2) / 2, ay)
+        _draw_label(f"W: {facts.width_cm:g} {unit}", (x1 + x2) / 2, ay, side="bottom")
 
     # Length/Depth arrow above product
     if facts.length_cm is not None:
-        ay = max(155, py - gap)
+        ay = max(152, py - gap) if not is_inside else py - gap
         span = int(dw * arrow_len_factor * 0.85)
         x1 = px + (dw - span) // 2
         x2 = x1 + span
         _draw_double_arrow(draw, (x1, ay), (x2, ay), color=arrow_color, width=arrow_thickness, head=head)
-        _draw_label(f"L: {facts.length_cm:g} {unit}", (x1 + x2) / 2, ay)
+        _draw_label(f"L: {facts.length_cm:g} {unit}", (x1 + x2) / 2, ay, side="top")
 
     # Height arrow to the right of product
     if facts.height_cm is not None:
-        ax = min(canvas_size - 120, px + dw + gap)
+        ax = min(canvas_size - max(48, int(h_label_w // 2) + 24), px + dw + gap) if not is_inside else px + dw + gap
         span = int(dh * arrow_len_factor)
         y1 = py + (dh - span) // 2
         y2 = y1 + span
         _draw_double_arrow(draw, (ax, y1), (ax, y2), color=arrow_color, width=arrow_thickness, head=head)
-        _draw_label(f"H: {facts.height_cm:g} {unit}", ax, (y1 + y2) / 2)
+        _draw_label(f"H: {facts.height_cm:g} {unit}", ax, (y1 + y2) / 2, side="right")
 
     # Bottom verified spec pills
     specs: List[str] = []
@@ -171,12 +191,12 @@ def render_dimensions_infographic(
     if facts.weight_grams is not None:
         specs.append(f"Weight: {facts.weight_grams:g} g")
 
-    bar_y = canvas_size - 125
-    draw.rounded_rectangle([(64, bar_y), (canvas_size - 64, bar_y + 72)], radius=14, fill=(244, 244, 246), outline=(215, 215, 215), width=2)
+    bar_y = canvas_size - 134
+    draw.rounded_rectangle([(56, bar_y), (canvas_size - 56, bar_y + 88)], radius=16, fill=(244, 244, 246), outline=(210, 210, 210), width=2)
     summary = "   |   ".join(specs)
-    pill_font = _load_font(24, bold=True)
+    pill_font = _load_font(28, bold=True)
     sw = draw.textlength(summary, font=pill_font)
-    draw.text(((canvas_size - sw) / 2, bar_y + 22), summary, fill=(20, 20, 20), font=pill_font)
+    draw.text(((canvas_size - sw) / 2, bar_y + 28), summary, fill=(20, 20, 20), font=pill_font)
     return canvas
 
 

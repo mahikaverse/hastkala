@@ -15,6 +15,7 @@ class B2BRequirementMatchRequest(BaseModel):
     customization: Optional[str] = Field(None, description="Customization requirements (branding, colors, sizes)")
     description: Optional[str] = Field(None, description="Detailed description of what is needed")
     requirement_id: Optional[str] = Field(None, description="Optional ID if matching an existing posted requirement")
+    language: Optional[str] = Field("en", description="Target language code (en, hi, mr, gu, te, ta, pa)")
 
 
 class B2BMatchedArtisan(BaseModel):

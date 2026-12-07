@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../app/theme/app_colors.dart';
-import '../../../core/helpers/craft_image_helper.dart';
+import '../widgets/b2b_product_image.dart';
 import '../../../core/localization/language_provider.dart';
+import '../../../core/widgets/language_selector_button.dart';
 import '../../../core/models/marketplace_product.dart';
 import '../../../core/models/product_model.dart';
 import '../../products/presentation/product_details_screen.dart';
@@ -154,6 +155,8 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  const LanguageSelectorButton(),
                 ],
               ),
             ),
@@ -403,7 +406,7 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
                             itemCount: _products.length,
                             itemBuilder: (context, index) {
                               final product = _products[index];
-                              return _buildProductCard(product);
+                              return _buildProductCard(product, index);
                             },
                           ),
                         ),
@@ -444,9 +447,10 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
     );
   }
 
-  Widget _buildProductCard(MarketplaceProduct product) {
+  Widget _buildProductCard(MarketplaceProduct product, int index) {
     final lang = LanguageProvider.of(context);
     return GestureDetector(
+      key: ValueKey('explore_card_${product.id}'),
       onTap: () {
         Navigator.push(
           context,
@@ -454,6 +458,8 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
             builder: (_) => ProductDetailsScreen(
               product: Product.fromMarketplaceProduct(product),
               marketplaceProduct: product,
+              marketplaceProducts: _products,
+              initialIndex: index,
             ),
           ),
         );
@@ -483,63 +489,12 @@ class _B2BExploreScreenState extends State<B2BExploreScreen> {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(14),
                   ),
-                  child: Builder(
-                    builder: (context) {
-                      final firstImage = product.imageUrls.isNotEmpty ? product.imageUrls.first.trim() : '';
-                      final hasNetworkImage = firstImage.isNotEmpty &&
-                          (firstImage.startsWith('http://') || firstImage.startsWith('https://'));
-                      final fallbackAsset = CraftImageHelper.getImageForProduct(
-                        productId: product.id,
-                        craftType: product.craftType,
-                        category: product.category,
-                        name: product.name,
-                      );
-
-                      return hasNetworkImage
-                          ? Image.network(
-                              firstImage,
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                              loadingBuilder: (context, child, loadingProgress) {
-                                if (loadingProgress == null) return child;
-                                return Container(
-                                  color: const Color(0xFFF7EFE2),
-                                  child: Center(
-                                    child: SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: AppColors.terracotta.withValues(alpha: 0.4),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                              errorBuilder: (_, __, ___) => Image.asset(
-                                fallbackAsset,
-                                fit: BoxFit.cover,
-                                width: double.infinity,
-                                errorBuilder: (_, __, ___) => Container(
-                                  color: const Color(0xFFF7EFE2),
-                                  child: const Center(
-                                    child: Icon(Icons.palette_outlined, size: 32, color: AppColors.terracotta),
-                                  ),
-                                ),
-                              ),
-                            )
-                          : Image.asset(
-                              fallbackAsset,
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                              errorBuilder: (_, __, ___) => Container(
-                                color: const Color(0xFFF7EFE2),
-                                child: const Center(
-                                  child: Icon(Icons.palette_outlined, size: 32, color: AppColors.terracotta),
-                                ),
-                              ),
-                            );
-                    },
+                  child: B2BProductImage(
+                    productId: product.id,
+                    imageUrl: B2BProductImage.getPrimaryImage(product),
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    showShimmer: true,
                   ),
                 ),
               ),

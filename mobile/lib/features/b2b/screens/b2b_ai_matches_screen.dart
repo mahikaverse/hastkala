@@ -28,17 +28,32 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
   B2BMatchResult? _matchResult;
   String _selectedFilter = 'All';
   Set<String> _enquiredArtisanIds = {};
+  B2BRequirement? _postedRequirement;
+  bool _isPosting = false;
+  String? _lastLangCode;
 
   @override
   void initState() {
     super.initState();
+    if (widget.requirement.id.isNotEmpty) {
+      _postedRequirement = widget.requirement;
+    }
     _loadSentEnquiries();
     if (widget.initialResult != null) {
       _matchResult = widget.initialResult;
       _isLoading = false;
     } else {
       _isLoading = true;
-      _fetchMatches();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final langCode = LanguageProvider.of(context).appLangCode;
+    if (widget.initialResult == null && _lastLangCode != langCode) {
+      _lastLangCode = langCode;
+      _fetchMatches(languageCode: langCode);
     }
   }
 
@@ -56,7 +71,8 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
     }
   }
 
-  Future<void> _fetchMatches() async {
+  Future<void> _fetchMatches({String? languageCode}) async {
+    final langCode = languageCode ?? LanguageProvider.of(context).appLangCode;
     setState(() => _isLoading = true);
     final req = widget.requirement;
     final res = await _service.matchArtisansWithAI(
@@ -72,6 +88,7 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
       customization: req.customization,
       description: req.description,
       requirementId: req.id.isNotEmpty ? req.id : null,
+      languageCode: langCode,
     );
     if (mounted) {
       setState(() {
@@ -79,6 +96,33 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _postRequirementAfterMatch() async {
+    if (_isPosting || _postedRequirement != null) return;
+    final lang = LanguageProvider.of(context);
+    setState(() => _isPosting = true);
+    final result = await _service.createRequirement(widget.requirement);
+    if (!mounted) return;
+    setState(() {
+      _isPosting = false;
+      if (result != null) {
+        _postedRequirement = result;
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result != null
+              ? lang.t('b2bRequirementPosted')
+              : lang.t('b2bFailedTryAgain'),
+        ),
+        backgroundColor:
+            result != null ? AppColors.oliveGreen : Colors.red.shade700,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
   }
 
   List<B2BMatchedArtisan> get _filteredMatches {
@@ -238,6 +282,57 @@ class _B2BAIMatchesScreenState extends State<B2BAIMatchesScreen> {
                   ),
                 ),
               ),
+        bottomNavigationBar: (!_isLoading && _postedRequirement == null)
+            ? Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFDF8F0),
+                  border: Border(
+                    top: BorderSide(
+                      color: AppColors.brown.withValues(alpha: 0.1),
+                    ),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed:
+                            _isPosting ? null : _postRequirementAfterMatch,
+                        icon: _isPosting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.check_circle_outline_rounded,
+                                size: 18),
+                        label: Text(
+                          lang.t('b2bPostRequirement'),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.terracotta,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : null,
       ),
       ),
     );

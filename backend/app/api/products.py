@@ -142,6 +142,30 @@ def create_product(payload: ProductCreatePayload):
         except Exception as e:
             logger.error(f"Failed to process product image: {e}")
 
+    deduped_urls = []
+    seen_urls = set()
+    if final_image_url:
+        deduped_urls.append(final_image_url)
+        seen_urls.add(final_image_url.strip())
+    for idx_u, u in enumerate(list(payload.image_urls or [])):
+        s = (u or "").strip()
+        if not s:
+            continue
+        # If image_base64 produced a new primary URL, skip a local/data URI at index 0
+        # so the uploaded primary image is not duplicated alongside its local path.
+        if idx_u == 0 and payload.image_base64 and (
+            s.startswith("data:")
+            or s.startswith("file://")
+            or s.startswith("/data/")
+            or s.startswith("/storage/")
+            or s.startswith("/var/")
+            or (len(s) > 2 and s[1] == ":" and s[2] in ("\\", "/"))
+        ):
+            continue
+        if s not in seen_urls:
+            seen_urls.add(s)
+            deduped_urls.append(s)
+
     product_dict = {
         "id": product_id,
         "name": payload.name,
@@ -175,7 +199,7 @@ def create_product(payload: ProductCreatePayload):
         "specifications": payload.specifications or {},
         "tags": payload.tags or [],
         "image_url": final_image_url,
-        "image_urls": [u for u in ([final_image_url] + list(payload.image_urls or [])) if u],
+        "image_urls": deduped_urls,
         "stock": payload.stock or 10,
         "is_published": payload.is_published,
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

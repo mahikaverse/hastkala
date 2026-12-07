@@ -657,12 +657,21 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
   }
 
   Future<void> _showAddSlotTypeSheet(WorkflowProject proj) async {
+    final existingRoles = proj.slots.map((s) => s.role).toSet();
     final options = [
+<<<<<<< HEAD
       ('main_image', _isUiHindi ? 'मुख्य प्रोडक्ट फोटो' : 'Main Product Image', Icons.photo_camera_outlined),
       ('package_contents', _isUiHindi ? 'फ्री गिफ्ट / साथ में क्या है' : "What's Included / Free Gifts", Icons.card_giftcard_rounded),
       ('dimensions', _isUiHindi ? 'प्रोडक्ट नाप (Dimensions)' : 'Dimensions Graphic', Icons.straighten_rounded),
       ('lifestyle', _isUiHindi ? 'लाइफस्टाइल सीन' : 'Lifestyle Scene', Icons.weekend_outlined),
       ('product_details', _isUiHindi ? 'टेक्सचर / बारीक विवरण' : 'Texture / Detail', Icons.zoom_in_rounded),
+=======
+      ('main_image', _voice.isHindi ? 'मुख्य प्रोडक्ट फोटो' : 'Main Product Image', Icons.photo_camera_outlined),
+      ('package_contents', _voice.isHindi ? 'फ्री गिफ्ट / साथ में क्या है' : "Free Gift / What's Included", Icons.card_giftcard_rounded),
+      ('dimensions', _voice.isHindi ? 'प्रोडक्ट नाप (Dimensions)' : 'Product Dimensions', Icons.straighten_rounded),
+      ('lifestyle', _voice.isHindi ? 'लाइफस्टाइल सीन' : 'Lifestyle Scene', Icons.weekend_outlined),
+      ('product_details', _voice.isHindi ? 'अन्य एंगल / विवरण' : 'Different Product Angles / Detail', Icons.zoom_in_rounded),
+>>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
     ];
     final picked = await showModalBottomSheet<(String, String)>(
       context: context,
@@ -673,15 +682,49 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
             Padding(
               padding: const EdgeInsets.all(14),
               child: Text(
+<<<<<<< HEAD
                 _isUiHindi ? 'कौन सी फोटो जोड़नी है?' : 'Choose Image Type to Add',
+=======
+                _voice.isHindi ? 'कौन सी फोटो जोड़नी है?' : 'Choose Image Category to Add',
+>>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
               ),
             ),
-            ...options.map((o) => ListTile(
-                  leading: Icon(o.$3, color: AppColors.brown),
-                  title: Text(o.$2),
-                  onTap: () => Navigator.pop(ctx, (o.$1, o.$2)),
-                )),
+            ...options.map((o) {
+              final added = existingRoles.contains(o.$1);
+              return ListTile(
+                enabled: !added,
+                leading: Icon(
+                  o.$3,
+                  color: added ? Colors.grey : AppColors.brown,
+                ),
+                title: Text(
+                  o.$2,
+                  style: TextStyle(
+                    color: added ? Colors.grey : AppColors.charcoal,
+                    fontWeight: added ? FontWeight.w500 : FontWeight.w600,
+                  ),
+                ),
+                trailing: added
+                    ? Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.oliveGreen.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          _voice.isHindi ? 'जोड़ा गया' : 'Added',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.oliveGreen,
+                          ),
+                        ),
+                      )
+                    : null,
+                onTap: added ? null : () => Navigator.pop(ctx, (o.$1, o.$2)),
+              );
+            }),
           ],
         ),
       ),
@@ -692,11 +735,20 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
       role: picked.$1,
       title: picked.$2,
     );
-    if (mounted) setState(() => _project = u);
+    if (!mounted) return;
+    setState(() => _project = u);
+    // Open Free Gift Builder directly without launching camera
+    if (picked.$1 == 'package_contents') {
+      final giftSlot = u.slots.firstWhere(
+        (s) => s.role == 'package_contents',
+        orElse: () => u.slots.last,
+      );
+      await _openSimpleEditor(giftSlot);
+    }
   }
 
   Widget _buildFlexibleStudio(WorkflowProject proj) {
-    final capturedCount = proj.slots.where((s) => s.originalUrl != null).length;
+    final capturedCount = proj.slots.where((s) => s.originalUrl != null || s.processedUrl != null).length;
     return Column(
       children: [
         Padding(
@@ -711,8 +763,15 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   onPressed: () {
-                    final next = proj.slots.firstWhere((s) => s.originalUrl == null, orElse: () => proj.slots.first);
-                    _captureForSlot(next);
+                    final next = proj.slots.firstWhere(
+                      (s) => s.originalUrl == null && s.role != 'package_contents',
+                      orElse: () => proj.slots.first,
+                    );
+                    if (next.role == 'package_contents') {
+                      _openSimpleEditor(next);
+                    } else {
+                      _captureForSlot(next);
+                    }
                   },
                   icon: const Icon(Icons.camera_alt_rounded, size: 22),
                   label: Text(_isUiHindi ? 'कैमरा खोलें' : 'Take Photo'),
@@ -775,7 +834,13 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                 child: Row(
                   children: [
                     InkWell(
-                      onTap: () => s.originalUrl == null ? _captureForSlot(s) : _openSlotPreview(s),
+                      onTap: () {
+                        if (s.role == 'package_contents') {
+                          s.processedUrl != null ? _openSlotPreview(s) : _openSimpleEditor(s);
+                        } else {
+                          s.originalUrl == null ? _captureForSlot(s) : _openSlotPreview(s);
+                        }
+                      },
                       child: Container(
                         width: 72,
                         height: 72,
@@ -804,8 +869,15 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                                 const Icon(Icons.check_circle, size: 15, color: Color(0xFF2E6F40)),
                               if (s.status == 'approved') const SizedBox(width: 4),
                               Text(
+<<<<<<< HEAD
                                 s.originalUrl == null
                                     ? (_isUiHindi ? 'फोटो बाकी है' : 'Tap camera to add')
+=======
+                                (s.originalUrl == null && s.processedUrl == null)
+                                    ? (s.role == 'package_contents'
+                                        ? (_voice.isHindi ? 'गिफ्ट फोटो जोड़ें' : 'Tap to build Free Gifts')
+                                        : (_voice.isHindi ? 'फोटो बाकी है' : 'Tap camera to add'))
+>>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
                                     : (s.status == 'approved'
                                         ? (_isUiHindi ? 'तैयार है' : 'Approved')
                                         : (_isUiHindi ? 'प्रीव्यू / सुधारें' : 'Preview & Edit')),
@@ -813,7 +885,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                               ),
                             ],
                           ),
-                          if (s.originalUrl != null) ...[
+                          if (s.originalUrl != null || s.processedUrl != null) ...[
                             const SizedBox(height: 6),
                             SizedBox(
                               height: 30,
@@ -831,12 +903,13 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                         ],
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Camera',
-                      icon: const Icon(Icons.camera_alt_outlined),
-                      onPressed: () => _captureForSlot(s),
-                    ),
-                    if (s.originalUrl != null)
+                    if (s.role != 'package_contents')
+                      IconButton(
+                        tooltip: 'Camera',
+                        icon: const Icon(Icons.camera_alt_outlined),
+                        onPressed: () => _captureForSlot(s),
+                      ),
+                    if (s.role == 'package_contents' || s.originalUrl != null || s.processedUrl != null)
                       IconButton(
                         tooltip: 'Edit',
                         icon: const Icon(Icons.auto_fix_high_outlined),

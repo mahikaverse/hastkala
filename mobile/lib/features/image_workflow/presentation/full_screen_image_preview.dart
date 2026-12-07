@@ -85,14 +85,18 @@ class _FullScreenImagePreviewState extends State<FullScreenImagePreview> {
         ],
       ),
       body: Center(
-        child: url.isEmpty
-            ? const Icon(Icons.image_not_supported_outlined, color: Colors.white54, size: 64)
-            : InteractiveViewer(
-                minScale: 0.8,
-                maxScale: 5.0,
-                child: Image.network(
-                  '$url${url.contains('?') ? '&' : '?'}v=${s.historyIndex}_${s.historyLength}',
-                  fit: BoxFit.contain,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: url.isEmpty
+              ? const Icon(Icons.image_not_supported_outlined, color: Colors.white54, size: 64)
+              : InteractiveViewer(
+                  minScale: 0.9,
+                  maxScale: 5.0,
+                  child: Image.network(
+                    '$url${url.contains('?') ? '&' : '?'}v=${s.historyIndex}_${s.historyLength}',
+                    fit: BoxFit.contain,
+                    width: double.infinity,
+                    height: double.infinity,
                   loadingBuilder: (_, child, progress) {
                     if (progress == null) return child;
                     return const Center(
@@ -109,6 +113,7 @@ class _FullScreenImagePreviewState extends State<FullScreenImagePreview> {
                         style: const TextStyle(color: Colors.white70),
                       ),
                     ],
+                    ),
                   ),
                 ),
               ),

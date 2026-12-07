@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
-import '../../../core/helpers/craft_image_helper.dart';
+import '../../../core/widgets/product_image_gallery.dart';
+import '../widgets/b2b_product_image.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/models/models.dart';
 import '../../../core/services/data_service.dart';
@@ -24,7 +25,6 @@ class B2BProductDetailScreen extends StatefulWidget {
 class _B2BProductDetailScreenState extends State<B2BProductDetailScreen> {
   final B2BService _service = B2BService();
   bool _isSaved = false;
-  int _selectedImageIndex = 0;
 
   @override
   void initState() {
@@ -79,136 +79,88 @@ class _B2BProductDetailScreenState extends State<B2BProductDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Image gallery
-            if (product.imageUrls.isNotEmpty)
-              SizedBox(
-                height: 280,
+            // Image gallery + product name & price above thumbnails
+            ProductImageGallery(
+              productId: product.id,
+              imageUrls: B2BProductImage.resolveProductImages(product),
+              infoBelowPreview: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: PageView.builder(
-                        itemCount: product.imageUrls.length,
-                        onPageChanged: (i) => setState(() => _selectedImageIndex = i),
-                        itemBuilder: (context, index) {
-                          return Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: BoxDecoration(
-                              color: AppColors.cream,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: Image.network(
-                                product.imageUrls[index],
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => ClipRRect(
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: Image.asset(
-                                    CraftImageHelper.getImageForProduct(
-                                      productId: product.id,
-                                      craftType: product.craftType,
-                                      category: product.category,
-                                      name: product.name,
-                                    ),
-                                    fit: BoxFit.cover,
-                                    width: double.infinity,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
+                    Text(
+                      product.name,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.brown,
                       ),
                     ),
-                    if (product.imageUrls.length > 1)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: List.generate(
-                            product.imageUrls.length,
-                            (i) => Container(
-                              width: 8,
-                              height: 8,
-                              margin: const EdgeInsets.symmetric(horizontal: 3),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: i == _selectedImageIndex
-                                    ? AppColors.terracotta
-                                    : AppColors.brown.withValues(alpha: 0.2),
-                              ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '₹${product.price.toStringAsFixed(0)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.terracotta,
                             ),
                           ),
                         ),
-                      ),
+                        Text(
+                          ' ${lang.t('b2bPerPiece')}',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.brown.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        const Spacer(),
+                        if (product.stockQuantity > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppColors.oliveGreen.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${lang.t('b2bMoq')}${product.stockQuantity}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.oliveGreen,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if ((product.craftType ?? '').isNotEmpty)
+                          _buildTag(product.craftType ?? '', AppColors.oliveGreen),
+                        if ((product.material ?? '').isNotEmpty)
+                          _buildTag(product.material ?? '', AppColors.mustardGold),
+                        if (product.category.isNotEmpty)
+                          _buildTag(product.category, AppColors.terracotta),
+                      ],
+                    ),
                   ],
                 ),
               ),
+            ),
 
-            // Product info
+            // Product description & remaining info
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Price + stock
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          '₹${product.price.toStringAsFixed(0)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.terracotta,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        ' ${lang.t('b2bPerPiece')}',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: AppColors.brown.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      const Spacer(),
-                      if (product.stockQuantity > 0)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.oliveGreen.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '${lang.t('b2bMoq')}${product.stockQuantity}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.oliveGreen,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Tags
-                    Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      if ((product.craftType ?? '').isNotEmpty)
-                        _buildTag(product.craftType ?? '', AppColors.oliveGreen),
-                      if ((product.material ?? '').isNotEmpty)
-                        _buildTag(product.material ?? '', AppColors.mustardGold),
-                      if (product.category.isNotEmpty)
-                        _buildTag(product.category, AppColors.terracotta),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
                   // Description
                   Text(
                     lang.t('b2bDescription'),
@@ -328,14 +280,14 @@ class _B2BProductDetailScreenState extends State<B2BProductDetailScreen> {
                     SnackBar(
                       content: Row(
                         children: [
-                          const Text('Added to Cart'),
+                          Text(lang.t('buyerAddedToCart')),
                           const Spacer(),
                           GestureDetector(
                             onTap: () {
                               ScaffoldMessenger.of(context).hideCurrentSnackBar();
                               Navigator.pushNamed(context, AppRoutes.cart);
                             },
-                            child: Text('View Cart', style: TextStyle(color: AppColors.mustardGold, fontWeight: FontWeight.bold)),
+                            child: Text(lang.t('buyerViewCart'), style: TextStyle(color: AppColors.mustardGold, fontWeight: FontWeight.bold)),
                           ),
                         ],
                       ),

@@ -81,7 +81,8 @@ class _ProductListingScreenState extends State<ProductListingScreen> {
       case 'Price: High to Low':
         list = List.from(list)..sort((a, b) => b.price.compareTo(a.price));
       case 'Newest':
-        list = list.reversed.toList();
+        // publishedProducts is already sorted newest-first by createdAt descending.
+        break;
       default:
         break;
     }
@@ -358,7 +359,11 @@ class _ProductListingScreenState extends State<ProductListingScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => ProductDetailsScreen(product: product),
+                builder: (_) => ProductDetailsScreen(
+                  product: product,
+                  products: products,
+                  initialIndex: index,
+                ),
               ),
             );
           },

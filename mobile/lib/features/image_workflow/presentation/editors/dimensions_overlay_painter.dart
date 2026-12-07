@@ -16,6 +16,7 @@ class DimensionStyleState {
   Color fontColor;
   bool showLabelBg;
   Color labelBgColor;
+  double safeMargin;
 
   DimensionStyleState({
     this.width = '',
@@ -32,6 +33,7 @@ class DimensionStyleState {
     this.fontColor = const Color(0xFF111827),
     this.showLabelBg = true,
     this.labelBgColor = const Color(0xFFFFFFFF),
+    this.safeMargin = 16.0,
   });
 
   String _toHex(Color c) {
@@ -55,16 +57,61 @@ class DimensionStyleState {
 
 class DimensionsOverlayPainter extends CustomPainter {
   final DimensionStyleState state;
+  final double? productAspectRatio;
+  final EdgeInsets productInsets;
 
-  DimensionsOverlayPainter({required this.state});
+  DimensionsOverlayPainter({
+    required this.state,
+    this.productAspectRatio,
+    this.productInsets = const EdgeInsets.fromLTRB(36, 56, 86, 56),
+  });
+
+  /// Computes the exact rendered product rectangle inside [canvasSize] using [BoxFit.contain]
+  /// within [productInsets], so arrows and labels align to the true product boundary.
+  static Rect computeProductRect(
+    Size canvasSize,
+    EdgeInsets insets,
+    double? aspectRatio,
+  ) {
+    final availW = math.max(40.0, canvasSize.width - insets.horizontal);
+    final availH = math.max(40.0, canvasSize.height - insets.vertical);
+    final ar = (aspectRatio != null && aspectRatio > 0.05 && aspectRatio < 20.0)
+        ? aspectRatio
+        : 1.0;
+
+    double pw;
+    double ph;
+    if (availW / availH > ar) {
+      ph = availH;
+      pw = ph * ar;
+    } else {
+      pw = availW;
+      ph = pw / ar;
+    }
+    final left = insets.left + (availW - pw) / 2;
+    final top = insets.top + (availH - ph) / 2;
+    return Rect.fromLTWH(left, top, pw, ph);
+  }
+
+  TextPainter _measureLabel(String text) {
+    return TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: state.fontSize,
+          fontWeight: state.fontWeight,
+          color: state.fontColor,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final pad = math.min(w, h) * 0.14;
-    final drawW = w - pad * 2;
-    final drawH = h - pad * 2;
+    final pRect = computeProductRect(size, productInsets, productAspectRatio);
 
     final paint = Paint()
       ..color = state.arrowColor
@@ -72,36 +119,79 @@ class DimensionsOverlayPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
-    final gap = state.arrowPosition == 'inside'
+    final bool isInside = state.arrowPosition == 'inside';
+    final double baseGap = isInside
         ? -14.0
-        : (state.arrowPosition == 'compact' ? 10.0 : 22.0);
+        : (state.arrowPosition == 'compact' ? state.safeMargin * 0.75 : state.safeMargin * 1.25);
     final len = state.arrowLength.clamp(0.5, 1.0);
 
     if (state.width.trim().isNotEmpty) {
-      final y = (pad + drawH + gap).clamp(24.0, h - 24.0);
-      final span = drawW * len;
-      final x1 = (w - span) / 2;
+      final labelText = 'W: ${state.width.trim()} ${state.unit}';
+      final tp = _measureLabel(labelText);
+      final minSafeY = isInside
+          ? pRect.bottom + baseGap
+          : pRect.bottom + math.max(baseGap, state.safeMargin);
+      final maxY = h - tp.height / 2 - 8.0;
+      final y = minSafeY.clamp(24.0, math.max(24.0, maxY)).toDouble();
+      final span = pRect.width * len;
+      final x1 = pRect.center.dx - span / 2;
       final x2 = x1 + span;
       _arrow(canvas, Offset(x1, y), Offset(x2, y), paint);
-      _label(canvas, 'W: ${state.width.trim()} ${state.unit}', Offset((x1 + x2) / 2, y));
+      _label(
+        canvas,
+        size,
+        pRect,
+        tp,
+        Offset((x1 + x2) / 2, y),
+        side: 'bottom',
+        enforceOutside: !isInside,
+      );
     }
 
     if (state.height.trim().isNotEmpty) {
-      final x = (pad + drawW + gap).clamp(28.0, w - 28.0);
-      final span = drawH * len;
-      final y1 = (h - span) / 2;
+      final labelText = 'H: ${state.height.trim()} ${state.unit}';
+      final tp = _measureLabel(labelText);
+      final minSafeX = isInside
+          ? pRect.right + baseGap
+          : pRect.right + math.max(baseGap, state.safeMargin);
+      final maxX = w - 18.0;
+      final x = minSafeX.clamp(24.0, math.max(24.0, maxX)).toDouble();
+      final span = pRect.height * len;
+      final y1 = pRect.center.dy - span / 2;
       final y2 = y1 + span;
       _arrow(canvas, Offset(x, y1), Offset(x, y2), paint);
-      _label(canvas, 'H: ${state.height.trim()} ${state.unit}', Offset(x, (y1 + y2) / 2));
+      _label(
+        canvas,
+        size,
+        pRect,
+        tp,
+        Offset(x, (y1 + y2) / 2),
+        side: 'right',
+        enforceOutside: !isInside,
+      );
     }
 
     if (state.length.trim().isNotEmpty) {
-      final y = (pad - gap).clamp(24.0, h - 24.0);
-      final span = drawW * len * 0.8;
-      final x1 = (w - span) / 2;
+      final labelText = 'L: ${state.length.trim()} ${state.unit}';
+      final tp = _measureLabel(labelText);
+      final maxSafeY = isInside
+          ? pRect.top - baseGap
+          : pRect.top - math.max(baseGap, state.safeMargin);
+      final minY = tp.height / 2 + 8.0;
+      final y = maxSafeY.clamp(minY, math.max(minY, h - 24.0)).toDouble();
+      final span = pRect.width * len * 0.85;
+      final x1 = pRect.center.dx - span / 2;
       final x2 = x1 + span;
       _arrow(canvas, Offset(x1, y), Offset(x2, y), paint);
-      _label(canvas, 'L: ${state.length.trim()} ${state.unit}', Offset((x1 + x2) / 2, y));
+      _label(
+        canvas,
+        size,
+        pRect,
+        tp,
+        Offset((x1 + x2) / 2, y),
+        side: 'top',
+        enforceOutside: !isInside,
+      );
     }
   }
 
@@ -116,22 +206,48 @@ class DimensionsOverlayPainter extends CustomPainter {
     canvas.drawLine(b, Offset(b.dx - head * math.cos(ang - sp), b.dy - head * math.sin(ang - sp)), paint);
   }
 
-  void _label(Canvas canvas, String text, Offset anchor) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontSize: state.fontSize,
-          fontWeight: state.fontWeight,
-          color: state.fontColor,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-
-    final center = state.labelPosition == 'above'
-        ? Offset(anchor.dx, anchor.dy - tp.height / 2 - 10)
+  void _label(
+    Canvas canvas,
+    Size canvasSize,
+    Rect productRect,
+    TextPainter tp,
+    Offset anchor, {
+    required String side,
+    required bool enforceOutside,
+  }) {
+    final halfW = tp.width / 2 + 10;
+    final halfH = tp.height / 2 + 6;
+    Offset rawCenter = state.labelPosition == 'above'
+        ? Offset(anchor.dx, anchor.dy - halfH - 4)
         : anchor;
+
+    if (enforceOutside) {
+      if (side == 'right') {
+        final minRightX = productRect.right + state.safeMargin + halfW;
+        if (minRightX + halfW <= canvasSize.width - 4) {
+          rawCenter = Offset(math.max(rawCenter.dx, minRightX), rawCenter.dy);
+        } else {
+          // If right edge is tight for a very long label, place it above/below the right arrow
+          // outside the product's right/top boundary rather than overlapping the product.
+          final altY = math.max(halfH + 4, productRect.top - state.safeMargin - halfH);
+          rawCenter = Offset(
+            (canvasSize.width - halfW - 6).clamp(halfW + 4, canvasSize.width - halfW - 4),
+            altY,
+          );
+        }
+      } else if (side == 'top') {
+        final maxTopY = productRect.top - state.safeMargin - halfH;
+        rawCenter = Offset(rawCenter.dx, math.min(rawCenter.dy, maxTopY));
+      } else if (side == 'bottom') {
+        final minBotY = productRect.bottom + state.safeMargin + halfH;
+        rawCenter = Offset(rawCenter.dx, math.max(rawCenter.dy, minBotY));
+      }
+    }
+
+    final center = Offset(
+      rawCenter.dx.clamp(halfW + 4, math.max(halfW + 4, canvasSize.width - halfW - 4)),
+      rawCenter.dy.clamp(halfH + 4, math.max(halfH + 4, canvasSize.height - halfH - 4)),
+    );
 
     if (state.showLabelBg) {
       final rr = RRect.fromRectAndRadius(

@@ -6,6 +6,7 @@ import '../../../app/theme/app_dimensions.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/models/product_model.dart';
 import '../../../core/widgets/adaptive_product_image.dart';
+import '../../products/presentation/product_details_screen.dart';
 import '../../../core/widgets/hastkala_bottom_nav.dart';
 
 class ManageProductsScreen extends StatefulWidget {
@@ -395,7 +396,21 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
               children: [
                 // Product Image
                 GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, AppRoutes.productDetails, arguments: ap.product),
+                  onTap: () {
+                    final filtered = _filteredProducts;
+                    final all = filtered.map((e) => e.product).toList();
+                    final idx = filtered.indexOf(ap).clamp(0, all.isEmpty ? 0 : all.length - 1);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ProductDetailsScreen(
+                          product: ap.product,
+                          products: all,
+                          initialIndex: idx,
+                        ),
+                      ),
+                    );
+                  },
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
                     child: AdaptiveProductImage(
@@ -648,7 +663,19 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
               }),
               _menuTile(Icons.visibility_outlined, 'View Product', () {
                 Navigator.pop(ctx);
-                Navigator.pushNamed(context, AppRoutes.productDetails, arguments: ap.product);
+                final filtered = _filteredProducts;
+                final all = filtered.map((e) => e.product).toList();
+                final idx = filtered.indexOf(ap).clamp(0, all.isEmpty ? 0 : all.length - 1);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ProductDetailsScreen(
+                      product: ap.product,
+                      products: all,
+                      initialIndex: idx,
+                    ),
+                  ),
+                );
               }),
               _menuTile(Icons.content_copy, 'Duplicate', () {
                 Navigator.pop(ctx);

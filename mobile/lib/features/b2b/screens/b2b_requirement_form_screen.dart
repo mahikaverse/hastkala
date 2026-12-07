@@ -11,8 +11,14 @@ import 'b2b_ai_matches_screen.dart';
 class B2BRequirementFormScreen extends StatefulWidget {
   final B2BRequirement? requirement;
   final MarketplaceProduct? product;
+  final bool fromArtisanProfile;
 
-  const B2BRequirementFormScreen({super.key, this.requirement, this.product});
+  const B2BRequirementFormScreen({
+    super.key,
+    this.requirement,
+    this.product,
+    this.fromArtisanProfile = false,
+  });
 
   @override
   State<B2BRequirementFormScreen> createState() => _B2BRequirementFormScreenState();
@@ -29,8 +35,19 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
   final _customizationController = TextEditingController();
   final B2BService _service = B2BService();
   bool _isSubmitting = false;
+  bool _isDemoFilled = false;
   String? _selectedCategory;
   DateTime? _deadline;
+
+  static const String _demoTitle = 'Handcrafted Terracotta Pots';
+  static const String _demoQuantity = '100';
+  static const String _demoBudgetMin = '15000';
+  static const String _demoBudgetMax = '25000';
+  static const String _demoLocation = 'Jaipur, Rajasthan';
+  static const String _demoCustomization =
+      'Natural terracotta clay finish with matte glaze and eco-friendly gift packaging';
+  static const String _demoDescription =
+      'Bulk requirement for 100 handcrafted terracotta pots made from natural clay, suitable for home decoration, indoor planters, and festive gifting.';
   static const List<String> _defaultCategories = [
     'Pottery & Ceramics',
     'Textiles & Handloom',
@@ -114,6 +131,99 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
     super.dispose();
   }
 
+  String _resolveDemoCategory(List<String> available) {
+    for (final preferred in const ['Pottery & Ceramics', 'Pottery', 'Home Decor']) {
+      if (available.contains(preferred)) return preferred;
+    }
+    return available.isNotEmpty ? available.first : 'Other';
+  }
+
+  bool get _hasUserEnteredData {
+    return _titleController.text.trim().isNotEmpty ||
+        _descriptionController.text.trim().isNotEmpty ||
+        _quantityController.text.trim().isNotEmpty ||
+        _budgetMinController.text.trim().isNotEmpty ||
+        _budgetMaxController.text.trim().isNotEmpty ||
+        _locationController.text.trim().isNotEmpty ||
+        _customizationController.text.trim().isNotEmpty ||
+        _selectedCategory != null ||
+        _deadline != null;
+  }
+
+  bool get _matchesCurrentDemoData {
+    return _isDemoFilled &&
+        _titleController.text == _demoTitle &&
+        _quantityController.text == _demoQuantity &&
+        _budgetMinController.text == _demoBudgetMin &&
+        _budgetMaxController.text == _demoBudgetMax &&
+        _locationController.text == _demoLocation &&
+        _customizationController.text == _demoCustomization &&
+        _descriptionController.text == _demoDescription;
+  }
+
+  Future<void> _onDemoFillPressed() async {
+    if (_hasUserEnteredData && !_matchesCurrentDemoData) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: Colors.white,
+          title: const Text(
+            'Replace existing data?',
+            style: TextStyle(color: Colors.black87, fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          content: const Text(
+            'Demo Fill will replace the fields you have already entered with sample requirement data.',
+            style: TextStyle(color: Colors.black54, fontSize: 13.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel', style: TextStyle(color: Colors.black54)),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.black87,
+                foregroundColor: Colors.white,
+                elevation: 0,
+              ),
+              child: const Text('Fill Demo Data'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    _applyDemoData();
+  }
+
+  void _applyDemoData() {
+    final validCats = _categories.toSet().toList();
+    setState(() {
+      _titleController.text = _demoTitle;
+      _selectedCategory = _resolveDemoCategory(validCats);
+      _quantityController.text = _demoQuantity;
+      _budgetMinController.text = _demoBudgetMin;
+      _budgetMaxController.text = _demoBudgetMax;
+      _locationController.text = _demoLocation;
+      _deadline = DateTime.now().add(const Duration(days: 21));
+      _customizationController.text = _demoCustomization;
+      _descriptionController.text = _demoDescription;
+      _isDemoFilled = true;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Demo data filled successfully'),
+        backgroundColor: Colors.black87,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = LanguageProvider.of(context);
@@ -166,6 +276,45 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Compact Demo Fill bar near top of form
+                Row(
+                  children: [
+                    Text(
+                      'Sample data for quick testing',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                    const Spacer(),
+                    OutlinedButton.icon(
+                      key: const ValueKey('demo_fill_button'),
+                      onPressed: _isSubmitting ? null : _onDemoFillPressed,
+                      icon: const Icon(Icons.bolt_rounded, size: 15, color: Colors.black87),
+                      label: const Text(
+                        'Demo Fill',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: Colors.black87,
+                        side: BorderSide(color: Colors.grey.shade300),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
                 // Title
                 Text(
                   lang.t('b2bTitleLabel'),
@@ -181,7 +330,7 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
 
                 // Category
                 Text(
-                  lang.t('b2bCategoryLabel'),
+                  lang.t('b2bCategory'),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.brown.withValues(alpha: 0.7)),
                 ),
                 const SizedBox(height: 6),
@@ -230,7 +379,7 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
 
               // Budget range
               Text(
-                lang.t('b2bBudgetRangeLabel'),
+                lang.t('b2bBudgetRange'),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.brown.withValues(alpha: 0.7)),
               ),
               const SizedBox(height: 6),
@@ -240,7 +389,7 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
                     child: TextFormField(
                       controller: _budgetMinController,
                       keyboardType: TextInputType.number,
-                      decoration: _inputDecoration(lang.t('b2bBudgetMin')),
+                      decoration: _inputDecoration(lang.t('b2bMinPrice')),
                     ),
                   ),
                   const Padding(
@@ -251,7 +400,7 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
                     child: TextFormField(
                       controller: _budgetMaxController,
                       keyboardType: TextInputType.number,
-                      decoration: _inputDecoration(lang.t('b2bBudgetMax')),
+                      decoration: _inputDecoration(lang.t('b2bMaxPrice')),
                     ),
                   ),
                 ],
@@ -260,13 +409,13 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
 
               // Delivery location
               Text(
-                lang.t('b2bDeliveryLocationLabel'),
+                lang.t('b2bDeliveryLocation'),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.brown.withValues(alpha: 0.7)),
               ),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _locationController,
-                decoration: _inputDecoration(lang.t('b2bDeliveryLocationHint')),
+                decoration: _inputDecoration(lang.t('b2bCityState')),
               ),
               const SizedBox(height: 16),
 
@@ -314,7 +463,7 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
 
               // Customization
               Text(
-                lang.t('b2bCustomizationLabel'),
+                lang.t('b2bCustomization'),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.brown.withValues(alpha: 0.7)),
               ),
               const SizedBox(height: 6),
@@ -339,8 +488,9 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
               ),
               const SizedBox(height: 20),
 
-              // AI Matcher Quick Card
-              Container(
+              // AI Matcher Quick Card (hidden when posting directly from an artisan profile)
+              if (!widget.fromArtisanProfile)
+                Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -404,6 +554,7 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
                 ),
               ),
 
+<<<<<<< HEAD
               const SizedBox(height: 20),
 
               // Submit
@@ -447,7 +598,57 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
                   ),
                 ),
               ),
+=======
+              const SizedBox(height: 12),
+>>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
             ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFFFDF8F0),
+          border: Border(
+            top: BorderSide(color: AppColors.brown.withValues(alpha: 0.1)),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+            child: SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _isSubmitting
+                    ? null
+                    : ((isEdit || widget.fromArtisanProfile)
+                        ? _submit
+                        : _previewAIMatches),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.terracotta,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: AppColors.terracotta.withValues(alpha: 0.5),
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      )
+                    : Text(
+                        isEdit
+                            ? lang.t('b2bUpdateRequirement')
+                            : (widget.fromArtisanProfile
+                                ? lang.t('b2bPostRequirement')
+                                : lang.t('b2bMatchAi')),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+              ),
+            ),
           ),
         ),
       ),
@@ -498,15 +699,17 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
 
   void _previewAIMatches() {
     final lang = LanguageProvider.of(context);
-    if (_titleController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(lang.t('b2bAiMatcherTitleRequired')),
-          backgroundColor: AppColors.terracotta,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
+    if (!_formKey.currentState!.validate()) {
+      if (_titleController.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(lang.t('b2bEnterTitleFirst')),
+            backgroundColor: AppColors.terracotta,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
       return;
     }
 
@@ -539,37 +742,7 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
     final lang = LanguageProvider.of(context);
     if (!_formKey.currentState!.validate()) return;
 
-    final p = widget.product;
     final qty = int.tryParse(_quantityController.text) ?? 0;
-    if (p != null) {
-      if (!p.bulkOrderAvailable) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Not Available for Bulk Orders'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-        return;
-      }
-      if (qty < p.minBulkQuantity) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Minimum bulk order quantity (MOQ) is ${p.minBulkQuantity} units.'),
-            backgroundColor: AppColors.terracotta,
-          ),
-        );
-        return;
-      }
-      if (qty > p.stockQuantity && !p.canProduceMore) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('This product is currently not available in the requested bulk quantity.'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-        return;
-      }
-    }
 
     setState(() => _isSubmitting = true);
 
@@ -602,23 +775,27 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
       if (result != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(widget.requirement != null ? lang.t('b2bReqUpdated') : lang.t('b2bReqPosted')),
+            content: Text(widget.requirement != null ? lang.t('b2bRequirementUpdated') : lang.t('b2bRequirementPosted')),
             backgroundColor: AppColors.oliveGreen,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
-        // Automatically navigate to AI matched artisans
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => B2BAIMatchesScreen(requirement: result),
-          ),
-        );
+        if (widget.fromArtisanProfile) {
+          Navigator.pop(context, result);
+        } else {
+          // Automatically navigate to AI matched artisans
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => B2BAIMatchesScreen(requirement: result),
+            ),
+          );
+        }
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(lang.t('b2bReqFailed')),
+            content: Text(lang.t('b2bFailedTryAgain')),
             backgroundColor: Colors.red.shade700,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
