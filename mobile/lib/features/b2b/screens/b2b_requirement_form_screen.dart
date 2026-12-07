@@ -554,53 +554,7 @@ class _B2BRequirementFormScreenState extends State<B2BRequirementFormScreen> {
                 ),
               ),
 
-<<<<<<< HEAD
-              const SizedBox(height: 20),
-
-              // Submit
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _isSubmitting ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.terracotta,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.terracotta.withValues(alpha: 0.5),
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                        )
-                      : Text(
-                          isEdit ? lang.t('b2bUpdateRequirement') : lang.t('b2bPostAndFindArtisans'),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Center(
-                child: TextButton.icon(
-                  onPressed: _isSubmitting ? null : _quickFillSample,
-                  icon: const Icon(Icons.auto_fix_high, size: 16, color: AppColors.terracotta),
-                  label: const Text(
-                    'Quick Fill Sample Request',
-                    style: TextStyle(
-                      color: AppColors.terracotta,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-=======
               const SizedBox(height: 12),
->>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
             ],
           ),
         ),

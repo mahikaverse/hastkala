@@ -659,19 +659,11 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
   Future<void> _showAddSlotTypeSheet(WorkflowProject proj) async {
     final existingRoles = proj.slots.map((s) => s.role).toSet();
     final options = [
-<<<<<<< HEAD
-      ('main_image', _isUiHindi ? 'मुख्य प्रोडक्ट फोटो' : 'Main Product Image', Icons.photo_camera_outlined),
-      ('package_contents', _isUiHindi ? 'फ्री गिफ्ट / साथ में क्या है' : "What's Included / Free Gifts", Icons.card_giftcard_rounded),
-      ('dimensions', _isUiHindi ? 'प्रोडक्ट नाप (Dimensions)' : 'Dimensions Graphic', Icons.straighten_rounded),
-      ('lifestyle', _isUiHindi ? 'लाइफस्टाइल सीन' : 'Lifestyle Scene', Icons.weekend_outlined),
-      ('product_details', _isUiHindi ? 'टेक्सचर / बारीक विवरण' : 'Texture / Detail', Icons.zoom_in_rounded),
-=======
       ('main_image', _voice.isHindi ? 'मुख्य प्रोडक्ट फोटो' : 'Main Product Image', Icons.photo_camera_outlined),
       ('package_contents', _voice.isHindi ? 'फ्री गिफ्ट / साथ में क्या है' : "Free Gift / What's Included", Icons.card_giftcard_rounded),
       ('dimensions', _voice.isHindi ? 'प्रोडक्ट नाप (Dimensions)' : 'Product Dimensions', Icons.straighten_rounded),
       ('lifestyle', _voice.isHindi ? 'लाइफस्टाइल सीन' : 'Lifestyle Scene', Icons.weekend_outlined),
       ('product_details', _voice.isHindi ? 'अन्य एंगल / विवरण' : 'Different Product Angles / Detail', Icons.zoom_in_rounded),
->>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
     ];
     final picked = await showModalBottomSheet<(String, String)>(
       context: context,
@@ -682,11 +674,7 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
             Padding(
               padding: const EdgeInsets.all(14),
               child: Text(
-<<<<<<< HEAD
-                _isUiHindi ? 'कौन सी फोटो जोड़नी है?' : 'Choose Image Type to Add',
-=======
                 _voice.isHindi ? 'कौन सी फोटो जोड़नी है?' : 'Choose Image Category to Add',
->>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
               ),
             ),
@@ -869,15 +857,10 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                                 const Icon(Icons.check_circle, size: 15, color: Color(0xFF2E6F40)),
                               if (s.status == 'approved') const SizedBox(width: 4),
                               Text(
-<<<<<<< HEAD
-                                s.originalUrl == null
-                                    ? (_isUiHindi ? 'फोटो बाकी है' : 'Tap camera to add')
-=======
                                 (s.originalUrl == null && s.processedUrl == null)
                                     ? (s.role == 'package_contents'
                                         ? (_voice.isHindi ? 'गिफ्ट फोटो जोड़ें' : 'Tap to build Free Gifts')
                                         : (_voice.isHindi ? 'फोटो बाकी है' : 'Tap camera to add'))
->>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
                                     : (s.status == 'approved'
                                         ? (_isUiHindi ? 'तैयार है' : 'Approved')
                                         : (_isUiHindi ? 'प्रीव्यू / सुधारें' : 'Preview & Edit')),

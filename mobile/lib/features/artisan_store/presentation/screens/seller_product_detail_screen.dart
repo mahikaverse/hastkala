@@ -209,65 +209,6 @@ class _SellerProductDetailScreenState extends State<SellerProductDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-<<<<<<< HEAD
-                  _buildStatusBadge(product),
-                  const SizedBox(height: AppDimensions.sm),
-                  Text(product.name, style: AppTextStyles.headlineSmall.copyWith(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text('₹${product.effectivePrice.toInt()}', style: AppTextStyles.headlineSmall.copyWith(
-                    color: AppColors.brown, fontWeight: FontWeight.bold,
-                  )),
-                  if (product.hasDiscount) ...[
-                    const SizedBox(height: 2),
-                    Text('Was ₹${product.price.toInt()} (${product.discountPercent.toStringAsFixed(0)}% off)',
-                      style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary)),
-                  ],
-                  const SizedBox(height: AppDimensions.md),
-                  if (product.imageUrls.length > 1) ...[
-                    SizedBox(
-                      height: 60,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: product.imageUrls.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 8),
-                        itemBuilder: (_, idx) {
-                          final isSelected = idx == _currentImageIndex;
-                          return GestureDetector(
-                            onTap: () {
-                              setState(() => _currentImageIndex = idx);
-                              if (_imagePageController.hasClients) {
-                                _imagePageController.animateToPage(
-                                  idx,
-                                  duration: const Duration(milliseconds: 250),
-                                  curve: Curves.easeOut,
-                                );
-                              }
-                            },
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(11),
-                                border: Border.all(
-                                  color: isSelected ? AppColors.terracotta : Colors.transparent,
-                                  width: 2,
-                                ),
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(9),
-                                child: SizedBox(
-                                  width: 58,
-                                  height: 58,
-                                  child: AdaptiveProductImage(imageUrl: product.imageUrls[idx], fit: BoxFit.cover),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: AppDimensions.md),
-                  ],
-=======
->>>>>>> 51a8345 (feat: upgrade product gallery, live image/dimension/free-gift editors, B2B matching & language sync)
                   _buildAllDetailSections(product),
                   if (product.tags.isNotEmpty) ...[
                     const SizedBox(height: AppDimensions.lg),
