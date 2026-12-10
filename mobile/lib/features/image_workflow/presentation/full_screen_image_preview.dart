@@ -93,7 +93,8 @@ class _FullScreenImagePreviewState extends State<FullScreenImagePreview> {
                   minScale: 0.9,
                   maxScale: 5.0,
                   child: Image.network(
-                    '$url${url.contains('?') ? '&' : '?'}v=${s.historyIndex}_${s.historyLength}',
+                    '$url${url.contains('?') ? '&' : '?'}v=${s.cacheVersion}',
+                    key: ValueKey('${url}_${s.cacheVersion}'),
                     fit: BoxFit.contain,
                     width: double.infinity,
                     height: double.infinity,

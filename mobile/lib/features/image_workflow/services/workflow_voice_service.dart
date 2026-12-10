@@ -21,6 +21,9 @@ class WorkflowVoiceService {
   final stt.SpeechToText _stt = stt.SpeechToText();
 
   String _lastInstruction = '';
+  Map<String, String>? _lastLocalizedMap;
+  String? _lastFallbackEn;
+  String? _lastRole;
   bool _sttAvailable = false;
 
   /// Always synced with HastKala's global AI Voice Language (set via DualLanguageSelectorSheet).
@@ -49,6 +52,9 @@ class WorkflowVoiceService {
   }
 
   Future<void> speakMap(Map<String, String> localized, String fallbackEn) async {
+    _lastLocalizedMap = localized;
+    _lastFallbackEn = fallbackEn;
+    _lastRole = null;
     final text = _pick(localized, fallbackEn);
     _lastInstruction = text;
     try {
@@ -57,6 +63,9 @@ class WorkflowVoiceService {
   }
 
   Future<void> speak(String hindiText, String englishText) async {
+    _lastLocalizedMap = null;
+    _lastFallbackEn = null;
+    _lastRole = null;
     final text = lang == 'en' ? englishText : hindiText;
     _lastInstruction = text;
     try {
@@ -65,6 +74,14 @@ class WorkflowVoiceService {
   }
 
   Future<void> replay() async {
+    if (_lastRole != null) {
+      await speakForRole(_lastRole!);
+      return;
+    }
+    if (_lastLocalizedMap != null) {
+      await speakMap(_lastLocalizedMap!, _lastFallbackEn ?? '');
+      return;
+    }
     if (_lastInstruction.isEmpty) {
       await speakWelcome();
       return;
@@ -132,6 +149,14 @@ class WorkflowVoiceService {
           return 'आता उत्पादन थोडे फिरवा आणि बाजूचा किंवा मागचा फोटो काढा.';
         case 'product_details':
           return 'कॅमेरा थोडा जवळ आणा आणि बारीक नक्षीचा फोटो काढा.';
+        case 'lifestyle':
+          return 'हे उत्पादन घरात किंवा वापरात कसे दिसेल याचा फोटो काढा.';
+        case 'dimensions':
+          return 'आता उत्पादनाचा समोरून सरळ आणि स्पष्ट फोटो काढा, जेणेकरून अचूक माप लिहिता येईल.';
+        case 'interior_view':
+          return 'उत्पादन उघडून आतील भागाचा स्पष्ट फोटो काढा.';
+        case 'package_contents':
+          return 'ग्राहकाला बॉक्समध्ये जे काही साहित्य मिळणार आहे, ते सर्व एकत्र ठेवून फोटो काढा.';
         default:
           return 'स्वच्छ आणि चांगल्या प्रकाशात उत्पादनाचा फोटो काढा.';
       }
@@ -144,6 +169,14 @@ class WorkflowVoiceService {
           return 'હવે ઉત્પાદનને થોડું ફેરવો અને બાજુ અથવા પાછળનો ફોટો પાડો.';
         case 'product_details':
           return 'કેમેરા થોડો નજીક લાવો અને ઝીણી ડિઝાઇનનો ફોટો પાડો.';
+        case 'lifestyle':
+          return 'આ ઉત્પાદન ઘરમાં અથવા રોજિંદા ઉપયોગમાં કેવું દેખાશે તે બતાવો.';
+        case 'dimensions':
+          return 'હવે ઉત્પાદનનો સામેથી સીધો ફોટો પાડો જેથી અમે સાચું માપ લખી શકીએ.';
+        case 'interior_view':
+          return 'ઉત્પાદન ખોલીને અંદરના ભાગનો સ્પષ્ટ ફોટો પાડો.';
+        case 'package_contents':
+          return 'બોક્સમાં ગ્રાહકને જે વસ્તુઓ મળશે તે બધી સાથે રાખીને ફોટો પાડો.';
         default:
           return 'સારા પ્રકાશમાં ઉત્પાદનનો સ્પષ્ટ ફોટો પાડો.';
       }
@@ -169,6 +202,9 @@ class WorkflowVoiceService {
   }
 
   Future<void> speakForRole(String role) async {
+    _lastRole = role;
+    _lastLocalizedMap = null;
+    _lastFallbackEn = null;
     final text = rolePromptText(role);
     _lastInstruction = text;
     try {
@@ -188,20 +224,26 @@ class WorkflowVoiceService {
     }
     final first = issues.isNotEmpty ? issues.first.toLowerCase() : '';
     if (first.contains('blur')) {
-      await speak(
-        'फोटो थोड़ी धुंधली है। कृपया कैमरा स्थिर रखकर दोबारा फोटो लीजिए।',
-        'The photo is a bit blurry. Please hold the phone steady and take it again.',
-      );
+      await speakMap({
+        'hi': 'फोटो थोड़ी धुंधली है। कृपया कैमरा स्थिर रखकर दोबारा फोटो लीजिए।',
+        'mr': 'फोटो थोडा अस्पष्ट आला आहे. कृपया फोन स्थिर धरून पुन्हा फोटो काढा.',
+        'gu': 'ફોટો થોડો ધૂંધળો છે. કૃપા કરીને ફોન સ્થિર રાખીને ફરી ફોટો પાડો.',
+        'en': 'The photo is a bit blurry. Please hold the phone steady and take it again.',
+      }, 'The photo is a bit blurry. Please hold the phone steady and take it again.');
     } else if (first.contains('dark') || first.contains('light')) {
-      await speak(
-        'फोटो में रोशनी कम है। कृपया अच्छी रोशनी में दोबारा फोटो लीजिए।',
-        'The photo is too dark. Please move to brighter light and try again.',
-      );
+      await speakMap({
+        'hi': 'फोटो में रोशनी कम है। कृपया अच्छी रोशनी में दोबारा फोटो लीजिए।',
+        'mr': 'फोटोमध्ये प्रकाश कमी आहे. कृपया चांगल्या प्रकाशात पुन्हा फोटो काढा.',
+        'gu': 'ફોટોમાં પ્રકાશ ઓછો છે. કૃપા કરીને સારા પ્રકાશમાં ફરી ફોટો પાડો.',
+        'en': 'The photo is too dark. Please move to brighter light and try again.',
+      }, 'The photo is too dark. Please move to brighter light and try again.');
     } else {
-      await speak(
-        'प्रोडक्ट साफ नहीं दिख रहा है। कृपया प्रोडक्ट को बीच में रखकर दोबारा फोटो लीजिए।',
-        'The product is not clearly visible. Center it in the frame and retake.',
-      );
+      await speakMap({
+        'hi': 'प्रोडक्ट साफ नहीं दिख रहा है। कृपया प्रोडक्ट को बीच में रखकर दोबारा फोटो लीजिए।',
+        'mr': 'उत्पादन स्पष्ट दिसत नाहीये. कृपया उत्पादन मध्यभागी ठेवून पुन्हा फोटो काढा.',
+        'gu': 'ઉત્પાદન સ્પષ્ટ દેખાતું નથી. કૃપા કરીને ઉત્પાદન વચ્ચે રાખીને ફરી ફોટો પાડો.',
+        'en': 'The product is not clearly visible. Center it in the frame and retake.',
+      }, 'The product is not clearly visible. Center it in the frame and retake.');
     }
   }
 
@@ -229,9 +271,12 @@ class WorkflowVoiceService {
       } catch (_) {}
     }
     if (!_sttAvailable) {
-      onError?.call(lang == 'en'
-          ? 'Voice commands unavailable offline. Please use the buttons.'
-          : 'माइक अभी उपलब्ध नहीं है, कृपया बटन दबाएं।');
+      onError?.call(_pick({
+        'hi': 'माइक अभी उपलब्ध नहीं है, कृपया बटन दबाएं।',
+        'mr': 'माइक सध्या उपलब्ध नाही, कृपया बटण वापरा.',
+        'gu': 'માઇક હાલમાં ઉપલબ્ધ નથી, કૃપા કરીને બટન દબાવો.',
+        'en': 'Voice commands unavailable offline. Please use the buttons.',
+      }, 'Voice commands unavailable offline. Please use the buttons.'));
       return;
     }
 

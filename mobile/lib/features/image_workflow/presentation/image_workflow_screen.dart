@@ -42,8 +42,13 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
     {'name': 'Other Handmade Products', 'hi': 'अन्य उत्पाद', 'icon': Icons.category_outlined},
   ];
 
-  bool get _isUiHindi =>
-      (LanguageProvider.maybeOf(context)?.langCode ?? 'en') == 'hi';
+  String get _langCode =>
+      LanguageProvider.maybeOf(context)?.langCode ?? 'en';
+
+  bool get _isUiHindi => _langCode == 'hi';
+
+  String _tr(Map<String, String> m) =>
+      m[_langCode] ?? m['en'] ?? m.values.first;
 
   String _category = 'Home Decor';
   String _marketplace = 'amazon_india';
@@ -178,10 +183,12 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
         _project = updated;
         _busy = false;
       });
-      await _voice.speak(
-        '${picked.length} फोटो जुड़ गई हैं। अब आप इन्हें देख और सुधार सकते हैं।',
-        '${picked.length} photos added. You can now review and enhance each one.',
-      );
+      await _voice.speakMap({
+        'hi': '${picked.length} फोटो जुड़ गई हैं। अब आप इन्हें देख और सुधार सकते हैं।',
+        'mr': '${picked.length} फोटो जोडले गेले आहेत. आता तुम्ही ते पाहू आणि सुधारू शकता.',
+        'gu': '${picked.length} ફોટા ઉમેરાયા છે. હવે તમે તેમને જોઈ અને સુધારી શકો છો.',
+        'en': '${picked.length} photos added. You can now review and enhance each one.',
+      }, '${picked.length} photos added. You can now review and enhance each one.');
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -228,33 +235,100 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
           backgroundColor: Colors.white,
-          title: Text(_isUiHindi ? 'प्रोडक्ट का नाप लिखें' : 'Product Dimensions'),
+          title: Text(_tr({
+            'hi': 'प्रोडक्ट का नाप लिखें',
+            'mr': 'उत्पादनाचे माप लिहा',
+            'gu': 'ઉત્પાદનનું માપ લખો',
+            'en': 'Product Dimensions',
+          })),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
                   initialValue: unit,
-                  items: const [
-                    DropdownMenuItem(value: 'cm', child: Text('cm (सेंटीमीटर)')),
-                    DropdownMenuItem(value: 'inch', child: Text('inch (इंच)')),
+                  items: [
+                    DropdownMenuItem(
+                        value: 'cm',
+                        child: Text(_tr({
+                          'hi': 'cm (सेंटीमीटर)',
+                          'mr': 'cm (सेंटीमीटर)',
+                          'gu': 'cm (સેન્ટીમીટર)',
+                          'en': 'cm (Centimeter)',
+                        }))),
+                    DropdownMenuItem(
+                        value: 'inch',
+                        child: Text(_tr({
+                          'hi': 'inch (इंच)',
+                          'mr': 'inch (इंच)',
+                          'gu': 'inch (ઇંચ)',
+                          'en': 'inch (Inch)',
+                        }))),
                   ],
                   onChanged: (v) => setS(() => unit = v ?? 'cm'),
                 ),
                 const SizedBox(height: 8),
-                TextField(controller: lCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _isUiHindi ? 'लंबाई (Length)' : 'Length')),
-                TextField(controller: wCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _isUiHindi ? 'चौड़ाई (Width)' : 'Width')),
-                TextField(controller: hCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _isUiHindi ? 'ऊंचाई (Height)' : 'Height')),
-                TextField(controller: wtCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _isUiHindi ? 'वजन (Gram)' : 'Weight (grams)')),
+                TextField(
+                    controller: lCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                        labelText: _tr({
+                      'hi': 'लंबाई (Length)',
+                      'mr': 'लांबी (Length)',
+                      'gu': 'લંબાઈ (Length)',
+                      'en': 'Length',
+                    }))),
+                TextField(
+                    controller: wCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                        labelText: _tr({
+                      'hi': 'चौड़ाई (Width)',
+                      'mr': 'रुंदी (Width)',
+                      'gu': 'પહોળાઈ (Width)',
+                      'en': 'Width',
+                    }))),
+                TextField(
+                    controller: hCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                        labelText: _tr({
+                      'hi': 'ऊंचाई (Height)',
+                      'mr': 'उंची (Height)',
+                      'gu': 'ઊંચાઈ (Height)',
+                      'en': 'Height',
+                    }))),
+                TextField(
+                    controller: wtCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                        labelText: _tr({
+                      'hi': 'वजन (Gram)',
+                      'mr': 'वजन (ग्रॅम)',
+                      'gu': 'વજન (ગ્રામ)',
+                      'en': 'Weight (grams)',
+                    }))),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(_tr({
+                  'hi': 'रद्द करें',
+                  'mr': 'रद्द करा',
+                  'gu': 'રદ કરો',
+                  'en': 'Cancel',
+                }))),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111111)),
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(_isUiHindi ? 'नाप की फोटो बनाएं' : 'Create Size Photo'),
+              child: Text(_tr({
+                'hi': 'नाप की फोटो बनाएं',
+                'mr': 'मापाचा फोटो बनवा',
+                'gu': 'માપનો ફોટો બનાવો',
+                'en': 'Create Size Photo',
+              })),
             ),
           ],
         ),
@@ -287,7 +361,12 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
         final withDimSlot = await _service.addSlot(
           projectId: proj.id,
           role: 'dimensions',
-          title: _isUiHindi ? 'प्रोडक्ट का नाप' : 'Product Dimensions',
+          title: _tr({
+            'hi': 'प्रोडक्ट का नाप',
+            'mr': 'उत्पादनाचे माप',
+            'gu': 'ઉત્પાદનનું માપ',
+            'en': 'Product Dimensions',
+          }),
         );
         dimSlot = withDimSlot.slots.last;
         if (mounted) setState(() => _project = withDimSlot);
@@ -306,10 +385,12 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
             _busy = false;
           });
         }
-        await _voice.speak(
-          'नाप की फोटो तैयार हो गई है।',
-          'Your dimensions photo is ready.',
-        );
+        await _voice.speakMap({
+          'hi': 'नाप की फोटो तैयार हो गई है।',
+          'mr': 'मापाचा फोटो तयार झाला आहे.',
+          'gu': 'માપનો ફોટો તૈયાર થઈ ગયો છે.',
+          'en': 'Your dimensions photo is ready.',
+        }, 'Your dimensions photo is ready.');
         final updatedDimSlot = updated.slots.firstWhere(
           (s) => s.id == targetDimSlot.id,
           orElse: () => targetDimSlot,
@@ -317,10 +398,12 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
         await _openSimpleEditor(updatedDimSlot);
       } else {
         if (mounted) setState(() => _busy = false);
-        await _voice.speak(
-          'नाप सुरक्षित हो गया है। अब प्रोडक्ट का नाप वाली जगह पर कैमरा दबाकर फोटो लें, बैकग्राउंड साफ होकर नाप अपने आप लग जाएगा।',
-          'Measurements saved! Now tap Camera on the Product Dimensions slot to capture a photo and apply measurements automatically.',
-        );
+        await _voice.speakMap({
+          'hi': 'नाप सुरक्षित हो गया है। अब प्रोडक्ट का नाप वाली जगह पर कैमरा दबाकर फोटो लें, बैकग्राउंड साफ होकर नाप अपने आप लग जाएगा।',
+          'mr': 'माप जतन झाले आहे. आता उत्पादनाचे माप या ठिकाणी कॅमेरा दाबून फोटो काढा, बॅकग्राउंड स्वच्छ होऊन माप आपोआप दिसेल.',
+          'gu': 'માપ સાચવવામાં આવ્યું છે. હવે ઉત્પાદનનું માપ પર કેમેરા દબાવીને ફોટો પાડો, બેકગ્રાઉન્ડ સાફ થઈને માપ આપમેળે લાગી જશે.',
+          'en': 'Measurements saved! Now tap Camera on the Product Dimensions slot to capture a photo and apply measurements automatically.',
+        }, 'Measurements saved! Now tap Camera on the Product Dimensions slot to capture a photo and apply measurements automatically.');
       }
     } catch (e) {
       if (mounted) setState(() => _busy = false);
@@ -356,7 +439,12 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
   Future<void> _confirmDeleteSlot(WorkflowSlot slot) async {
     final proj = _project;
     if (proj == null) return;
-    await _voice.speak('क्या आप यह फोटो हटाना चाहते हैं?', 'Do you want to delete this photo?');
+    await _voice.speakMap({
+      'hi': 'क्या आप यह फोटो हटाना चाहते हैं?',
+      'mr': 'तुम्हाला हा फोटो काढायचा आहे का?',
+      'gu': 'શું તમે આ ફોટો કાઢવા માંગો છો?',
+      'en': 'Do you want to delete this photo?',
+    }, 'Do you want to delete this photo?');
     if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
@@ -838,7 +926,8 @@ class _ImageWorkflowScreenState extends State<ImageWorkflowScreen> {
                             : ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
                                 child: Image.network(
-                                  '$thumb${thumb.contains('?') ? '&' : '?'}v=${s.historyIndex}_${s.historyLength}',
+                                  '$thumb${thumb.contains('?') ? '&' : '?'}v=${s.cacheVersion}',
+                                  key: ValueKey('${thumb}_${s.cacheVersion}'),
                                   fit: BoxFit.cover,
                                 ),
                               ),

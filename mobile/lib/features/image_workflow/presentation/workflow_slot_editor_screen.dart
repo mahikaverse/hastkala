@@ -43,8 +43,13 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
   late WorkflowSlot _slot;
   late Map<String, dynamic> _facts;
 
-  bool get _isUiHindi =>
-      (LanguageProvider.maybeOf(context)?.langCode ?? 'en') == 'hi';
+  String get _langCode =>
+      LanguageProvider.maybeOf(context)?.langCode ?? 'en';
+
+  bool get _isUiHindi => _langCode == 'hi';
+
+  String _tr(Map<String, String> m) =>
+      m[_langCode] ?? m['en'] ?? m.values.first;
 
   bool _showBefore = false;
   bool _busy = false;
@@ -147,7 +152,7 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
 
   void _restoreDimStyle(Map<String, dynamic> st) {
     _dimStyle.arrowPosition = st['arrow_position']?.toString() ?? _dimStyle.arrowPosition;
-    _dimStyle.arrowLength = (st['arrow_length'] as num?)?.toDouble() ?? _dimStyle.arrowLength;
+    _dimStyle.arrowLength = ((st['arrow_length'] as num?)?.toDouble() ?? _dimStyle.arrowLength).clamp(0.5, 1.15);
     final rawThick = (st['arrow_thickness'] as num?)?.toDouble();
     if (rawThick != null) _dimStyle.arrowThickness = (rawThick / 1.4).clamp(2.0, 8.0);
     _dimStyle.arrowColor = _parseColorHex(st['arrow_color']?.toString(), _dimStyle.arrowColor);
@@ -254,34 +259,44 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
   void _speakSectionGuidance() {
     switch (_slot.role) {
       case 'main_image':
-        _voice.speak(
-          'आप यहाँ अपने प्रोडक्ट का बैकग्राउंड बदल सकते हैं। सफेद बैकग्राउंड चुनने के लिए इस विकल्प को दबाइए।',
-          'You can change your product background here. Tap Pure White for an Amazon-ready main image.',
-        );
+        _voice.speakMap({
+          'hi': 'आप यहाँ अपने प्रोडक्ट का बैकग्राउंड बदल सकते हैं। सफेद बैकग्राउंड चुनने के लिए इस विकल्प को दबाइए।',
+          'mr': 'तुम्ही येथे तुमच्या उत्पादनाचा बॅकग्राउंड बदलू शकता. पांढरा बॅकग्राउंड निवडण्यासाठी हा पर्याय दाबा.',
+          'gu': 'તમે અહીં તમારા ઉત્પાદનનું બેકગ્રાઉન્ડ બદલી શકો છો. સફેદ બેકગ્રાઉન્ડ પસંદ કરવા માટે આ વિકલ્પ દબાવો.',
+          'en': 'You can change your product background here. Tap Pure White for an Amazon-ready main image.',
+        }, 'You can change your product background here. Tap Pure White for an Amazon-ready main image.');
         break;
       case 'package_contents':
-        _voice.speak(
-          'अगर आपके प्रोडक्ट के साथ कोई फ्री गिफ्ट मिलता है, तो उसकी फोटो यहाँ जोड़िए।',
-          'If your product includes any free gift or accessory, add its photo and name here.',
-        );
+        _voice.speakMap({
+          'hi': 'अगर आपके प्रोडक्ट के साथ कोई फ्री गिफ्ट मिलता है, तो उसकी फोटो यहाँ जोड़िए।',
+          'mr': 'जर तुमच्या उत्पादनासोबत कोणतीही मोफत भेटवस्तू मिळत असेल, तर तिचा फोटो येथे जोडा.',
+          'gu': 'જો તમારા ઉત્પાદન સાથે કોઈ ફ્રી ગિફ્ટ મળતી હોય, તો તેનો ફોટો અહીં ઉમેરો.',
+          'en': 'If your product includes any free gift or accessory, add its photo and name here.',
+        }, 'If your product includes any free gift or accessory, add its photo and name here.');
         break;
       case 'dimensions':
-        _voice.speak(
-          'यहाँ अपने प्रोडक्ट की लंबाई और चौड़ाई डालिए। आप नीचे से तीर और लिखाई का आकार भी बदल सकते हैं।',
-          'Enter your product length and width here. You can also adjust arrow and text sizes below.',
-        );
+        _voice.speakMap({
+          'hi': 'यहाँ अपने प्रोडक्ट की लंबाई और चौड़ाई डालिए। आप नीचे से तीर और लिखाई का आकार भी बदल सकते हैं।',
+          'mr': 'येथे तुमच्या उत्पादनाची लांबी आणि रुंदी लिहा. तुम्ही खालून बाण आणि मजकुराचा आकारही बदलू शकता.',
+          'gu': 'અહીં તમારા ઉત્પાદનની લંબાઈ અને પહોળાઈ દાખલ કરો. તમે નીચેથી તીર અને લખાણનું કદ પણ બદલી શકો છો.',
+          'en': 'Enter your product length and width here. You can also adjust arrow and text sizes below.',
+        }, 'Enter your product length and width here. You can also adjust arrow and text sizes below.');
         break;
       case 'lifestyle':
-        _voice.speak(
-          'यहाँ आप अपने प्रोडक्ट के लिए प्रोफेशनल लाइफस्टाइल बैकग्राउंड चुन सकते हैं।',
-          'Choose a professional lifestyle scene background for your product here.',
-        );
+        _voice.speakMap({
+          'hi': 'यहाँ आप अपने प्रोडक्ट के लिए प्रोफेशनल लाइफस्टाइल बैकग्राउंड चुन सकते हैं।',
+          'mr': 'येथे तुम्ही तुमच्या उत्पादनासाठी प्रोफेशनल लाइफस्टाइल बॅकग्राउंड निवडू शकता.',
+          'gu': 'અહીં તમે તમારા ઉત્પાદન માટે પ્રોફેશનલ લાઇફસ્ટાઇલ બેકગ્રાઉન્ડ પસંદ કરી શકો છો.',
+          'en': 'Choose a professional lifestyle scene background for your product here.',
+        }, 'Choose a professional lifestyle scene background for your product here.');
         break;
       default:
-        _voice.speak(
-          'यहाँ आप क्रॉप, ज़ूम, रोशनी और शार्पनेस को बेहतर बना सकते हैं।',
-          'Adjust crop, zoom, lighting, and sharpness to highlight product details.',
-        );
+        _voice.speakMap({
+          'hi': 'यहाँ आप क्रॉप, ज़ूम, रोशनी और शार्पनेस को बेहतर बना सकते हैं।',
+          'mr': 'येथे तुम्ही क्रॉप, झूम, प्रकाश आणि स्पष्टता अधिक चांगली करू शकता.',
+          'gu': 'અહીં તમે ક્રોપ, ઝૂમ, પ્રકાશ અને સ્પષ્ટતા વધુ સારી બનાવી શકો છો.',
+          'en': 'Adjust crop, zoom, lighting, and sharpness to highlight product details.',
+        }, 'Adjust crop, zoom, lighting, and sharpness to highlight product details.');
     }
   }
 
@@ -725,6 +740,7 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
                                                   ? const Icon(Icons.image_outlined, size: 64)
                                                   : Image.network(
                                                       _cacheBustUrl(cutoutImgUrl),
+                                                      key: ValueKey('studio_${cutoutImgUrl}_${_slot.cacheVersion}_$_renderTick'),
                                                       fit: BoxFit.contain,
                                                     ),
                                             ),
@@ -818,7 +834,7 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
                                                       ? const Icon(Icons.image_outlined, size: 64)
                                                       : Image.network(
                                                           _cacheBustUrl(imgUrl),
-                                                          key: ValueKey('main_live_${imgUrl}_$_renderTick'),
+                                                          key: ValueKey('main_live_${imgUrl}_${_slot.cacheVersion}_$_renderTick'),
                                                           fit: BoxFit.contain,
                                                           loadingBuilder: (_, child, progress) {
                                                             if (progress == null) return child;
@@ -886,13 +902,13 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
                                 children: [
                                   Padding(
                                     padding: isDimensions
-                                        ? const EdgeInsets.fromLTRB(34, 56, 88, 56)
+                                        ? const EdgeInsets.fromLTRB(36, 64, 110, 64)
                                         : const EdgeInsets.all(14),
                                     child: imgUrl.isEmpty
                                         ? const Icon(Icons.image_outlined, size: 64)
                                         : Image.network(
                                             _cacheBustUrl(imgUrl),
-                                            key: ValueKey('${imgUrl}_$_renderTick'),
+                                            key: ValueKey('${imgUrl}_${_slot.cacheVersion}_$_renderTick'),
                                             fit: BoxFit.contain,
                                             loadingBuilder: (_, child, progress) {
                                               if (progress == null) return child;
@@ -919,7 +935,7 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
                                         painter: DimensionsOverlayPainter(
                                           state: _dimStyle,
                                           productAspectRatio: _cutoutAspectRatio,
-                                          productInsets: const EdgeInsets.fromLTRB(34, 56, 88, 56),
+                                          productInsets: const EdgeInsets.fromLTRB(36, 64, 110, 64),
                                         ),
                                       ),
                                     ),
@@ -1049,7 +1065,12 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
                       onPressed: _busy ? null : _confirmAndApprove,
                       icon: const Icon(Icons.check_circle_rounded),
                       label: Text(
-                        isHi ? 'कन्फर्म और मंजूर करें' : 'Confirm & Approve',
+                        _tr({
+                          'hi': 'कन्फर्म और मंजूर करें',
+                          'mr': 'निश्चित करा आणि मंजूर करा',
+                          'gu': 'કન્ફર્મ અને મંજૂર કરો',
+                          'en': 'Confirm & Approve',
+                        }),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -1200,7 +1221,7 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
 
   String _cacheBustUrl(String url) {
     final sep = url.contains('?') ? '&' : '?';
-    return '$url${sep}v=${_slot.historyIndex}_${_slot.historyLength}_$_renderTick';
+    return '$url${sep}v=${_slot.cacheVersion}_$_renderTick';
   }
 
   Widget _buildRoleSpecificEditor(bool isHi) {
@@ -1472,7 +1493,12 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 onChanged: (v) => setState(() => _dimStyle.width = v),
                 decoration: InputDecoration(
-                  labelText: isHi ? 'चौड़ाई (W)' : 'Width',
+                  labelText: _tr({
+                    'hi': 'चौड़ाई (W)',
+                    'mr': 'रुंदी (W)',
+                    'gu': 'પહોળાઈ (W)',
+                    'en': 'Width',
+                  }),
                   isDense: true,
                   border: const OutlineInputBorder(),
                 ),
@@ -1485,7 +1511,12 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 onChanged: (v) => setState(() => _dimStyle.height = v),
                 decoration: InputDecoration(
-                  labelText: isHi ? 'ऊंचाई (H)' : 'Height',
+                  labelText: _tr({
+                    'hi': 'ऊंचाई (H)',
+                    'mr': 'उंची (H)',
+                    'gu': 'ઊંચાઈ (H)',
+                    'en': 'Height',
+                  }),
                   isDense: true,
                   border: const OutlineInputBorder(),
                 ),
@@ -1498,7 +1529,12 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 onChanged: (v) => setState(() => _dimStyle.length = v),
                 decoration: InputDecoration(
-                  labelText: isHi ? 'लंबाई (L)' : 'Length',
+                  labelText: _tr({
+                    'hi': 'लंबाई (L)',
+                    'mr': 'लांबी (L)',
+                    'gu': 'લંબાઈ (L)',
+                    'en': 'Length',
+                  }),
                   isDense: true,
                   border: const OutlineInputBorder(),
                 ),
@@ -1513,46 +1549,94 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
           ],
         ),
         const SizedBox(height: 8),
-        _slider(isHi ? 'तीर की मोटाई' : 'Arrow Thickness', _dimStyle.arrowThickness, 2.0, 8.0,
-            (v) => setState(() => _dimStyle.arrowThickness = v), applyOnEnd: false),
-        _slider(isHi ? 'तीर की लंबाई' : 'Arrow Length', _dimStyle.arrowLength, 0.5, 1.0,
-            (v) => setState(() => _dimStyle.arrowLength = v), applyOnEnd: false),
-        _slider(isHi ? 'लिखाई का आकार' : 'Font Size', _dimStyle.fontSize, 14.0, 38.0,
-            (v) => setState(() => _dimStyle.fontSize = v), applyOnEnd: false),
+        _slider(
+            _tr({
+              'hi': 'तीर की मोटाई',
+              'mr': 'बाणाची जाडी',
+              'gu': 'તીરની જાડાઈ',
+              'en': 'Arrow Thickness',
+            }),
+            _dimStyle.arrowThickness,
+            2.0,
+            8.0,
+            (v) => setState(() => _dimStyle.arrowThickness = v),
+            applyOnEnd: false),
+        _slider(
+            _tr({
+              'hi': 'तीर की लंबाई',
+              'mr': 'बाणाची लांबी',
+              'gu': 'તીરની લંબાઈ',
+              'en': 'Arrow Length',
+            }),
+            _dimStyle.arrowLength.clamp(0.5, 1.15),
+            0.5,
+            1.15,
+            (v) => setState(() => _dimStyle.arrowLength = v),
+            applyOnEnd: false),
+        _slider(
+            _tr({
+              'hi': 'लिखाई का आकार',
+              'mr': 'मजकुराचा आकार',
+              'gu': 'લખાણનું કદ',
+              'en': 'Font Size',
+            }),
+            _dimStyle.fontSize,
+            14.0,
+            38.0,
+            (v) => setState(() => _dimStyle.fontSize = v),
+            applyOnEnd: false),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
-            _styleChip('Outside', _dimStyle.arrowPosition == 'outside',
+            _styleChip(
+                _tr({'hi': 'बाहर', 'mr': 'बाहेर', 'gu': 'બહાર', 'en': 'Outside'}),
+                _dimStyle.arrowPosition == 'outside',
                 () => setState(() => _dimStyle.arrowPosition = 'outside')),
-            _styleChip('Compact', _dimStyle.arrowPosition == 'compact',
+            _styleChip(
+                _tr({'hi': 'कॉम्पैक्ट', 'mr': 'कॉम्पॅक्ट', 'gu': 'કોમ્પેક્ટ', 'en': 'Compact'}),
+                _dimStyle.arrowPosition == 'compact',
                 () => setState(() => _dimStyle.arrowPosition = 'compact')),
-            _styleChip('Inside', _dimStyle.arrowPosition == 'inside',
+            _styleChip(
+                _tr({'hi': 'अंदर', 'mr': 'आत', 'gu': 'અંદર', 'en': 'Inside'}),
+                _dimStyle.arrowPosition == 'inside',
                 () => setState(() => _dimStyle.arrowPosition = 'inside')),
-            _styleChip('Label Center', _dimStyle.labelPosition == 'center',
+            _styleChip(
+                _tr({'hi': 'लेबल बीच में', 'mr': 'लेबल मध्यभागी', 'gu': 'લેબલ વચ્ચે', 'en': 'Label Center'}),
+                _dimStyle.labelPosition == 'center',
                 () => setState(() => _dimStyle.labelPosition = 'center')),
-            _styleChip('Label Above', _dimStyle.labelPosition == 'above',
+            _styleChip(
+                _tr({'hi': 'लेबल ऊपर', 'mr': 'लेबल वर', 'gu': 'લેબલ ઉપર', 'en': 'Label Above'}),
+                _dimStyle.labelPosition == 'above',
                 () => setState(() => _dimStyle.labelPosition = 'above')),
-            _styleChip('Bold', _dimStyle.fontWeight == FontWeight.w700, () {
+            _styleChip(
+                _tr({'hi': 'बोल्ड', 'mr': 'ठळक', 'gu': 'બોલ્ડ', 'en': 'Bold'}),
+                _dimStyle.fontWeight == FontWeight.w700, () {
               setState(() {
                 _dimStyle.fontWeight = _dimStyle.fontWeight == FontWeight.w700
                     ? FontWeight.w500
                     : FontWeight.w700;
               });
             }),
-            _styleChip('Label BG', _dimStyle.showLabelBg,
+            _styleChip(
+                _tr({'hi': 'लेबल बैकग्राउंड', 'mr': 'लेबल बॅकग्राउंड', 'gu': 'લેબલ બેકગ્રાઉન્ડ', 'en': 'Label BG'}),
+                _dimStyle.showLabelBg,
                 () => setState(() => _dimStyle.showLabelBg = !_dimStyle.showLabelBg)),
           ],
         ),
         const SizedBox(height: 10),
         Row(
           children: [
-            Text(isHi ? 'तीर:' : 'Arrow:', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+            Text(
+                _tr({'hi': 'तीर:', 'mr': 'बाण:', 'gu': 'તીર:', 'en': 'Arrow:'}),
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
             const SizedBox(width: 6),
             ...arrowColors.map((c) => _colorDot(c, _dimStyle.arrowColor == c,
                 () => setState(() => _dimStyle.arrowColor = c))),
             const SizedBox(width: 12),
-            Text(isHi ? 'टेक्स्ट:' : 'Text:', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+            Text(
+                _tr({'hi': 'टेक्स्ट:', 'mr': 'मजकूर:', 'gu': 'લખાણ:', 'en': 'Text:'}),
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
             const SizedBox(width: 6),
             ...fontColors.map((c) => _colorDot(c, _dimStyle.fontColor == c, () {
                   setState(() {
@@ -1575,7 +1659,12 @@ class _WorkflowSlotEditorScreenState extends State<WorkflowSlotEditorScreen> {
           ),
           onPressed: _busy ? null : () => _applyEdits(action: 'process'),
           icon: const Icon(Icons.straighten_rounded, size: 18),
-          label: Text(isHi ? 'नाप ग्राफ़िक अपडेट करें' : 'Generate Measurement Graphic'),
+          label: Text(_tr({
+            'hi': 'नाप ग्राफ़िक अपडेट करें',
+            'mr': 'माप ग्राफिक अपडेट करा',
+            'gu': 'માપ ગ્રાફિક અપડેટ કરો',
+            'en': 'Generate Measurement Graphic',
+          })),
         ),
       ],
     );

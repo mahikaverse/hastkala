@@ -24,7 +24,7 @@ class DimensionStyleState {
     this.length = '',
     this.unit = 'cm',
     this.arrowPosition = 'outside',
-    this.arrowLength = 0.85,
+    this.arrowLength = 1.0,
     this.arrowThickness = 3.5,
     this.arrowColor = const Color(0xFF1F2937),
     this.labelPosition = 'center',
@@ -63,7 +63,7 @@ class DimensionsOverlayPainter extends CustomPainter {
   DimensionsOverlayPainter({
     required this.state,
     this.productAspectRatio,
-    this.productInsets = const EdgeInsets.fromLTRB(36, 56, 86, 56),
+    this.productInsets = const EdgeInsets.fromLTRB(36, 64, 110, 64),
   });
 
   /// Computes the exact rendered product rectangle inside [canvasSize] using [BoxFit.contain]
@@ -120,135 +120,206 @@ class DimensionsOverlayPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
 
     final bool isInside = state.arrowPosition == 'inside';
-    final double baseGap = isInside
+    const double borderGap = 2.0;
+    final double arrowGap = isInside
         ? -14.0
-        : (state.arrowPosition == 'compact' ? state.safeMargin * 0.75 : state.safeMargin * 1.25);
-    final len = state.arrowLength.clamp(0.5, 1.0);
+        : (state.arrowPosition == 'compact' ? borderGap : borderGap + 4.0);
+    final len = state.arrowLength.clamp(0.5, 1.15);
+    final halfStroke = state.arrowThickness / 2;
 
     if (state.width.trim().isNotEmpty) {
       final labelText = 'W: ${state.width.trim()} ${state.unit}';
       final tp = _measureLabel(labelText);
-      final minSafeY = isInside
-          ? pRect.bottom + baseGap
-          : pRect.bottom + math.max(baseGap, state.safeMargin);
-      final maxY = h - tp.height / 2 - 8.0;
-      final y = minSafeY.clamp(24.0, math.max(24.0, maxY)).toDouble();
+      final boxW = tp.width + 14;
+      final boxH = tp.height + 6;
+      final halfW = boxW / 2;
+      final halfH = boxH / 2;
+
       final span = pRect.width * len;
       final x1 = pRect.center.dx - span / 2;
       final x2 = x1 + span;
-      _arrow(canvas, Offset(x1, y), Offset(x2, y), paint);
-      _label(
-        canvas,
-        size,
-        pRect,
-        tp,
-        Offset((x1 + x2) / 2, y),
-        side: 'bottom',
-        enforceOutside: !isInside,
-      );
+
+      final canSplit = !isInside &&
+          state.labelPosition == 'center' &&
+          span > boxW + 34.0;
+
+      final rawY = isInside
+          ? pRect.bottom + arrowGap
+          : (canSplit
+              ? pRect.bottom + borderGap + halfH
+              : pRect.bottom + arrowGap + halfStroke);
+      final maxArrowY = isInside
+          ? h - 14.0
+          : (canSplit ? h - halfH - 4.0 : h - boxH - halfStroke - 10.0);
+      final y = rawY.clamp(24.0, math.max(24.0, maxArrowY)).toDouble();
+
+      if (canSplit) {
+        final center = Offset(
+          ((x1 + x2) / 2).clamp(halfW + 4, math.max(halfW + 4, w - halfW - 4)),
+          y,
+        );
+        _splitArrowHorizontal(canvas, x1, x2, y, center.dx - halfW - 5, center.dx + halfW + 5, paint);
+        _drawLabelBox(canvas, tp, center);
+      } else {
+        _arrow(canvas, Offset(x1, y), Offset(x2, y), paint);
+        final labelY = isInside
+            ? (state.labelPosition == 'above' ? y - halfStroke - 6 - halfH : y)
+            : y + halfStroke + 4 + halfH;
+        final center = Offset(
+          ((x1 + x2) / 2).clamp(halfW + 4, math.max(halfW + 4, w - halfW - 4)),
+          labelY.clamp(halfH + 4, math.max(halfH + 4, h - halfH - 4)),
+        );
+        _drawLabelBox(canvas, tp, center);
+      }
     }
 
     if (state.height.trim().isNotEmpty) {
       final labelText = 'H: ${state.height.trim()} ${state.unit}';
       final tp = _measureLabel(labelText);
-      final minSafeX = isInside
-          ? pRect.right + baseGap
-          : pRect.right + math.max(baseGap, state.safeMargin);
-      final maxX = w - 18.0;
-      final x = minSafeX.clamp(24.0, math.max(24.0, maxX)).toDouble();
+      final boxW = tp.width + 14;
+      final boxH = tp.height + 6;
+      final halfW = boxW / 2;
+      final halfH = boxH / 2;
+
       final span = pRect.height * len;
-      final y1 = pRect.center.dy - span / 2;
-      final y2 = y1 + span;
-      _arrow(canvas, Offset(x, y1), Offset(x, y2), paint);
-      _label(
-        canvas,
-        size,
-        pRect,
-        tp,
-        Offset(x, (y1 + y2) / 2),
-        side: 'right',
-        enforceOutside: !isInside,
-      );
+      final y1 = (pRect.center.dy - span / 2).clamp(16.0, h - 16.0).toDouble();
+      final y2 = (pRect.center.dy + span / 2).clamp(16.0, h - 16.0).toDouble();
+      final actualSpan = y2 - y1;
+
+      final canSplit = !isInside &&
+          state.labelPosition == 'center' &&
+          actualSpan > boxH + 24.0;
+
+      final rawX = isInside
+          ? pRect.right + arrowGap
+          : (canSplit
+              ? pRect.right + borderGap + halfW
+              : pRect.right + arrowGap + halfStroke);
+      final maxArrowX = isInside
+          ? w - 14.0
+          : (canSplit ? w - halfW - 4.0 : w - boxW - halfStroke - 10.0);
+      final x = rawX.clamp(24.0, math.max(24.0, maxArrowX)).toDouble();
+
+      if (canSplit) {
+        final center = Offset(
+          x.clamp(halfW + 4, math.max(halfW + 4, w - halfW - 4)),
+          ((y1 + y2) / 2).clamp(halfH + 4, math.max(halfH + 4, h - halfH - 4)),
+        );
+        _splitArrowVertical(canvas, x, y1, y2, center.dy - halfH - 5, center.dy + halfH + 5, paint);
+        _drawLabelBox(canvas, tp, center);
+      } else {
+        _arrow(canvas, Offset(x, y1), Offset(x, y2), paint);
+        final labelX = isInside
+            ? x
+            : (x + halfStroke + 4 + halfW);
+        final center = Offset(
+          labelX.clamp(halfW + 4, math.max(halfW + 4, w - halfW - 4)),
+          ((y1 + y2) / 2).clamp(halfH + 4, math.max(halfH + 4, h - halfH - 4)),
+        );
+        _drawLabelBox(canvas, tp, center);
+      }
     }
 
     if (state.length.trim().isNotEmpty) {
       final labelText = 'L: ${state.length.trim()} ${state.unit}';
       final tp = _measureLabel(labelText);
-      final maxSafeY = isInside
-          ? pRect.top - baseGap
-          : pRect.top - math.max(baseGap, state.safeMargin);
-      final minY = tp.height / 2 + 8.0;
-      final y = maxSafeY.clamp(minY, math.max(minY, h - 24.0)).toDouble();
-      final span = pRect.width * len * 0.85;
+      final boxW = tp.width + 14;
+      final boxH = tp.height + 6;
+      final halfW = boxW / 2;
+      final halfH = boxH / 2;
+
+      final span = pRect.width * len;
       final x1 = pRect.center.dx - span / 2;
       final x2 = x1 + span;
-      _arrow(canvas, Offset(x1, y), Offset(x2, y), paint);
-      _label(
-        canvas,
-        size,
-        pRect,
-        tp,
-        Offset((x1 + x2) / 2, y),
-        side: 'top',
-        enforceOutside: !isInside,
-      );
+
+      final canSplit = !isInside &&
+          state.labelPosition == 'center' &&
+          span > boxW + 34.0;
+
+      final rawY = isInside
+          ? pRect.top - arrowGap
+          : (canSplit
+              ? pRect.top - borderGap - halfH
+              : pRect.top - arrowGap - halfStroke);
+      final minArrowY = isInside
+          ? 14.0
+          : (canSplit ? halfH + 4.0 : boxH + halfStroke + 10.0);
+      final y = rawY.clamp(minArrowY, math.max(minArrowY, h - 24.0)).toDouble();
+
+      if (canSplit) {
+        final center = Offset(
+          ((x1 + x2) / 2).clamp(halfW + 4, math.max(halfW + 4, w - halfW - 4)),
+          y,
+        );
+        _splitArrowHorizontal(canvas, x1, x2, y, center.dx - halfW - 5, center.dx + halfW + 5, paint);
+        _drawLabelBox(canvas, tp, center);
+      } else {
+        _arrow(canvas, Offset(x1, y), Offset(x2, y), paint);
+        final labelY = isInside
+            ? (state.labelPosition == 'above' ? y - halfStroke - 6 - halfH : y)
+            : y - halfStroke - 4 - halfH;
+        final center = Offset(
+          ((x1 + x2) / 2).clamp(halfW + 4, math.max(halfW + 4, w - halfW - 4)),
+          labelY.clamp(halfH + 4, math.max(halfH + 4, h - halfH - 4)),
+        );
+        _drawLabelBox(canvas, tp, center);
+      }
     }
+  }
+
+  void _arrowHead(Canvas canvas, Offset tip, double angle, Paint paint) {
+    const head = 8.5;
+    const sp = 0.45;
+    canvas.drawLine(tip, Offset(tip.dx + head * math.cos(angle + sp), tip.dy + head * math.sin(angle + sp)), paint);
+    canvas.drawLine(tip, Offset(tip.dx + head * math.cos(angle - sp), tip.dy + head * math.sin(angle - sp)), paint);
   }
 
   void _arrow(Canvas canvas, Offset a, Offset b, Paint paint) {
     canvas.drawLine(a, b, paint);
     final ang = math.atan2(b.dy - a.dy, b.dx - a.dx);
-    const head = 8.5;
-    const sp = 0.45;
-    canvas.drawLine(a, Offset(a.dx + head * math.cos(ang + sp), a.dy + head * math.sin(ang + sp)), paint);
-    canvas.drawLine(a, Offset(a.dx + head * math.cos(ang - sp), a.dy + head * math.sin(ang - sp)), paint);
-    canvas.drawLine(b, Offset(b.dx - head * math.cos(ang + sp), b.dy - head * math.sin(ang + sp)), paint);
-    canvas.drawLine(b, Offset(b.dx - head * math.cos(ang - sp), b.dy - head * math.sin(ang - sp)), paint);
+    _arrowHead(canvas, a, ang, paint);
+    _arrowHead(canvas, b, ang + math.pi, paint);
   }
 
-  void _label(
+  void _splitArrowHorizontal(
     Canvas canvas,
-    Size canvasSize,
-    Rect productRect,
-    TextPainter tp,
-    Offset anchor, {
-    required String side,
-    required bool enforceOutside,
-  }) {
-    final halfW = tp.width / 2 + 10;
-    final halfH = tp.height / 2 + 6;
-    Offset rawCenter = state.labelPosition == 'above'
-        ? Offset(anchor.dx, anchor.dy - halfH - 4)
-        : anchor;
-
-    if (enforceOutside) {
-      if (side == 'right') {
-        final minRightX = productRect.right + state.safeMargin + halfW;
-        if (minRightX + halfW <= canvasSize.width - 4) {
-          rawCenter = Offset(math.max(rawCenter.dx, minRightX), rawCenter.dy);
-        } else {
-          // If right edge is tight for a very long label, place it above/below the right arrow
-          // outside the product's right/top boundary rather than overlapping the product.
-          final altY = math.max(halfH + 4, productRect.top - state.safeMargin - halfH);
-          rawCenter = Offset(
-            (canvasSize.width - halfW - 6).clamp(halfW + 4, canvasSize.width - halfW - 4),
-            altY,
-          );
-        }
-      } else if (side == 'top') {
-        final maxTopY = productRect.top - state.safeMargin - halfH;
-        rawCenter = Offset(rawCenter.dx, math.min(rawCenter.dy, maxTopY));
-      } else if (side == 'bottom') {
-        final minBotY = productRect.bottom + state.safeMargin + halfH;
-        rawCenter = Offset(rawCenter.dx, math.max(rawCenter.dy, minBotY));
-      }
+    double x1,
+    double x2,
+    double y,
+    double gapLeft,
+    double gapRight,
+    Paint paint,
+  ) {
+    if (gapLeft > x1 + 4) {
+      canvas.drawLine(Offset(x1, y), Offset(gapLeft, y), paint);
     }
+    if (x2 > gapRight + 4) {
+      canvas.drawLine(Offset(gapRight, y), Offset(x2, y), paint);
+    }
+    _arrowHead(canvas, Offset(x1, y), 0, paint);
+    _arrowHead(canvas, Offset(x2, y), math.pi, paint);
+  }
 
-    final center = Offset(
-      rawCenter.dx.clamp(halfW + 4, math.max(halfW + 4, canvasSize.width - halfW - 4)),
-      rawCenter.dy.clamp(halfH + 4, math.max(halfH + 4, canvasSize.height - halfH - 4)),
-    );
+  void _splitArrowVertical(
+    Canvas canvas,
+    double x,
+    double y1,
+    double y2,
+    double gapTop,
+    double gapBottom,
+    Paint paint,
+  ) {
+    if (gapTop > y1 + 4) {
+      canvas.drawLine(Offset(x, y1), Offset(x, gapTop), paint);
+    }
+    if (y2 > gapBottom + 4) {
+      canvas.drawLine(Offset(x, gapBottom), Offset(x, y2), paint);
+    }
+    _arrowHead(canvas, Offset(x, y1), math.pi / 2, paint);
+    _arrowHead(canvas, Offset(x, y2), -math.pi / 2, paint);
+  }
 
+  void _drawLabelBox(Canvas canvas, TextPainter tp, Offset center) {
     if (state.showLabelBg) {
       final rr = RRect.fromRectAndRadius(
         Rect.fromCenter(center: center, width: tp.width + 14, height: tp.height + 6),

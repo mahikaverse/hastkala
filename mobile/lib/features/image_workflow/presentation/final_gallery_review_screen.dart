@@ -44,10 +44,12 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
     super.initState();
     _project = widget.initialProject;
     _facts = Map<String, dynamic>.from(widget.verifiedFacts);
-    _voice.speak(
-      'यहाँ आपकी सभी फोटो एक साथ दिख रही हैं। आप नाम बदल सकते हैं, क्रम बदल सकते हैं, या कन्फर्म करके आगे बढ़ सकते हैं।',
-      'Here are all your product photos together. You can rename, reorder, preview, or confirm all images.',
-    );
+    _voice.speakMap({
+      'hi': 'यहाँ आपकी सभी फोटो एक साथ दिख रही हैं। आप नाम बदल सकते हैं, क्रम बदल सकते हैं, या कन्फर्म करके आगे बढ़ सकते हैं।',
+      'mr': 'येथे तुमचे सर्व फोटो एकत्र दिसत आहेत. तुम्ही नाव बदलू शकता, क्रम बदलू शकता किंवा निश्चित करून पुढे जाऊ शकता.',
+      'gu': 'અહીં તમારા બધા ફોટા એકસાથે દેખાય છે. તમે નામ બદલી શકો છો, ક્રમ બદલી શકો છો અથવા કન્ફર્મ કરીને આગળ વધી શકો છો.',
+      'en': 'Here are all your product photos together. You can rename, reorder, preview, or confirm all images.',
+    }, 'Here are all your product photos together. You can rename, reorder, preview, or confirm all images.');
   }
 
   List<WorkflowSlot> get _filledSlots =>
@@ -724,7 +726,8 @@ class _FinalGalleryReviewScreenState extends State<FinalGalleryReviewScreen> {
                               child: url.isEmpty
                                   ? const Icon(Icons.image_outlined, size: 42)
                                   : Image.network(
-                                      '$url${url.contains('?') ? '&' : '?'}v=${s.historyIndex}_${s.historyLength}',
+                                      '$url${url.contains('?') ? '&' : '?'}v=${s.cacheVersion}',
+                                      key: ValueKey('${url}_${s.cacheVersion}'),
                                       fit: BoxFit.cover,
                                     ),
                             ),

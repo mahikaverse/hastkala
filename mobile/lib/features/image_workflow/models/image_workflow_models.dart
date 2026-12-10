@@ -99,6 +99,7 @@ class WorkflowSlot {
   final Map<String, dynamic> editParams;
   final int historyIndex;
   final int historyLength;
+  final String? updatedAt;
 
   const WorkflowSlot({
     required this.id,
@@ -120,9 +121,13 @@ class WorkflowSlot {
     this.editParams = const {},
     required this.historyIndex,
     required this.historyLength,
+    this.updatedAt,
   });
 
   String? get displayUrl => processedUrl ?? thumbnailUrl ?? originalUrl;
+
+  String get cacheVersion =>
+      '${historyIndex}_${historyLength}_${Uri.encodeComponent(updatedAt ?? '')}';
 
   factory WorkflowSlot.fromJson(Map<String, dynamic> json) {
     final hist = (json['history'] as List?) ?? [];
@@ -154,6 +159,7 @@ class WorkflowSlot {
           : const {},
       historyIndex: (json['history_index'] as num?)?.toInt() ?? 0,
       historyLength: hist.length,
+      updatedAt: json['updated_at']?.toString() ?? '',
     );
   }
 }
