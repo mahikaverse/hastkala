@@ -123,7 +123,11 @@ class CircularExchangeService {
     if (tokenProvider != null) {
       return tokenProvider!();
     }
-    return AuthService().currentSession?.accessToken;
+    final auth = AuthService();
+    final jwt = auth.currentSession?.accessToken;
+    if (jwt != null && jwt.isNotEmpty) return jwt;
+    if (auth.isLocalDefaultBuyer) return 'demo-buyer-local';
+    return null;
   }
 
   Map<String, String> _buildHeaders() {

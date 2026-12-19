@@ -74,6 +74,10 @@ class AuthService {
   /// Whether the user has a valid active session
   bool get isLoggedIn => currentSession != null || (_prefs?.getBool(_keyLocalLoggedIn) ?? false);
 
+  /// True when signed in via the built-in default Buyer fallback without a Supabase JWT.
+  bool get isLocalDefaultBuyer =>
+      isLoggedIn && currentSession == null && userEmail == defaultBuyerEmail;
+
   /// Get user display name
   String get userName {
     final metaName = currentUser?.userMetadata?['name'] as String?;

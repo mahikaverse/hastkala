@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from app.core.config import settings
 from app.core.supabase import get_supabase
 from app.services.circular_demo_seed import (
+    DEMO_BUYER_ID,
     get_demo_account_name,
     is_demo_artisan_id,
 )
@@ -78,6 +79,9 @@ def _mark_table_missing(table_name: str) -> None:
 
 def _verify_supabase_token(token: str) -> str:
     """Verify a Supabase Auth JWT and return the authenticated user's ID."""
+    if settings.DEBUG and token == "demo-buyer-local":
+        return DEMO_BUYER_ID
+
     now = time.monotonic()
     cached = _TOKEN_CACHE.get(token)
     if cached and cached[1] > now:
