@@ -1,0 +1,34 @@
+[
+  {
+    "id": "c68aed93-6d05-5b8c-a76a-a62418dd8ee8",
+    "buyer_id": "b9f7a268-88e9-59bb-abdc-5b71814d0540",
+    "seller_id": "9a3c77b6-7b3e-57c9-84b9-f67d59a9c666",
+    "material_id": "584630cb-f1d1-5602-8c6c-7f2ff62c4eb7",
+    "bulk_request_item_id": null,
+    "request_id": null,
+    "requested_quantity": 50.0,
+    "proposed_price": 1500.0,
+    "counter_quantity": 45.0,
+    "counter_price": 1450.0,
+    "status": "countered",
+    "messages": [
+      {
+        "sender_role": "buyer",
+        "text": "Demo: Interested in 50 kg blue denim offcuts.",
+        "quantity": 50.0,
+        "price": 1500.0,
+        "timestamp": "2026-12-17T10:24:54.226074+00:00"
+      },
+      {
+        "sender_role": "seller",
+        "text": "Demo: Can supply 45 kg clean sorted denim at ₹1450.",
+        "quantity": 45.0,
+        "price": 1450.0,
+        "timestamp": "2026-12-18T10:24:54.226074+00:00"
+      }
+    ],
+    "is_demo": true,
+    "created_at": "2026-12-17T10:24:54.226074+00:00",
+    "updated_at": "2026-12-18T10:24:54.226074+00:00"
+  }
+]

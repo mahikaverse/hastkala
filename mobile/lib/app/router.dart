@@ -55,6 +55,18 @@ import '../features/profile/presentation/profile_screen.dart';
 import '../features/role_selection/presentation/role_selection_screen.dart';
 import '../features/splash/presentation/splash_screen.dart';
 import '../features/b2b/screens/b2b_shell_screen.dart';
+import '../features/circular_exchange/presentation/screens/bulk_buyer_marketplace_screen.dart';
+import '../features/circular_exchange/presentation/screens/bulk_cart_screen.dart';
+import '../features/circular_exchange/presentation/screens/bulk_negotiations_screen.dart';
+import '../features/circular_exchange/presentation/screens/bulk_sourcing_requests_screen.dart';
+import '../features/circular_exchange/presentation/screens/circular_exchange_home_screen.dart';
+import '../features/circular_exchange/presentation/screens/circular_impact_screen.dart';
+import '../features/circular_exchange/presentation/screens/exchange_requests_screen.dart';
+import '../features/circular_exchange/presentation/screens/material_inventory_screen.dart';
+import '../features/circular_exchange/presentation/screens/material_pools_screen.dart';
+import '../features/circular_exchange/presentation/screens/my_exchanges_screen.dart';
+import '../features/circular_exchange/presentation/screens/nearby_materials_screen.dart';
+import '../features/circular_exchange/presentation/screens/report_material_screen.dart';
 
 abstract final class AppRoutes {
   static const String splash = '/';
@@ -118,6 +130,20 @@ abstract final class AppRoutes {
 
   // B2B routes
   static const String b2bHome = '/b2b-home';
+
+  // Circular Exchange routes
+  static const String circularExchangeHome = '/circular-exchange';
+  static const String circularExchangeReport = '/circular-exchange/report';
+  static const String circularExchangeInventory = '/circular-exchange/inventory';
+  static const String circularExchangePools = '/circular-exchange/pools';
+  static const String circularExchangeNearby = '/circular-exchange/nearby';
+  static const String circularExchangeRequests = '/circular-exchange/requests';
+  static const String circularExchangeExchanges = '/circular-exchange/exchanges';
+  static const String circularExchangeImpact = '/circular-exchange/impact';
+  static const String circularExchangeBulkBuyer = '/circular-exchange/buyer';
+  static const String circularExchangeBulkCart = '/circular-exchange/buyer/cart';
+  static const String circularExchangeBulkRequests = '/circular-exchange/buyer/requests';
+  static const String circularExchangeNegotiations = '/circular-exchange/buyer/negotiations';
 }
 
 class AppRouter {
@@ -359,6 +385,32 @@ class AppRouter {
       // B2B routes
       case AppRoutes.b2bHome:
         return _buildRoute(const B2BShellScreen(), settings: settings);
+
+      // Circular Exchange routes
+      case AppRoutes.circularExchangeHome:
+        return _buildRoute(const CircularExchangeHomeScreen(), settings: settings);
+      case AppRoutes.circularExchangeReport:
+        return _buildRoute(const ReportMaterialScreen(), settings: settings);
+      case AppRoutes.circularExchangeInventory:
+        return _buildRoute(const MaterialInventoryScreen(), settings: settings);
+      case AppRoutes.circularExchangePools:
+        return _buildRoute(const MaterialPoolsScreen(), settings: settings);
+      case AppRoutes.circularExchangeNearby:
+        return _buildRoute(const NearbyMaterialsScreen(), settings: settings);
+      case AppRoutes.circularExchangeRequests:
+        return _buildRoute(const ExchangeRequestsScreen(), settings: settings);
+      case AppRoutes.circularExchangeExchanges:
+        return _buildRoute(const MyExchangesScreen(), settings: settings);
+      case AppRoutes.circularExchangeImpact:
+        return _buildRoute(const CircularImpactScreen(), settings: settings);
+      case AppRoutes.circularExchangeBulkBuyer:
+        return _buildRoute(const BulkBuyerMarketplaceScreen(), settings: settings);
+      case AppRoutes.circularExchangeBulkCart:
+        return _buildRoute(const BulkCartScreen(), settings: settings);
+      case AppRoutes.circularExchangeBulkRequests:
+        return _buildRoute(const BulkSourcingRequestsScreen(), settings: settings);
+      case AppRoutes.circularExchangeNegotiations:
+        return _buildRoute(const BulkNegotiationsScreen(), settings: settings);
 
       default:
         return _buildRoute(_NotFoundScreen(routeName: settings.name ?? 'unknown'), settings: settings);

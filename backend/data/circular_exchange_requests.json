@@ -1,0 +1,54 @@
+[
+  {
+    "id": "a62a7e65-f184-5082-ac38-a24ddf807e19",
+    "material_id": "e9914d1f-36e0-578f-98a6-9da2b0202296",
+    "provider_id": "f316c689-cd36-57ed-b82f-0a50b0762cdc",
+    "requester_id": "b9f7a268-88e9-59bb-abdc-5b71814d0540",
+    "requested_quantity": 20.0,
+    "unit": "kg",
+    "message": "Demo: Bulk sourcing pure white cotton chindi.",
+    "status": "accepted",
+    "is_demo": true,
+    "created_at": "2026-12-16T10:24:54.226074+00:00",
+    "updated_at": "2026-12-17T10:24:54.226074+00:00"
+  },
+  {
+    "id": "0a705dd4-d52d-5e6d-94ab-554380520c30",
+    "material_id": "075946fa-1ae0-5745-a1a7-6ea6bed3bced",
+    "provider_id": "6a879951-e324-5599-a0c7-2ac79b8660b8",
+    "requester_id": "b9f7a268-88e9-59bb-abdc-5b71814d0540",
+    "requested_quantity": 15.0,
+    "unit": "kg",
+    "message": "Demo: Interested in clean white cotton offcuts.",
+    "status": "pending",
+    "is_demo": true,
+    "created_at": "2026-12-18T10:24:54.226074+00:00",
+    "updated_at": "2026-12-18T10:24:54.226074+00:00"
+  },
+  {
+    "id": "deea5758-a6b0-59eb-9480-064596562dac",
+    "material_id": "0376161d-7b84-552a-b7bb-b817d71a8027",
+    "provider_id": "2aacab0a-977f-5a2e-9929-2ec847dd1b09",
+    "requester_id": "6a879951-e324-5599-a0c7-2ac79b8660b8",
+    "requested_quantity": 10.0,
+    "unit": "kg",
+    "message": "Demo: Needed for patchwork cushion line.",
+    "status": "accepted",
+    "is_demo": true,
+    "created_at": "2026-12-17T10:24:54.226074+00:00",
+    "updated_at": "2026-12-18T10:24:54.226074+00:00"
+  },
+  {
+    "id": "10fad42d-a4dd-51aa-b9fa-fcf26a9874ec",
+    "material_id": "2176b920-f797-5cd5-ab69-1e0a4b495829",
+    "provider_id": "0046db6c-0cb2-549b-bc6f-9e02b92b6115",
+    "requester_id": "b9f7a268-88e9-59bb-abdc-5b71814d0540",
+    "requested_quantity": 12.0,
+    "unit": "kg",
+    "message": "Demo: Cancelled sourcing request.",
+    "status": "cancelled",
+    "is_demo": true,
+    "created_at": "2026-12-16T10:24:54.226074+00:00",
+    "updated_at": "2026-12-17T10:24:54.226074+00:00"
+  }
+]

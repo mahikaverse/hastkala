@@ -18,6 +18,13 @@ from app.api.b2b import router as b2b_router
 from app.api.marketing import router as marketing_router
 from app.api.marketplace_prep import router as marketplace_prep_router
 from app.api.guide import router as guide_router
+from app.api.circular_exchange import router as circular_exchange_router
+from app.api.circular_exchange_coordination import (
+    router as circular_exchange_coordination_router,
+)
+from app.api.circular_exchange_buyer import (
+    router as circular_exchange_buyer_router,
+)
 from app.product_studio.routes import router as product_studio_router
 from app.product_image_workflow.routes import router as image_workflow_router
 from app.core.config import settings
@@ -59,6 +66,9 @@ app.include_router(b2b_router)
 app.include_router(marketing_router)
 app.include_router(marketplace_prep_router)
 app.include_router(guide_router)
+app.include_router(circular_exchange_router)
+app.include_router(circular_exchange_coordination_router)
+app.include_router(circular_exchange_buyer_router)
 app.include_router(product_studio_router)
 app.include_router(image_workflow_router)
 

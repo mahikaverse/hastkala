@@ -1,0 +1,81 @@
+[
+  {
+    "id": "d1c8c40b-98e8-5d5c-a95e-674db77807c1",
+    "request_id": "a62a7e65-f184-5082-ac38-a24ddf807e19",
+    "material_id": "e9914d1f-36e0-578f-98a6-9da2b0202296",
+    "material_category": "Cotton Fabric",
+    "general_location": "Bhiwandi – 421302",
+    "provider_id": "f316c689-cd36-57ed-b82f-0a50b0762cdc",
+    "requester_id": "b9f7a268-88e9-59bb-abdc-5b71814d0540",
+    "agreed_quantity": 20.0,
+    "unit": "kg",
+    "status": "completed",
+    "handover_note": "Demo: Handed over at Bhiwandi loom unit.",
+    "provider_confirmed": true,
+    "requester_confirmed": true,
+    "provider_confirmed_handover": true,
+    "requester_confirmed_receipt": true,
+    "provider_confirmed_at": "2026-12-17T10:24:54.226074+00:00",
+    "requester_confirmed_at": "2026-12-17T10:24:54.226074+00:00",
+    "completed_at": "2026-12-17T10:24:54.226074+00:00",
+    "inventory_deducted": true,
+    "timeline": [
+      {
+        "status": "request_accepted",
+        "label": "Request Accepted",
+        "actor_role": "provider",
+        "timestamp": "2026-12-16T10:24:54.226074+00:00"
+      },
+      {
+        "status": "handed_over",
+        "label": "Material Handed Over",
+        "actor_role": "provider",
+        "timestamp": "2026-12-17T10:24:54.226074+00:00"
+      },
+      {
+        "status": "completed",
+        "label": "Completed",
+        "actor_role": "requester",
+        "timestamp": "2026-12-17T10:24:54.226074+00:00"
+      }
+    ],
+    "is_demo": true,
+    "created_at": "2026-12-16T10:24:54.226074+00:00",
+    "updated_at": "2026-12-17T10:24:54.226074+00:00"
+  },
+  {
+    "id": "9471def6-d3aa-50e8-bfd5-0141171399c9",
+    "request_id": "deea5758-a6b0-59eb-9480-064596562dac",
+    "material_id": "0376161d-7b84-552a-b7bb-b817d71a8027",
+    "material_category": "Cotton Fabric",
+    "general_location": "Andheri East – 400069",
+    "provider_id": "2aacab0a-977f-5a2e-9929-2ec847dd1b09",
+    "requester_id": "6a879951-e324-5599-a0c7-2ac79b8660b8",
+    "agreed_quantity": 10.0,
+    "unit": "kg",
+    "status": "handover_planned",
+    "handover_note": "Demo: Pickup scheduled for tomorrow morning.",
+    "provider_confirmed": false,
+    "requester_confirmed": false,
+    "provider_confirmed_handover": false,
+    "requester_confirmed_receipt": false,
+    "inventory_deducted": false,
+    "timeline": [
+      {
+        "status": "request_accepted",
+        "label": "Request Accepted",
+        "actor_role": "provider",
+        "timestamp": "2026-12-17T10:24:54.226074+00:00"
+      },
+      {
+        "status": "handover_planned",
+        "label": "Handover Planned",
+        "actor_role": "requester",
+        "timestamp": "2026-12-18T10:24:54.226074+00:00"
+      }
+    ],
+    "is_demo": true,
+    "created_at": "2026-12-17T10:24:54.226074+00:00",
+    "updated_at": "2026-12-18T10:24:54.226074+00:00"
+  }
+]

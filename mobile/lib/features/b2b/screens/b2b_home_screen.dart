@@ -309,6 +309,75 @@ class _B2BHomeScreenState extends State<B2BHomeScreen> {
               ),
             ),
 
+            // ── Circular Exchange Bulk Sourcing Entry ──
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                child: InkWell(
+                  onTap: () => Navigator.pushNamed(
+                    context,
+                    AppRoutes.circularExchangeBulkBuyer,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.oliveGreen.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppColors.oliveGreen.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.oliveGreen.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.recycling_rounded,
+                            color: AppColors.oliveGreen,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Circular Exchange – Textile Sourcing',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  color: AppColors.charcoal,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Discover area-wise leftover fabrics & source in bulk',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 16,
+                          color: AppColors.oliveGreen,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
             // ── Shop by Craft Category ──
             _buildSectionHeader(
               title: lang.t('b2bShopByCategory'),
